@@ -25,6 +25,10 @@ assert.match(platform, /\/usr\/bin\/node -e "\$NODE_SOURCE" -- --vetro-eval/);
 assert.match(platform, /consumeManualRootToken\(\)/);
 assert.match(platform, /refreshManualRootToken\(\)/);
 assert.match(platform, /bootstrapPath: startPath/);
+assert.match(platform, /supervisorPath: supervisorPath/);
+assert.match(platform, /installPath: installPath/);
+assert.match(platform, /CONTEXT.*System\|System::Privileged/);
+assert.match(platform, /ROOT_BACKEND === 'tiz0wn'/);
 assert.match(agent, /keepBootstrapToken = process\.argv\[1\] === '--vetro-eval'/);
 assert.match(agent, /if \(!keepBootstrapToken\) fs\.unlinkSync\(tokenPath\)/);
 assert.match(worker, /exec 3<> "\$D\/commands"/);
@@ -34,4 +38,4 @@ assert.match(worker, /exec 6<> "\$D\/stderr"/);
 assert.doesNotMatch(platform, /work-\$["']/);
 assert.doesNotMatch(platform, /setsid \/bin\/sh \"\$BASE\/start\.sh/);
 
-console.log('PASS temporary Tizen 5.5 manual root-agent bootstrap contract');
+console.log('PASS Tizen 5.5 authenticated root-agent bootstrap contract');
