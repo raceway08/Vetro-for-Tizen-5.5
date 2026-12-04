@@ -31,6 +31,9 @@ var tunnelServer = null;
 var SDB_ACCESS_FILE = '/opt/usr/home/owner/share/vetro-sdb-access.json';
 var debloatCommands = require('./debloat-commands.js');
 var STAGE = '/home/owner/share/tmp/sdk_tools';
+// Use the existing Tiz0wn root agent by default; the legacy SDB archive path
+// remains available as an explicit opt-out for older test setups.
+var ROOT_BACKEND = process.env.VETRO_ROOT_BACKEND === 'sdb-archive' ? 'sdb-archive' : 'tiz0wn';
 
 var state = {
     when: new Date().toISOString(),
@@ -39,7 +42,7 @@ var state = {
     prepared: false,
     running: false,
     unsupported: false,
-    rooting: { backend: 'sdb-archive', phase: 'stopped', failure: null },
+    rooting: { backend: ROOT_BACKEND, phase: 'stopped', failure: null },
     sdbTunnel: { listening: false },
     agent: { connected: false },
     manualRoot: null
@@ -92,28 +95,45 @@ function shellQuote(value) {
 
 var manualRootRuntime = null;
 
-// Temporary Remote PC/CIFS handoff for the Tizen 5.5 Node 4.4.3 build.
-// Vetro remains UID 5001. The owner starts this one-shot handoff from an
-// already-authenticated System::Privileged shell; no firmware is modified.
+// Tizen 5.5 bridge bootstrap. The already-persistent Tiz0wn root supervisor
+// starts this authenticated Node/FIFO agent when the Vetro service is alive.
+// The installer is run once from an existing root channel; no firmware is modified.
 function createManualRootBootstrap(agentPort) {
     if (process.version !== 'v4.4.3') return null;
+
+    var identity = selfIdentity();
+    if (!identity || typeof identity.uid !== 'number' || identity.uid <= 0 || !identity.smack) {
+        throw new Error('Vetro service identity could not be established');
+    }
 
     var dir = ensureDir(STAGE + '/' + pkg + '/manual-root');
     fs.chmodSync(dir, 448 /* 0700 */);
 
     var agentSource = fs.readFileSync(path.join(__dirname, 'root-agent-node.js'));
     var workerSource = new Buffer(rootAgentWorker, 'utf8');
+    var supervisorSource = fs.readFileSync(path.join(__dirname, 'tiz0wn-boot-supervisor.sh'));
+    var installerSource = fs.readFileSync(path.join(__dirname, 'tiz0wn-install-supervisor.sh'));
     var agentPath = path.join(dir, 'root-agent.js');
     var workerPath = path.join(dir, 'worker.sh');
     var tokenPath = path.join(dir, 'root-agent.token');
     var startPath = path.join(dir, 'start.sh');
+    var supervisorPath = path.join(dir, 'boot-supervisor.sh');
+    var installPath = path.join(dir, 'install-supervisor.sh');
 
     fs.writeFileSync(agentPath, agentSource, {mode: 384 /* 0600 */});
     fs.writeFileSync(workerPath, workerSource, {mode: 384 /* 0600 */});
     fs.writeFileSync(tokenPath, secretB64 + '\n', {mode: 384 /* 0600 */});
+    fs.writeFileSync(supervisorPath, supervisorSource, {mode: 384 /* 0600 */});
+    fs.writeFileSync(installPath, installerSource, {mode: 384 /* 0600 */});
+    fs.writeFileSync(path.join(dir, 'service.pid'), String(identity.pid) + '\n', {mode: 384});
+    fs.writeFileSync(path.join(dir, 'service.uid'), String(identity.uid) + '\n', {mode: 384});
+    fs.writeFileSync(path.join(dir, 'service.smack'), String(identity.smack) + '\n', {mode: 384});
+    fs.writeFileSync(path.join(dir, 'agent.port'), String(Number(agentPort)) + '\n', {mode: 384});
     fs.chmodSync(agentPath, 384);
     fs.chmodSync(workerPath, 384);
     fs.chmodSync(tokenPath, 384);
+    fs.chmodSync(supervisorPath, 384);
+    fs.chmodSync(installPath, 384);
 
     var agentHash = crypto.createHash('sha256').update(agentSource).digest('hex');
     var workerHash = crypto.createHash('sha256').update(workerSource).digest('hex');
@@ -123,16 +143,16 @@ function createManualRootBootstrap(agentPort) {
         'umask 077',
         'BASE=' + shellQuote(dir),
         'PORT=' + Number(agentPort),
-        'if [ "$(id -u 2>/dev/null)" != "0" ]; then echo "ERROR: open the existing root shell first" >&2; exit 71; fi',
+        'if [ "$(id -u 2>/dev/null)" != "0" ] || [ "$(id -g 2>/dev/null)" != "0" ]; then echo "ERROR: Tiz0wn root identity is required" >&2; exit 71; fi',
         'CONTEXT=$(/bin/cat /proc/self/attr/current 2>/dev/null || true)',
-        'if [ "$CONTEXT" != "System::Privileged" ]; then echo "ERROR: expected System::Privileged, got: $CONTEXT" >&2; exit 72; fi',
+        'case "$CONTEXT" in System|System::Privileged) : ;; *) echo "ERROR: unexpected Tiz0wn root context: $CONTEXT" >&2; exit 72 ;; esac',
         'OPENSSL=$(command -v openssl 2>/dev/null || true)',
         'if [ -z "$OPENSSL" ]; then echo "ERROR: openssl is required" >&2; exit 73; fi',
         'check_hash() { actual=$("$OPENSSL" dgst -sha256 "$1" 2>/dev/null | awk \'{print $NF}\'); [ "$actual" = "$2" ] || { echo "ERROR: SHA-256 mismatch: $1" >&2; exit 74; }; }',
         'check_hash "$BASE/root-agent.js" ' + agentHash,
         'check_hash "$BASE/worker.sh" ' + workerHash,
-        'if [ ! -s "$BASE/root-agent.token" ]; then echo "ERROR: temporary token is unavailable; restart Vetro and read /status again" >&2; exit 75; fi',
-        'RUN_ID=$(/bin/cat /proc/sys/kernel/random/uuid 2>/dev/null || date +%s)',
+        'if [ ! -s "$BASE/root-agent.token" ]; then echo "ERROR: Vetro root-agent token is unavailable" >&2; exit 75; fi',
+        'RUN_ID=$(/bin/cat /proc/sys/kernel/random/uuid 2>/dev/null || date +%s)-$$',
         'WORKDIR="$BASE/work-$RUN_ID"',
         '/bin/mkdir -m 700 "$WORKDIR"',
         '/usr/bin/mkfifo "$WORKDIR/commands" "$WORKDIR/results" "$WORKDIR/stdout" "$WORKDIR/stderr"',
@@ -143,39 +163,57 @@ function createManualRootBootstrap(agentPort) {
         'WORKER_PID=$!',
         '/usr/bin/setsid /usr/bin/node -e "$NODE_SOURCE" -- --vetro-eval "$BASE/root-agent.token" "$PORT" "$BASE/status-$RUN_ID" "$BASE/agent-$RUN_ID.log" "$WORKDIR" </dev/null >"$BASE/node-$RUN_ID.console" 2>&1 &',
         'NODE_PID=$!',
-        'echo "Vetro temporary root agent launched"',
-        'echo "worker pid: $WORKER_PID"',
+        'NODE_STAT=$(/bin/cat "/proc/$NODE_PID/stat")',
+        'NODE_STAT_TAIL=${NODE_STAT##*) }',
+        'NODE_START=$(printf "%s\\n" "$NODE_STAT_TAIL" | awk \'{print $20}\')',
+        'case "$NODE_START" in \'\'|*[!0-9]*) echo "ERROR: could not identify launched agent PID" >&2; exit 76 ;; esac',
+        'printf "%s %s %s\\n" "$NODE_PID" "$NODE_START" "$WORKER_PID" >"$BASE/active.pids.tmp"',
+        '/bin/chmod 600 "$BASE/active.pids.tmp"',
+        '/bin/mv -f "$BASE/active.pids.tmp" "$BASE/active.pids"',
+        'echo "Vetro Tiz0wn root agent launched"',
         'echo "agent pid: $NODE_PID"',
-        'echo "agent log: $BASE/agent-$RUN_ID.log"',
-        'echo "worker log: $BASE/worker-$RUN_ID.log"',
-        'echo "Check Vetro /status for agent.connected=true and UID 0."'
+        'echo "worker pid: $WORKER_PID"',
+        'echo "Check Vetro /status for authenticated UID 0."'
     ].join('\n') + '\n';
 
     fs.writeFileSync(startPath, script, {mode: 448 /* 0700 */});
     fs.chmodSync(startPath, 448);
-    manualRootRuntime = {dir: dir, tokenPath: tokenPath, startPath: startPath, port: agentPort};
+    manualRootRuntime = {
+        dir: dir,
+        tokenPath: tokenPath,
+        startPath: startPath,
+        supervisorPath: supervisorPath,
+        installPath: installPath,
+        port: agentPort
+    };
     state.manualRoot = {
         available: true,
-        state: 'ready-to-launch',
+        state: 'waiting-for-supervisor',
         bootstrapPath: startPath,
+        supervisorPath: supervisorPath,
+        installPath: installPath,
         port: agentPort,
-        method: 'existing-remote-pc-cifs-root-shell',
-        note: 'Temporary only; start from the existing System::Privileged root shell'
+        serviceUid: identity.uid,
+        serviceSmack: identity.smack,
+        method: 'tiz0wn-persistent-boot-supervisor',
+        note: 'Install the supervisor once into the existing Tiz0wn boot script; it launches only for this authenticated Vetro service identity.'
     };
     return manualRootRuntime;
 }
+
 
 function refreshManualRootToken() {
     if (!manualRootRuntime || !state.running) return;
     try {
         fs.writeFileSync(manualRootRuntime.tokenPath, secretB64 + '\n', {mode: 384 /* 0600 */});
         fs.chmodSync(manualRootRuntime.tokenPath, 384);
-        state.manualRoot.state = 'ready-to-launch';
+        state.manualRoot.state = ROOT_BACKEND === 'tiz0wn' ? 'waiting-for-supervisor' : 'ready-to-launch';
     } catch (e) {
         state.manualRoot.state = 'bootstrap-unavailable';
         state.manualRoot.error = 'token-refresh-failed';
     }
 }
+
 
 function consumeManualRootToken() {
     if (!manualRootRuntime) return;
@@ -357,6 +395,14 @@ function rootPhase(phase) { if (state.rooting.phase !== phase) phaseAt = Date.no
 var RETRY_NOW_MS = 20000, STALE_CALLBACK_MS = 60000, retryNowAt = 0, phaseAt = 0;
 function retryNow() {
     if (!state.running || state.unsupported || agentConnected || launching || !agentServer) return false;
+    if (ROOT_BACKEND === 'tiz0wn') {
+        if (!manualRootRuntime) return false;
+        refreshManualRootToken();
+        state.rooting.failure = null;
+        rootPhase('waiting-for-tiz0wn');
+        persist();
+        return true;
+    }
     var waiting = !!relaunchTimer || (state.rooting.phase === 'agent-callback' && Date.now() - phaseAt > STALE_CALLBACK_MS);
     if (!waiting || Date.now() - retryNowAt < RETRY_NOW_MS) return false;
     retryNowAt = Date.now();
@@ -458,7 +504,7 @@ function startAgent() {
     // Regenerate launch.sh for the current listener port on each lifecycle.
     state.prepared = false;
     state.unsupported = false;
-    state.rooting = { backend: 'sdb-archive', phase: 'preparing', failure: null };
+    state.rooting = { backend: ROOT_BACKEND, phase: ROOT_BACKEND === 'tiz0wn' ? 'waiting-for-tiz0wn' : 'preparing', failure: null };
     agentServer = new RootAgentServer({
         secret: secret,
         onConnect: function (conn) {
@@ -506,6 +552,12 @@ function startAgent() {
             if (launchClient) { try { sdb.close(launchClient); } catch (e) {} launchClient = null; }
             persist();
             notifyAgent(false);
+            if (ROOT_BACKEND === 'tiz0wn') {
+                if (state.manualRoot) state.manualRoot.state = 'waiting-for-supervisor';
+                rootPhase('waiting-for-tiz0wn');
+                persist();
+                return;
+            }
             scheduleRelaunch();
         }
     });
@@ -520,13 +572,23 @@ function startAgent() {
             catch (bootstrapError) {
                 state.manualRoot = {available: false, state: 'preparation-failed', error: 'bootstrap-preparation-failed'};
             }
+            if (ROOT_BACKEND === 'tiz0wn') {
+                if (!manualRootRuntime) {
+                    state.rooting.failure = {stage: 'tiz0wn-bootstrap', code: 'bootstrap-unavailable'};
+                    rootPhase('unsupported');
+                } else {
+                    rootPhase('waiting-for-tiz0wn');
+                    persist();
+                }
+                return;
+            }
             relaunch();
         });
     });
 }
 
 function scheduleRelaunch() {
-    if (!state.running || state.unsupported || relaunchTimer) return;
+    if (!state.running || state.unsupported || ROOT_BACKEND === 'tiz0wn' || relaunchTimer) return;
     rootPhase('retrying');
     relaunchTimer = setTimeout(function () {
         relaunchTimer = null;
@@ -535,7 +597,7 @@ function scheduleRelaunch() {
 }
 
 function relaunch() {
-    if (launching || agentConnected || !agentServer || !state.running || state.unsupported) return;
+    if (ROOT_BACKEND === 'tiz0wn' || launching || agentConnected || !agentServer || !state.running || state.unsupported) return;
     launching = true;
     rootPhase('preparing');
     var gen = ++launchGen;

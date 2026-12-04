@@ -10,11 +10,12 @@ none of this implementation.
 - `tests/`: isolated lifecycle, authentication, injection validation and detached-launch tests.
 - `smb-inbox/`: optional RSA-signed command inbox for a TV that already has an independent root shell; it is a manually started helper, not a root-acquisition backend.
 - `smb-inbox/tu8000-remote-pc-preflight.sh` and `smb-inbox/TU8000-BOOT-PERSISTENCE.md`: read-only TU8000 firmware/helper/carrier audit; not a persistence installer.
+- `tiz0wn/`: Vetro backend and one-time supervisor setup for an already persistent Tiz0wn root agent; no exploit payload or firmware offset is included.
 - `smb-inbox/TU8000-TEMPORARY-ROOT.md`: installation and manual temporary root-agent handoff for a TU8000 with an already-open Remote PC/CIFS root shell; it does not install boot persistence.
 - `on-boot-probe/package*.json`: signing dependency manifests. Historical prototypes
   and device material are local-only; they are not release dependencies.
 
-On Tizen 5.5 / Node 4.4.3, the adapter also stages a temporary manual root-agent handoff for an already-authenticated `System::Privileged` shell. Its location and state appear under `manualRoot` in `/status`. It is session-only and does not obtain root, patch firmware, or survive a TV reboot.
+On Tizen 5.5 / Node 4.4.3, this fork defaults to the `tiz0wn` backend. It stages Vetro's existing HMAC-authenticated Node/FIFO root agent and a one-time installer for a supervisor in Tiz0wn's existing `/opt` boot script. The supervisor validates the live Vetro UID/SMACK identity before starting the agent. It requires Tiz0wn root persistence to be installed already; it does not install the exploit or modify firmware partitions. See [Tiz0wn backend setup](tiz0wn/README.md). Set `VETRO_ROOT_BACKEND=sdb-archive` to use the legacy SDB archive backend instead.
 
 The adapter's status includes `rooting.backend`, the current `rooting.phase`, and
 a nullable `rooting.failure` with the last failed stage and a fixed error code.
