@@ -18,9 +18,13 @@ log() {
 
 [ "$(id -u 2>/dev/null)" = "0" ] || exit 70
 [ -d "$ROOT_DIR" ] && [ ! -L "$ROOT_DIR" ] || exit 71
-[ -f "$CONFIG" ] && [ ! -L "$CONFIG" ] || exit 72
+ROOT_OWNER=$(stat -c '%u' "$ROOT_DIR" 2>/dev/null || echo unknown)
+ROOT_MODE=$(stat -c '%a' "$ROOT_DIR" 2>/dev/null || echo unknown)
+[ "$ROOT_OWNER" = "0" ] && [ "$ROOT_MODE" = "700" ] || exit 72
+[ -f "$CONFIG" ] && [ ! -L "$CONFIG" ] || exit 73
 CONFIG_OWNER=$(stat -c '%u' "$CONFIG" 2>/dev/null || echo unknown)
-[ "$CONFIG_OWNER" = "0" ] || exit 73
+CONFIG_MODE=$(stat -c '%a' "$CONFIG" 2>/dev/null || echo unknown)
+[ "$CONFIG_OWNER" = "0" ] && [ "$CONFIG_MODE" = "600" ] || exit 74
 
 # The config is created by the root-only installer and is not sourced from
 # the Vetro request directory.
@@ -67,16 +71,22 @@ service_is_current() {
 agent_is_alive() {
     request=$1
     [ -f "$request/active.pids" ] && [ ! -L "$request/active.pids" ] || return 1
-    read -r node_pid worker_pid extra <"$request/active.pids" || return 1
+    read -r node_pid node_start worker_pid extra <"$request/active.pids" || return 1
     [ -z "${extra:-}" ] || return 1
     case "$node_pid" in ''|*[!0-9]*) return 1 ;; esac
+    case "$node_start" in ''|*[!0-9]*) return 1 ;; esac
     kill -0 "$node_pid" 2>/dev/null || return 1
     node_state=$(awk '$1=="State:" {print $2; exit}' "/proc/$node_pid/status" 2>/dev/null)
-    [ "$node_state" != "Z" ] && [ "$node_state" != "X" ]
+    [ "$node_state" != "Z" ] && [ "$node_state" != "X" ] || return 1
+    node_stat=$(cat "/proc/$node_pid/stat" 2>/dev/null) || return 1
+    node_tail=${node_stat##*) }
+    actual_start=$(printf '%s\\n' "$node_tail" | awk '{print $20}')
+    [ "$actual_start" = "$node_start" ]
 }
 
 log "started for service UID $VETRO_UID / $VETRO_SMACK"
 while :; do
+    if ! directory_owned "$STAGE"; then sleep 3; continue; fi
     for request in "$STAGE"/archive-root-????????????????/manual-root; do
         [ -d "$request" ] || continue
         case "$request" in "$STAGE"/archive-root-????????????????/manual-root) : ;; *) continue ;; esac
