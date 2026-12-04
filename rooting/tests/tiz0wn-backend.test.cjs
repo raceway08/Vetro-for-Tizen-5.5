@@ -37,7 +37,7 @@ assert.doesNotMatch(supervisor, /\/dev\/mmcblk|dd\s+if=|of=\/dev\//);
 assert.match(installer, /boot\.vetro-backup/);
 assert.match(installer, /VETRO_TIZ0WN_BRIDGE_BEGIN/);
 assert.match(installer, /setsid \/bin\/sh -c/);
-assert.match(installer, /service SMACK label mismatch/);
+assert.match(installer, /service SMACK label does not match/);
 assert.doesNotMatch(installer, /\/dev\/mmcblk|dd\s+if=|of=\/dev\//);
 
 const packaged = require('../build.cjs').collectIntegration()
