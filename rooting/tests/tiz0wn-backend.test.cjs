@@ -39,7 +39,7 @@ assert.match(installer, /VETRO_TIZ0WN_BRIDGE_BEGIN/);
 assert.match(installer, /setsid \/bin\/sh -c/);
 assert.match(installer, /service SMACK label does not match/);
 assert.doesNotMatch(installer, /\/dev\/mmcblk|dd\s+if=|of=\/dev\//);
-assert.match(supervisor, /actual_start=\$\(printf '%s\\\\n'/);
+assert.match(supervisor, /actual_start=\$\(printf '%s\\n'/);
 assert.match(installer, /existing boot backup is not a root-owned regular file/);
 
 if (process.platform !== 'win32') {
