@@ -31,6 +31,7 @@ CONFIG_MODE=$(stat -c '%a' "$CONFIG" 2>/dev/null || echo unknown)
 . "$CONFIG"
 case "$VETRO_UID" in ''|*[!0-9]*) exit 74 ;; esac
 case "$VETRO_SMACK" in User::Pkg::* ) : ;; *) exit 75 ;; esac
+case "$VETRO_SMACK" in *[!A-Za-z0-9_.:-]*) exit 76 ;; esac
 printf '%s\n' "$$" >"$ROOT_DIR/supervisor.pid"
 
 owner_of() {
