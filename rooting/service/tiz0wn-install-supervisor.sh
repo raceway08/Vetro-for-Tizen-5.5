@@ -26,7 +26,13 @@ case "$EXPECTED_UID" in ''|*[!0-9]*) fail "invalid service UID" ;; esac
 case "$EXPECTED_SMACK" in User::Pkg::* ) : ;; *) fail "invalid Vetro SMACK label" ;; esac
 
 [ -d "$BASE" ] && [ ! -L "$BASE" ] || fail "request directory missing or symlinked"
+PACKAGE_DIR=${BASE%/manual-root}
+STAGE=${PACKAGE_DIR%/*}
+[ -d "$PACKAGE_DIR" ] && [ ! -L "$PACKAGE_DIR" ] || fail "package staging directory missing or symlinked"
+[ -d "$STAGE" ] && [ ! -L "$STAGE" ] || fail "Vetro staging root missing or symlinked"
 [ "$(stat -c '%u' "$BASE" 2>/dev/null || echo unknown)" = "$EXPECTED_UID" ] || fail "request directory owner mismatch"
+[ "$(stat -c '%u' "$PACKAGE_DIR" 2>/dev/null || echo unknown)" = "$EXPECTED_UID" ] || fail "package directory owner mismatch"
+[ "$(stat -c '%u' "$STAGE" 2>/dev/null || echo unknown)" = "$EXPECTED_UID" ] || fail "staging root owner mismatch"
 for name in boot-supervisor.sh root-agent.js worker.sh start.sh agent.port service.pid service.uid service.smack; do
     file="$BASE/$name"
     [ -f "$file" ] && [ ! -L "$file" ] || fail "missing or unsafe request file: $name"
@@ -43,6 +49,11 @@ kill -0 "$pid" 2>/dev/null || fail "Vetro service is not running"
 
 [ -d "$ROOT" ] && [ ! -L "$ROOT" ] || fail "Tiz0wn root directory missing or symlinked"
 [ -f "$BOOT" ] && [ ! -L "$BOOT" ] || fail "Tiz0wn boot script missing or symlinked"
+[ "$(stat -c '%u' "$BOOT" 2>/dev/null || echo unknown)" = "0" ] || fail "Tiz0wn boot script is not root-owned"
+[ ! -L "$DEST" ] || fail "Vetro supervisor destination is a symlink"
+if [ -e "$DEST" ]; then
+    [ -d "$DEST" ] && [ "$(stat -c '%u' "$DEST" 2>/dev/null || echo unknown)" = "0" ] || fail "Vetro supervisor destination is not a root-owned directory"
+fi
 
 mkdir -p "$DEST"
 chmod 700 "$DEST"
