@@ -49,7 +49,12 @@ kill -0 "$pid" 2>/dev/null || fail "Vetro service is not running"
 [ "$(/bin/cat "/proc/$pid/attr/current" 2>/dev/null || true)" = "$EXPECTED_SMACK" ] || fail "live service SMACK label mismatch"
 
 [ -d "$ROOT" ] && [ ! -L "$ROOT" ] || fail "Tiz0wn root directory missing or symlinked"
+[ "$(stat -c '%u' "$ROOT" 2>/dev/null || echo unknown)" = "0" ] || fail "Tiz0wn root directory is not root-owned"
 [ -f "$BOOT" ] && [ ! -L "$BOOT" ] || fail "Tiz0wn boot script missing or symlinked"
+[ ! -L "$BACKUP" ] || fail "Tiz0wn boot backup path is a symlink"
+if [ -e "$BACKUP" ]; then
+    [ -f "$BACKUP" ] && [ "$(stat -c '%u' "$BACKUP" 2>/dev/null || echo unknown)" = "0" ] || fail "existing boot backup is not a root-owned regular file"
+fi
 [ "$(stat -c '%u' "$BOOT" 2>/dev/null || echo unknown)" = "0" ] || fail "Tiz0wn boot script is not root-owned"
 [ ! -L "$DEST" ] || fail "Vetro supervisor destination is a symlink"
 if [ -e "$DEST" ]; then
