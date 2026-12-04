@@ -81,7 +81,7 @@ agent_is_alive() {
     [ "$node_state" != "Z" ] && [ "$node_state" != "X" ] || return 1
     node_stat=$(cat "/proc/$node_pid/stat" 2>/dev/null) || return 1
     node_tail=${node_stat##*) }
-    actual_start=$(printf '%s\\n' "$node_tail" | awk '{print $20}')
+    actual_start=$(printf '%s\n' "$node_tail" | awk '{print $20}')
     [ "$actual_start" = "$node_start" ]
 }
 
