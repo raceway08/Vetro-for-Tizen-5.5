@@ -24,6 +24,7 @@ esac
 case "$BASE" in /home/owner/share/tmp/sdk_tools/archive-root-????????????????/manual-root) : ;; *) fail "invalid Vetro request path" ;; esac
 case "$EXPECTED_UID" in ''|*[!0-9]*) fail "invalid service UID" ;; esac
 case "$EXPECTED_SMACK" in User::Pkg::* ) : ;; *) fail "invalid Vetro SMACK label" ;; esac
+case "$EXPECTED_SMACK" in *[!A-Za-z0-9_.:-]*) fail "SMACK label contains unsupported characters" ;; esac
 
 [ -d "$BASE" ] && [ ! -L "$BASE" ] || fail "request directory missing or symlinked"
 PACKAGE_DIR=${BASE%/manual-root}
