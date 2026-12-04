@@ -95,9 +95,9 @@ function shellQuote(value) {
 
 var manualRootRuntime = null;
 
-// Temporary Remote PC/CIFS handoff for the Tizen 5.5 Node 4.4.3 build.
-// Vetro remains UID 5001. The owner starts this one-shot handoff from an
-// already-authenticated System::Privileged shell; no firmware is modified.
+// Tizen 5.5 bridge bootstrap. The already-persistent Tiz0wn root supervisor
+// starts this authenticated Node/FIFO agent when the Vetro service is alive.
+// The installer is run once from an existing root channel; no firmware is modified.
 function createManualRootBootstrap(agentPort) {
     if (process.version !== 'v4.4.3') return null;
 
