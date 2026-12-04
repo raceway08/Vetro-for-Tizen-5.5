@@ -23,7 +23,6 @@ assert.match(platform, /service\.uid/);
 assert.match(platform, /service\.smack/);
 assert.match(platform, /active\.pids/);
 assert.match(platform, /function relaunch\(\) \{\n    if \(ROOT_BACKEND === 'tiz0wn'/);
-assert.match(platform, /function relaunch\\(\\) \\{\\n    if \\(ROOT_BACKEND === 'tiz0wn'/);
 
 assert.match(supervisor, /directory_owned\s*\(/);
 assert.match(supervisor, /regular_owned\s*\(/);
@@ -31,8 +30,8 @@ assert.match(supervisor, /service_is_current\s*\(/);
 assert.match(supervisor, /proc_smack/);
 assert.match(supervisor, /mkdir "\$request\/supervisor\.lock"/);
 assert.match(supervisor, /setsid \/bin\/sh -c "\$start_source"/);
+const agent = fs.readFileSync(path.join(root, 'service', 'root-agent-node.js'), 'utf8');
 assert.match(agent, /net\.connect\(port, '127\.0\.0\.1'\)/);
-assert.match(agent, /net\\.connect\\(port, '127\\.0\\.0\\.1'\\)/);
 assert.doesNotMatch(supervisor, /\/dev\/mmcblk|dd\s+if=|of=\/dev\//);
 
 assert.match(installer, /boot\.vetro-backup/);
