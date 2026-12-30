@@ -13,6 +13,8 @@ var RootAgentServer = require('./root-agent.js').RootAgentServer;
 var TunnelServer = require('./sdb-tunnel.js').TunnelServer;
 var retryPolicy = require('./retry-policy.js');
 var rootAgentWorker = require('./root-agent-worker.js');
+var Tiz0wnQueue = require('./tiz0wn-queue.js').Tiz0wnQueue;
+var tiz0wnQueue = new Tiz0wnQueue();
 var SDB_TUNNEL_PORT = 26201;
 var SDB_TUNNEL_PORT_ERROR = null;
 (function () {
@@ -31,8 +33,8 @@ var tunnelServer = null;
 var SDB_ACCESS_FILE = '/opt/usr/home/owner/share/vetro-sdb-access.json';
 var debloatCommands = require('./debloat-commands.js');
 var STAGE = '/home/owner/share/tmp/sdk_tools';
-// Use the existing Tiz0wn root agent by default; the legacy SDB archive path
-// remains available as an explicit opt-out for older test setups.
+// Use the already-running Tiz0wn file queue by default; the legacy SDB archive
+// backend is available only when explicitly selected.
 var ROOT_BACKEND = process.env.VETRO_ROOT_BACKEND === 'sdb-archive' ? 'sdb-archive' : 'tiz0wn';
 
 var state = {
@@ -44,8 +46,7 @@ var state = {
     unsupported: false,
     rooting: { backend: ROOT_BACKEND, phase: 'stopped', failure: null },
     sdbTunnel: { listening: false },
-    agent: { connected: false },
-    manualRoot: null
+    agent: { connected: false }
 };
 
 function selfIdentity() {
@@ -93,133 +94,6 @@ function shellQuote(value) {
 }
 
 
-var manualRootRuntime = null;
-
-// Tizen 5.5 bridge bootstrap. The already-persistent Tiz0wn root supervisor
-// starts this authenticated Node/FIFO agent when the Vetro service is alive.
-// The installer is run once from an existing root channel; no firmware is modified.
-function createManualRootBootstrap(agentPort) {
-    if (process.version !== 'v4.4.3') return null;
-
-    var identity = selfIdentity();
-    if (!identity || typeof identity.uid !== 'number' || identity.uid <= 0 || !identity.smack) {
-        throw new Error('Vetro service identity could not be established');
-    }
-
-    var dir = ensureDir(STAGE + '/' + pkg + '/manual-root');
-    fs.chmodSync(dir, 448 /* 0700 */);
-
-    var agentSource = fs.readFileSync(path.join(__dirname, 'root-agent-node.js'));
-    var workerSource = new Buffer(rootAgentWorker, 'utf8');
-    var supervisorSource = fs.readFileSync(path.join(__dirname, 'tiz0wn-boot-supervisor.sh'));
-    var installerSource = fs.readFileSync(path.join(__dirname, 'tiz0wn-install-supervisor.sh'));
-    var agentPath = path.join(dir, 'root-agent.js');
-    var workerPath = path.join(dir, 'worker.sh');
-    var tokenPath = path.join(dir, 'root-agent.token');
-    var startPath = path.join(dir, 'start.sh');
-    var supervisorPath = path.join(dir, 'boot-supervisor.sh');
-    var installPath = path.join(dir, 'install-supervisor.sh');
-
-    fs.writeFileSync(agentPath, agentSource, {mode: 384 /* 0600 */});
-    fs.writeFileSync(workerPath, workerSource, {mode: 384 /* 0600 */});
-    fs.writeFileSync(tokenPath, secretB64 + '\n', {mode: 384 /* 0600 */});
-    fs.writeFileSync(supervisorPath, supervisorSource, {mode: 384 /* 0600 */});
-    fs.writeFileSync(installPath, installerSource, {mode: 384 /* 0600 */});
-    fs.writeFileSync(path.join(dir, 'service.pid'), String(identity.pid) + '\n', {mode: 384});
-    fs.writeFileSync(path.join(dir, 'service.uid'), String(identity.uid) + '\n', {mode: 384});
-    fs.writeFileSync(path.join(dir, 'service.smack'), String(identity.smack) + '\n', {mode: 384});
-    fs.writeFileSync(path.join(dir, 'agent.port'), String(Number(agentPort)) + '\n', {mode: 384});
-    fs.chmodSync(agentPath, 384);
-    fs.chmodSync(workerPath, 384);
-    fs.chmodSync(tokenPath, 384);
-    fs.chmodSync(supervisorPath, 384);
-    fs.chmodSync(installPath, 384);
-
-    var agentHash = crypto.createHash('sha256').update(agentSource).digest('hex');
-    var workerHash = crypto.createHash('sha256').update(workerSource).digest('hex');
-    var script = [
-        '#!/bin/sh',
-        'set -eu',
-        'umask 077',
-        'BASE=' + shellQuote(dir),
-        'PORT=' + Number(agentPort),
-        'if [ "$(id -u 2>/dev/null)" != "0" ] || [ "$(id -g 2>/dev/null)" != "0" ]; then echo "ERROR: Tiz0wn root identity is required" >&2; exit 71; fi',
-        'CONTEXT=$(/bin/cat /proc/self/attr/current 2>/dev/null || true)',
-        'case "$CONTEXT" in System|System::Privileged) : ;; *) echo "ERROR: unexpected Tiz0wn root context: $CONTEXT" >&2; exit 72 ;; esac',
-        'OPENSSL=$(command -v openssl 2>/dev/null || true)',
-        'if [ -z "$OPENSSL" ]; then echo "ERROR: openssl is required" >&2; exit 73; fi',
-        'check_hash() { actual=$("$OPENSSL" dgst -sha256 "$1" 2>/dev/null | awk \'{print $NF}\'); [ "$actual" = "$2" ] || { echo "ERROR: SHA-256 mismatch: $1" >&2; exit 74; }; }',
-        'check_hash "$BASE/root-agent.js" ' + agentHash,
-        'check_hash "$BASE/worker.sh" ' + workerHash,
-        'if [ ! -s "$BASE/root-agent.token" ]; then echo "ERROR: Vetro root-agent token is unavailable" >&2; exit 75; fi',
-        'RUN_ID=$(/bin/cat /proc/sys/kernel/random/uuid 2>/dev/null || date +%s)-$$',
-        'WORKDIR="$BASE/work-$RUN_ID"',
-        '/bin/mkdir -m 700 "$WORKDIR"',
-        '/usr/bin/mkfifo "$WORKDIR/commands" "$WORKDIR/results" "$WORKDIR/stdout" "$WORKDIR/stderr"',
-        '/bin/chmod 600 "$WORKDIR/commands" "$WORKDIR/results" "$WORKDIR/stdout" "$WORKDIR/stderr"',
-        'NODE_SOURCE=$(/bin/cat "$BASE/root-agent.js")',
-        'WORKER_SOURCE=$(/bin/cat "$BASE/worker.sh")',
-        '/usr/bin/setsid /bin/sh -c "$WORKER_SOURCE" vetro-worker "$WORKDIR" </dev/null >"$BASE/worker-$RUN_ID.log" 2>&1 &',
-        'WORKER_PID=$!',
-        '/usr/bin/setsid /usr/bin/node -e "$NODE_SOURCE" -- --vetro-eval "$BASE/root-agent.token" "$PORT" "$BASE/status-$RUN_ID" "$BASE/agent-$RUN_ID.log" "$WORKDIR" </dev/null >"$BASE/node-$RUN_ID.console" 2>&1 &',
-        'NODE_PID=$!',
-        'NODE_STAT=$(/bin/cat "/proc/$NODE_PID/stat")',
-        'NODE_STAT_TAIL=${NODE_STAT##*) }',
-        'NODE_START=$(printf "%s\\n" "$NODE_STAT_TAIL" | awk \'{print $20}\')',
-        'case "$NODE_START" in \'\'|*[!0-9]*) echo "ERROR: could not identify launched agent PID" >&2; exit 76 ;; esac',
-        'printf "%s %s %s\\n" "$NODE_PID" "$NODE_START" "$WORKER_PID" >"$BASE/active.pids.tmp"',
-        '/bin/chmod 600 "$BASE/active.pids.tmp"',
-        '/bin/mv -f "$BASE/active.pids.tmp" "$BASE/active.pids"',
-        'echo "Vetro Tiz0wn root agent launched"',
-        'echo "agent pid: $NODE_PID"',
-        'echo "worker pid: $WORKER_PID"',
-        'echo "Check Vetro /status for authenticated UID 0."'
-    ].join('\n') + '\n';
-
-    fs.writeFileSync(startPath, script, {mode: 448 /* 0700 */});
-    fs.chmodSync(startPath, 448);
-    manualRootRuntime = {
-        dir: dir,
-        tokenPath: tokenPath,
-        startPath: startPath,
-        supervisorPath: supervisorPath,
-        installPath: installPath,
-        port: agentPort
-    };
-    state.manualRoot = {
-        available: true,
-        state: 'waiting-for-supervisor',
-        bootstrapPath: startPath,
-        supervisorPath: supervisorPath,
-        installPath: installPath,
-        port: agentPort,
-        serviceUid: identity.uid,
-        serviceSmack: identity.smack,
-        method: 'tiz0wn-persistent-boot-supervisor',
-        note: 'Install the supervisor once into the existing Tiz0wn boot script; it launches only for this authenticated Vetro service identity.'
-    };
-    return manualRootRuntime;
-}
-
-
-function refreshManualRootToken() {
-    if (!manualRootRuntime || !state.running) return;
-    try {
-        fs.writeFileSync(manualRootRuntime.tokenPath, secretB64 + '\n', {mode: 384 /* 0600 */});
-        fs.chmodSync(manualRootRuntime.tokenPath, 384);
-        state.manualRoot.state = ROOT_BACKEND === 'tiz0wn' ? 'waiting-for-supervisor' : 'ready-to-launch';
-    } catch (e) {
-        state.manualRoot.state = 'bootstrap-unavailable';
-        state.manualRoot.error = 'token-refresh-failed';
-    }
-}
-
-
-function consumeManualRootToken() {
-    if (!manualRootRuntime) return;
-    try { fs.unlinkSync(manualRootRuntime.tokenPath); } catch (e) {}
-    if (state.manualRoot) state.manualRoot.state = 'connected';
-}
 
 function buildLaunchScript(agentPort, hostCommand, useNodeFifo) {
     var staging = STAGE + '/' + pkg;
@@ -357,6 +231,8 @@ var launching = false;
 var relaunchTimer = null;
 var launchGen = 0;        // invalidates stale retry timers
 var launchFailures = 0;   // consecutive failed launches since the agent last connected: drives the retry delay
+var tiz0wnProbeTimer = null;
+var tiz0wnProbeBusy = false;
 
 // Wake. The TV stops sdbd at standby, which ends the agent; it starts sdbd again at wake. After the loss of an agent that had
 // been connected for a while, a refused SDB handshake is tried again every FAST_RETRY_MS (instead of the backoff below) for
@@ -377,6 +253,49 @@ var timing = {firstConnect: null, reconnect: null, losses: 0};
 var startHr = null, loss = null, attemptTimes = null;
 function hrMs(since) { var d = process.hrtime(since); return Math.round(d[0] * 1000 + d[1] / 1e6); }
 function notifyAgent(up) { agentListeners.slice().forEach(function (fn) { try { fn(up); } catch (e) { /* a listener never breaks the adapter */ } }); }
+function scheduleTiz0wnProbe() {
+    if (!state.running || ROOT_BACKEND !== 'tiz0wn' || tiz0wnProbeTimer) return;
+    tiz0wnProbeTimer = setTimeout(function () {
+        tiz0wnProbeTimer = null;
+        probeTiz0wnQueue();
+    }, 15000);
+    if (tiz0wnProbeTimer && typeof tiz0wnProbeTimer.unref === 'function') tiz0wnProbeTimer.unref();
+}
+function setTiz0wnQueueState(identity, error) {
+    var wasConnected = agentConnected;
+    agentConnected = !!identity;
+    if (identity) {
+        state.agent = {connected: true, backend: 'tiz0wn-queue', uid: identity.uid, gid: identity.gid,
+            pid: identity.pid, at: Date.now()};
+        state.rooting.failure = null;
+        rootPhase('connected');
+    } else {
+        state.agent = {connected: false, backend: 'tiz0wn-queue'};
+        state.rooting.failure = {stage: 'tiz0wn-queue', code: error && error.code ? error.code : 'bridge-not-running'};
+        rootPhase('waiting-for-tiz0wn');
+    }
+    if (wasConnected !== agentConnected) notifyAgent(agentConnected);
+    persist();
+}
+function probeTiz0wnQueue() {
+    if (!state.running || ROOT_BACKEND !== 'tiz0wn' || tiz0wnProbeBusy) return Promise.resolve(false);
+    tiz0wnProbeBusy = true;
+    return tiz0wnQueue.verify(8000).then(function (identity) {
+        setTiz0wnQueueState(identity, null);
+        return true;
+    }, function (error) {
+        setTiz0wnQueueState(null, error);
+        return false;
+    }).then(function (connected) {
+        tiz0wnProbeBusy = false;
+        scheduleTiz0wnProbe();
+        return connected;
+    }, function (error) {
+        tiz0wnProbeBusy = false;
+        scheduleTiz0wnProbe();
+        return false;
+    });
+}
 function fastRetry() { return lossHr !== null && hrMs(lossHr) < FAST_WINDOW_MS && /^sdb-handshake:/.test(lastFailure || ''); }
 
 function pushAttempt(entry) {
@@ -394,15 +313,14 @@ function rootPhase(phase) { if (state.rooting.phase !== phase) phaseAt = Date.no
 // never cut, and the failure count is kept, so a TV that can never get root still backs off.
 var RETRY_NOW_MS = 20000, STALE_CALLBACK_MS = 60000, retryNowAt = 0, phaseAt = 0;
 function retryNow() {
-    if (!state.running || state.unsupported || agentConnected || launching || !agentServer) return false;
+    if (!state.running || state.unsupported || launching) return false;
     if (ROOT_BACKEND === 'tiz0wn') {
-        if (!manualRootRuntime) return false;
-        refreshManualRootToken();
-        state.rooting.failure = null;
-        rootPhase('waiting-for-tiz0wn');
-        persist();
+        if (agentConnected || tiz0wnProbeBusy) return false;
+        if (tiz0wnProbeTimer) { clearTimeout(tiz0wnProbeTimer); tiz0wnProbeTimer = null; }
+        probeTiz0wnQueue();
         return true;
     }
+    if (agentConnected || !agentServer) return false;
     var waiting = !!relaunchTimer || (state.rooting.phase === 'agent-callback' && Date.now() - phaseAt > STALE_CALLBACK_MS);
     if (!waiting || Date.now() - retryNowAt < RETRY_NOW_MS) return false;
     retryNowAt = Date.now();
@@ -505,11 +423,19 @@ function startAgent() {
     state.prepared = false;
     state.unsupported = false;
     state.rooting = { backend: ROOT_BACKEND, phase: ROOT_BACKEND === 'tiz0wn' ? 'waiting-for-tiz0wn' : 'preparing', failure: null };
+    if (ROOT_BACKEND === 'tiz0wn') {
+        agentConnected = false;
+        state.agent = {connected: false, backend: 'tiz0wn-queue'};
+        startTunnel(function () {
+            if (!state.running) return;
+            probeTiz0wnQueue();
+        });
+        return;
+    }
     agentServer = new RootAgentServer({
         secret: secret,
         onConnect: function (conn) {
             if (!state.running) { conn._socket.destroy(); return; }
-            consumeManualRootToken();
             if (relaunchTimer) { clearTimeout(relaunchTimer); relaunchTimer = null; }
             agentConnected = true;
             // A connected agent ends any launch still in flight (it would otherwise keep `launching` set and
@@ -540,7 +466,6 @@ function startAgent() {
         onClose: function () {
             if (!state.running) return;
             var connectedFor = state.agent && state.agent.at ? Date.now() - state.agent.at : 0;
-            refreshManualRootToken();
             agentConnected = false;
             state.agent = { connected: false };
             timing.losses++;
@@ -552,12 +477,6 @@ function startAgent() {
             if (launchClient) { try { sdb.close(launchClient); } catch (e) {} launchClient = null; }
             persist();
             notifyAgent(false);
-            if (ROOT_BACKEND === 'tiz0wn') {
-                if (state.manualRoot) state.manualRoot.state = 'waiting-for-supervisor';
-                rootPhase('waiting-for-tiz0wn');
-                persist();
-                return;
-            }
             scheduleRelaunch();
         }
     });
@@ -568,20 +487,6 @@ function startAgent() {
             if (!state.running) return;
             if (!startHr) startHr = process.hrtime();
             state.agentPort = port;
-            try { createManualRootBootstrap(port); }
-            catch (bootstrapError) {
-                state.manualRoot = {available: false, state: 'preparation-failed', error: 'bootstrap-preparation-failed'};
-            }
-            if (ROOT_BACKEND === 'tiz0wn') {
-                if (!manualRootRuntime) {
-                    state.rooting.failure = {stage: 'tiz0wn-bootstrap', code: 'bootstrap-unavailable'};
-                    rootPhase('unsupported');
-                } else {
-                    rootPhase('waiting-for-tiz0wn');
-                    persist();
-                }
-                return;
-            }
             relaunch();
         });
     });
@@ -731,6 +636,20 @@ function persist() {
 }
 
 function agentExecute(cmd, timeoutMs) {
+    if (ROOT_BACKEND === 'tiz0wn') {
+        if (!agentConnected) {
+            var bridgeMissing = new Error('no Tiz0wn root agent connected');
+            bridgeMissing.code = 'no-root-agent';
+            return Promise.reject(bridgeMissing);
+        }
+        return tiz0wnQueue.execute(cmd, timeoutMs || 30000).then(function (result) { return result; }, function (error) {
+            if (error && /^(?:bridge-not-running|bridge-permissions|bridge-queue-unavailable|bridge-output-unreadable|bridge-result-missing)$/.test(error.code || '')) {
+                setTiz0wnQueueState(null, error);
+                scheduleTiz0wnProbe();
+            }
+            throw error;
+        });
+    }
     if (!agentServer || !agentConnected) {
         var missing = new Error('no root agent connected');
         missing.code = 'no-root-agent';
@@ -748,6 +667,10 @@ function status() {
 function onAgent(fn) { if (typeof fn === 'function') agentListeners.push(fn); }
 function stop() {
     state.running = false;
+    if (tiz0wnProbeTimer) clearTimeout(tiz0wnProbeTimer);
+    tiz0wnProbeTimer = null;
+    tiz0wnProbeBusy = false;
+    if (agentConnected && ROOT_BACKEND === 'tiz0wn') notifyAgent(false);
     rootPhase('stopped');
     ++launchGen;
     if (relaunchTimer) clearTimeout(relaunchTimer);
@@ -756,9 +679,6 @@ function stop() {
     launchClient = null;
     if (agentServer) agentServer.close();
     agentServer = null;
-    if (manualRootRuntime) { try { fs.unlinkSync(manualRootRuntime.tokenPath); } catch (e) {} }
-    manualRootRuntime = null;
-    state.manualRoot = null;
     agentConnected = false;
     if (tunnelRetryTimer) clearTimeout(tunnelRetryTimer);
     tunnelRetryTimer = null;

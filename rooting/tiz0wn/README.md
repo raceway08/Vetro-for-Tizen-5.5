@@ -1,101 +1,61 @@
-# Vetro Tiz0wn root backend
+# Tiz0wn queue adapter
 
-This branch adds a Vetro-side backend for an **already installed and persistent
-Tiz0wn root agent**. It does not contain or install the Tiz0wn exploit, derive
-firmware offsets, patch rootfs, disable UEP, or alter SMACK policy.
+This directory documents Vetro's connection to an **already-installed and
+already-running** [Tiz0wn Vetro bridge](https://github.com/itsjustdeepred/tiz0wn-vetro-bridge).
+The bridge is the root job agent. Its /opt/usr/share/tvroot service, boot
+hook and queue stay on the TV; this repository contains only Vetro's client
+adapter.
 
-## How it works
+## How Vetro communicates with the existing agent
 
-1. Vetro starts its ordinary web service as the Tizen application user.
-2. The Tizen 5.5 adapter starts its existing authenticated root-agent listener
-   on loopback and stages a per-start request under
-   `/home/owner/share/tmp/sdk_tools/archive-root-<id>/manual-root`.
-3. A small supervisor, started from Tiz0wn's existing persistent
-   `/opt/usr/share/tvroot/boot` script, watches for that request.
-4. Before it launches anything, it rejects symlinks and requires the request
-   directory and files to be owned by the configured Vetro service UID. It
-   also verifies that the live Vetro PID has the expected UID and SMACK label.
-5. The supervisor content-invokes Vetro's generated launcher. The root agent
-   connects to Vetro over loopback and must pass the existing HMAC protocol;
-   Vetro only marks it connected after it authenticates UID/EUID/GID/EGID 0.
+The adapter uses the bridge's file queue directly:
 
-The Tiz0wn HTTP `/cmd` endpoint is not used. The root agent does not expose a
-new listener. Vetro's existing SDB tunnel remains a separate feature.
+- Submit a uniquely named \`*.sh.tmp\` file in
+  \`/opt/usr/share/tvroot/cmd/in\`, then rename it to \`*.sh\`.
+- The existing root agent moves and executes the job.
+- Wait for its \`cmd/out/<name>.done\` completion marker. The marker is empty;
+  completion is indicated by the file's existence.
+- Read and parse \`cmd/out/<name>.txt\`, then remove the completed result files.
+- Before declaring root connected, Vetro submits \`id\` and requires output
+  confirming \`uid=0\`.
 
-## One-time installation
+Vetro does **not** use the bridge's optional \`httpd.js\` or port 9090. That
+HTTP server has no authentication and exposes root command execution on the
+network. Vetro also does not carry the bridge's agent, root setup, boot hook,
+HTTP server, \`repatch.sh\`, or deployment scripts.
 
-The TV must already have a working Tiz0wn root agent and its persistent boot
-hook. Install this Vetro build and start Vetro once. Check its local
-`/status` endpoint (this fork's configured port is 9000):
+## Requirements
 
-```powershell
-$status = Invoke-RestMethod 'http://TV-IP:9000/status'
-$status.rooting | Format-List
-$status.manualRoot | Format-List
-```
+The bridge must already be running and its queue must be accessible to the
+Vetro service user.
 
-Record `manualRoot.bootstrapPath`, `manualRoot.installPath`,
-`manualRoot.serviceUid`, and `manualRoot.serviceSmack`. Do not guess the
-UID or SMACK label; use the values returned by this installed service.
+The bridge's \`cmd/out/*.txt\` results must be readable by the Vetro service.
+The bridge project documents output files initially created with mode \`0600\`
+and a requirement to make completed output readable to the Vetro UID. If
+Vetro \`/status\` reports \`bridge-output-unreadable\`, check the permissions on
+completed files in \`/opt/usr/share/tvroot/cmd/out\`. The Vetro adapter does not
+silently modify the bridge's agent or its permissions.
 
-From the existing Tiz0wn root command channel (or an already authenticated
-root shell), run the installer **by content**. Substitute the exact values
-from `/status`:
-
-```sh
-BASE='/home/owner/share/tmp/sdk_tools/archive-root-<id>/manual-root'
-P="$BASE/install-supervisor.sh"
-VETRO_UID='<manualRoot.serviceUid>'
-VETRO_SMACK='<manualRoot.serviceSmack>'
-/bin/sh -c "$(cat "$P")" vetro-install-supervisor "$BASE" "$VETRO_UID" "$VETRO_SMACK"
-```
-
-The installer checks the live service identity, copies a root-owned supervisor
-into `/opt/usr/share/tvroot/vetro-bridge`, writes a root-only config, backs up
-Tiz0wn's existing `boot` script to `boot.vetro-backup`, and appends one
-idempotent content-invoked supervisor start. It also starts the supervisor for
-the current boot. It does not write to a firmware partition or
-`/etc/profile.d`.
+The bridge's input queue is writable by any local process allowed by its
+existing directory permissions. This is an existing property of the bridge,
+not something Vetro introduces. Keep the TV and its installed apps on a
+trusted network and do not enable the unauthenticated HTTP server.
 
 ## Verification
 
-Refresh `/status`. Success requires all of these:
+After installing this Vetro build and starting the app, check:
 
-- `rooting.backend` is `tiz0wn`;
-- `rooting.phase` becomes `connected`;
-- `agent.connected` is `true`;
-- `agent.uid` and `agent.gid` are both `0`.
+- \`rooting.backend\` is \`tiz0wn\`;
+- \`rooting.phase\` becomes \`connected\`;
+- \`agent.connected\` is \`true\`;
+- \`agent.uid\` is \`0\`.
 
-A service page loading or an agent PID by itself is not proof of root.
+A PID file or a reachable dashboard alone does not establish root. Vetro
+runs a real \`id\` job through the bridge queue before reporting the agent as
+connected. If the queue is unavailable, Vetro reports a waiting state and
+retries periodically; opening the TV screen or selecting **Check again**
+also retries the check.
 
-After a cold boot, verify that the Vetro service starts, the supervisor log
-shows it dispatched the current request, and the authenticated UID-0 agent
-reconnects. This repository change has offline/static coverage only; it has
-not been installed or cold-boot-tested on the TU8000.
-
-## Diagnostics and limits
-
-- Supervisor log: `/opt/usr/share/tvroot/vetro-bridge/supervisor.log`.
-- Vetro root-agent logs: the `agent-*.log`, `node-*.console`, and
-  `worker-*.log` files inside the current `manualRoot` directory.
-- The supervisor allows root contexts `System` and
-  `System::Privileged`. Other contexts fail closed.
-- A firmware-specific SMACK denial on the loopback connection may still block
-  the agent. This backend does not guess or automatically add SMACK rules;
-  inspect the matching denial before changing policy.
-- The default backend is `tiz0wn`. Developers can opt back into the old SDB
-  archive route by launching the service with
-  `VETRO_ROOT_BACKEND=sdb-archive`.
-
-## Rollback
-
-Stop the supervisor using the PID in
-`/opt/usr/share/tvroot/vetro-bridge/supervisor.pid`, then restore the Tiz0wn
-boot script backup:
-
-```sh
-kill "$(cat /opt/usr/share/tvroot/vetro-bridge/supervisor.pid)" 2>/dev/null || true
-cp -p /opt/usr/share/tvroot/boot.vetro-backup /opt/usr/share/tvroot/boot
-```
-
-The Tiz0wn root agent and its existing root persistence are left unchanged.
+This adapter has offline queue fixtures. It has not been cold-boot-tested
+on the UN50TU8000FXZA. It does not install Tiz0wn or change firmware, boot
+hooks, UEP or SMACK policy.

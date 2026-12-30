@@ -17,7 +17,7 @@ Vetro runs on the TV. Open its dashboard on a phone or computer on the same netw
 
 **Check [your TV model and firmware](#compatibility) first.** Owners have reported success on some TVs running Tizen 6 through 10, not every TV with those versions.
 
-This fork also carries an experimental Tizen 5.5 integration for TVs that already have persistent Tiz0wn root. It does not install Tiz0wn or provide a general Tizen 5.5 rooting method. The bridge handoff has not been cold-boot-tested on a TU8000.
+This fork also carries an experimental Tizen 5.5 adapter for the Tiz0wn bridge when it is already installed and running on the TV. The bridge itself is not bundled: Vetro talks to its existing file queue and verifies UID 0. This does not install Tiz0wn or provide a general Tizen 5.5 rooting method. The integration has not been cold-boot-tested on a TU8000.
 
 > [!IMPORTANT]
 > **A Samsung firmware update can remove root access.** Vetro's **Block firmware and software updates** switch (Quick settings → General → Essential settings) requires root, is off by default and reapplies the block after a restart. Vetro 0.7.1 extends the block to Samsung's separate update mode. The original block was tested on a Q80A. An update reached a QE65S85F with blocking enabled before the 0.7.1 changes, which still need testing on a TV. [Update report](https://github.com/andrearicci93/vetro/issues/308) · [0.7.1 changes](CHANGELOG.md#update-lock) · [Blocking updates without root](app/docs/UPDATES-WITHOUT-ROOT.md)
@@ -105,7 +105,7 @@ The Odyssey OLED G8 and monitors with the same HDMI + DisplayPort + USB-C config
 
 Vetro needs root for the launcher, privacy switches and remapper. You can install it in three ways.
 
-**Tizen 5.5 fork note:** the TV must already have a working, persistent Tiz0wn root environment. This fork attaches Vetro's authenticated root agent through that existing root context; it does not install the root chain. See [the Tizen 5.5 integration notes](rooting/tiz0wn/README.md).
+**Tizen 5.5 fork note:** the TV must already have the Tiz0wn Vetro bridge running. Vetro communicates with its file queue; it does not install another agent or modify the bridge's boot setup. See [the Tizen 5.5 integration notes](rooting/tiz0wn/README.md).
 
 - **1. Apps2Samsung (the fastest).** Vetro is in the catalog of [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), the one-click installer for Samsung TVs by [PatrickSt1991](https://github.com/PatrickSt1991). It handles the certificate, the signing and the install for you. Thanks, Patrick!
 - **2. With a coding agent.** Let an AI coding agent with a terminal (for example Codex or Gemini CLI) follow the guide for you. Not Claude: its cybersecurity safeguards stop it on the root steps.
