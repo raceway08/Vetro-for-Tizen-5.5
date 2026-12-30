@@ -25,7 +25,7 @@ assert.match(platformSource, /notifyAgent\(agentConnected\)/);
 assert.match(queueSource, /path\.join\(this\.root, 'cmd', 'in'\)/);
 assert.match(queueSource, /path\.join\(this\.root, 'cmd', 'out'\)/);
 assert.match(queueSource, /name \+ '\.done'/);
-assert.match(queueSource, /uid=0/);
+assert.match(queueSource, /uid\[1\] !== '0'/);
 assert.match(queueSource, /bridge-output-unreadable/);
 assert.match(queueSource, /<<<TIZ0WN/);
 assert.doesNotMatch(platformSource + queueSource, /httpd\.js|9090/);
