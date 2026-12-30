@@ -4,31 +4,38 @@ This area owns the privileged platform adapter, runtime payloads and integration
 tests. The application package in `../app` can be built independently and contains
 none of this implementation.
 
-- `service/`: adapter, transport, authenticated root-agent protocol and staging.
+- `service/`: platform adapter, the Tiz0wn file-queue client, SDB tunnel and optional legacy SDB-archive transport.
 - `payload/`: active runtime components used by the integration builder.
 - `tools/samsung-tv-root-master/`: only the C# payload sources Vetro builds from (`payloads/common`) and the upstream Unlicense, trimmed from [chris-ritsen/samsung-tv-root](https://github.com/chris-ritsen/samsung-tv-root).
 - `tests/`: isolated lifecycle, authentication, injection validation and detached-launch tests.
+- `smb-inbox/`: optional RSA-signed command inbox for a TV that already has an independent root shell; it is a manually started helper, not a root-acquisition backend.
+- `smb-inbox/tu8000-remote-pc-preflight.sh` and `smb-inbox/TU8000-BOOT-PERSISTENCE.md`: read-only TU8000 firmware/helper/carrier audit; not a persistence installer.
+- `tiz0wn/`: Vetro-side adapter notes for an already-running Tiz0wn bridge; the bridge agent, HTTP server and boot hook are not included.
+- `smb-inbox/TU8000-TEMPORARY-ROOT.md`: installation and manual temporary root-agent handoff for a TU8000 with an already-open Remote PC/CIFS root shell; it does not install boot persistence.
 - `on-boot-probe/package*.json`: signing dependency manifests. Historical prototypes
   and device material are local-only; they are not release dependencies.
 
+On Tizen 5.5 / Node 4.4.3, this fork defaults to the `tiz0wn` file-queue backend. It talks to the root agent already running on the TV through `/opt/usr/share/tvroot/cmd/in` and `/cmd/out`; it does not bundle or start another root agent, install a boot supervisor, or modify Tiz0wn's boot hook. Vetro runs an `id` job through the queue and reports root as connected only when the returned output confirms `uid=0`. The bridge must already be installed and running. See [Tiz0wn queue adapter notes](tiz0wn/README.md). Set `VETRO_ROOT_BACKEND=sdb-archive` only to select the older SDB archive backend.
+
 The adapter's status includes `rooting.backend`, the current `rooting.phase`, and
-a nullable `rooting.failure` with the last failed stage and a fixed error code.
-This separates preparation, the local SDB handshake, the launch command and the
-authenticated agent callback. A completed launch command does not establish that
-injection or archive execution succeeded. Only an authenticated root-agent
-connection sets the phase to `connected`. The diagnostic export includes these
-bounded fields without raw errors or command output; see the
-[report format](../app/docs/DIAGNOSTIC-EXPORT.md).
+a nullable `rooting.failure` with a fixed error code. With the default Tiz0wn
+backend, the phase becomes `connected` only after a completed queue job proves
+that the existing agent executes as UID 0. The optional legacy SDB backend keeps
+its authenticated TCP callback. The diagnostic export includes bounded status
+fields without raw command output; see the [report format](../app/docs/DIAGNOSTIC-EXPORT.md).
 
 ```sh
 node tests/run.cjs
 ```
 
-The TV runs this adapter inside the package's web service, and Tizen 4 and 5.5 run
-that service on Node.js 4.4. The adapter is therefore ES5, and the test suite
-parses every packaged service file for the syntax and built-ins that runtime lacks:
-one destructuring pattern is a SyntaxError while loading, and the service never
-listens. On Tizen 5.5, Node 4.4 cannot use `crypto.generateKeyPairSync`; the adapter generates an ephemeral RSA key with the TV's OpenSSL and signs it with `crypto.createSign`. The Tizen 5.5 root payloads must be built separately for .NET Core 3.0, and the signed Samsung host is invoked as `/usr/bin/dotnet-launcher --standalone`. This path is experimental and is not confirmed on every Tizen 5.5 model. If OpenSSL, the required file capabilities or the .NET 3.0 payloads are missing, the root agent does not connect; dashboard, app inventory and diagnostics remain available.
+The TV runs this adapter inside the package's web service. Tizen 4 and 5.5 run
+that service on Node.js 4.4, so the default queue client is written in ES5 and
+uses only Node's filesystem and crypto APIs. The Tiz0wn path does not launch or
+bundle another root agent. The optional legacy `sdb-archive` backend retains
+the older SDB-injection implementation: on Node 4.4 it uses the TV's OpenSSL
+for its signing key and separately built .NET Core 3.0 payloads, invoked with
+`/usr/bin/dotnet-launcher --standalone`. That legacy route is not used by the
+default Tiz0wn backend.
 
 Before building, install dependencies with `npm ci` in `on-boot-probe`, then set
 `AUTHOR_P12`, `DIST_P12`, `AUTHOR_PW`, `DIST_PW` and optionally `OUT` using your own
@@ -65,10 +72,10 @@ The old environment-only LAN opt-in is replaced by the persistent dashboard swit
 SDB does not use HTTP pairing and grants developer access to every admitted client;
 see [SECURITY.md](../SECURITY.md).
 
-## Runtime preflight (selective v0.0.12 integration)
+## Legacy SDB-archive runtime preflight (selective v0.0.12 integration)
 
-Before staging a root launch, the adapter establishes SDB and runs read-only
-checks as the SDK user through the existing injection route:
+Only when `VETRO_ROOT_BACKEND=sdb-archive` is selected, the adapter establishes
+SDB and runs read-only checks as the SDK user through the existing injection route:
 `/usr/bin/dotnet --list-runtimes`, effective file capabilities via `getcap`,
 and `/usr/bin/tar --help` for `--to-command`. A Samsung apphost rejecting
 `--list-runtimes` with exit 255 is handled by resolving
@@ -90,7 +97,7 @@ execution and timeout process-group cleanup. Other runtime combinations keep
 the .NET root agent. The FIFO implementation is experimental until it has been
 validated on the target TV and its restart/standby lifecycle.
 
-The root launcher and root agent use the existing .NET 3.1 payloads, the new `payload/*.tizen55.*` files for .NET 3.0, or the `payload/net6/` builds for 6+. Build the Tizen 5.5 pair with `VETRO_TIZEN55=1 node rooting/build-root-payloads.cjs` on a machine with the .NET 3.0 targeting pack. The 3.0 runtime config uses `LatestPatch`; the .NET 6 config uses `Major`. The .NET 3.0 payloads use the signed standalone launcher and have not yet been validated on a physical TU8000. This selection covers the root bootstrap and agent only; the dock and remote-input helper retain their own build requirements.
+These .NET payloads are used only by the optional legacy `sdb-archive` backend, not by the default Tiz0wn queue integration. The legacy root launcher and root agent use the .NET 3.1 payloads, the `payload/*.tizen55.*` files for .NET 3.0, or `payload/net6/` for 6+. Build the Tizen 5.5 pair with `VETRO_TIZEN55=1 node rooting/build-root-payloads.cjs` on a machine with the .NET 3.0 targeting pack. The 3.0 runtime config uses `LatestPatch`; the .NET 6 config uses `Major`.
 
 To rebuild the .NET 6 pair from the retained upstream C# sources (requires a .NET
 SDK with net6.0 targeting-pack restore access):

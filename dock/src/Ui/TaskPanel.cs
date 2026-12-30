@@ -8,8 +8,8 @@ using Launcher.Native;
 namespace Launcher.Ui
 {
     /// <summary>
-    /// The Task manager card of the Control center: one row per running app (its icon, name, CPU and memory; a narrow card, beside other
-    /// cards, drops the CPU column), the free memory in the header. One set of objects per running app, made when it appears and deleted
+    /// The Task manager card of the Control center: one row per running app (its icon, name, CPU and memory, also on a narrow card beside other
+    /// cards), the free memory in the header. One set of objects per running app, made when it appears and deleted
     /// when it is gone. The panel, header, hint and capsule are <see cref="CardChrome"/>'s.
     /// </summary>
     internal sealed class TaskPanel : CardChrome
@@ -30,7 +30,7 @@ namespace Launcher.Ui
 
         private readonly List<Row> _rows = new List<Row>();
         private readonly Dictionary<string, Row> _byId = new Dictionary<string, Row>(StringComparer.Ordinal);
-        private string _subText = "";
+        private string _subText;
         private bool _loaded;
         private PlaceKey _rowsAt;   // what the rows were last placed for
 
@@ -52,18 +52,29 @@ namespace Launcher.Ui
         }
 
         /// <summary>New list from the worker, in display order. Rows of apps that are still running are kept.</summary>
+        /// <remarks>
+        /// A look that changes nothing on screen (the quick half followed by the full one with the same figures, or a refresh where no
+        /// figure moved) leaves the card as it is: the rows are placed again only when they came, went, moved or a text changed size,
+        /// and re-tinted only where their state changed (new rows and rows that start or stop closing come with no tint).
+        /// </remarks>
         public void SetApps(List<RunningApp> apps, long availableKb)
         {
-            var keep = new HashSet<string>(StringComparer.Ordinal);
-            foreach (RunningApp a in apps) keep.Add(a.AppId);
-            for (int i = _rows.Count - 1; i >= 0; i--)
+            bool rebuild = _rows.Count != apps.Count;
+            for (int index = 0; !rebuild && index < apps.Count; index++)
+                rebuild = _rows[index].App.AppId != apps[index].AppId;
+            if (rebuild)
             {
-                if (keep.Contains(_rows[i].App.AppId)) continue;
-                DeleteRow(_rows[i]);
-                _byId.Remove(_rows[i].App.AppId);
-                _rows.RemoveAt(i);
+                var keep = new HashSet<string>(StringComparer.Ordinal);
+                foreach (RunningApp app in apps) keep.Add(app.AppId);
+                foreach (Row row in _rows)
+                {
+                    if (keep.Contains(row.App.AppId)) continue;
+                    DeleteRow(row);
+                    _byId.Remove(row.App.AppId);
+                }
+                _rows.Clear();
             }
-            _rows.Clear();
+            bool changed = rebuild;
             long now = Stopwatch.GetTimestamp();
             long limit = (long)(Tasks.ClosingTimeoutSeconds * Stopwatch.Frequency);
             foreach (RunningApp a in apps)
@@ -76,14 +87,13 @@ namespace Launcher.Ui
                     r.App = a;
                 }
                 else { r = NewRow(a); _byId[a.AppId] = r; }
-                _rows.Add(r);
-                UpdateRowText(r);
+                if (rebuild) _rows.Add(r);
+                if (UpdateRowText(r)) changed = true;
             }
-            if (availableKb >= 0) _subText = Tasks.FormatMemory(availableKb) + " of memory free";
-            SetSub(_subText);
+            string subtitle = availableKb >= 0 ? Tasks.FormatMemory(availableKb) + " of memory free" : _subText ?? "";
+            if (subtitle != _subText) { _subText = subtitle; SetSub(subtitle); }
             if (!_loaded) { _loaded = true; SetEmpty("No apps are running"); }
-            Changed();  // the rows may have changed order, come or gone: placed again on the next frame
-            Retint();   // re-tint everything on the next frame
+            if (changed) Changed();   // the rows changed order, came, went or changed size: placed again on the next frame
         }
 
         public void MarkClosing(RunningApp app)
@@ -126,18 +136,36 @@ namespace Launcher.Ui
             return r;
         }
 
-        private void UpdateRowText(Row r)
+        /// <summary>
+        /// The row's figures, measured again only when their text changed (the CPU and memory texts are never resized, so their size
+        /// follows from the text alone). The name's line height is read every time: the name is cut to its column with an ellipsis,
+        /// and what is left of it can stand on another line height. True when anything the placement uses changed.
+        /// </summary>
+        private bool UpdateRowText(Row r)
         {
             string cpu = r.App.Closing ? "" : Tasks.FormatCpu(r.App.CpuPercent);
             string mem = r.App.Closing ? "closing…" : Tasks.FormatMemory(r.App.MemoryKb);
-            if (cpu != r.CpuText) { r.CpuText = cpu; Efl.evas_object_text_text_set(r.Cpu, cpu); }
-            if (mem != r.MemText) { r.MemText = mem; Efl.evas_object_text_text_set(r.Mem, mem); }
+            bool changed = false;
+            if (cpu != r.CpuText)
+            {
+                r.CpuText = cpu;
+                Efl.evas_object_text_text_set(r.Cpu, cpu);
+                r.CpuW = Efl.evas_object_text_horiz_advance_get(r.Cpu);
+                r.CpuH = Efl.evas_object_text_vert_advance_get(r.Cpu);
+                changed = true;
+            }
+            if (mem != r.MemText)
+            {
+                r.MemText = mem;
+                Efl.evas_object_text_text_set(r.Mem, mem);
+                r.MemW = Efl.evas_object_text_horiz_advance_get(r.Mem);
+                r.ValueH = Efl.evas_object_text_vert_advance_get(r.Mem);
+                changed = true;
+            }
             if (r.ShownClosing != r.App.Closing) { r.ShownClosing = r.App.Closing; r.Alpha = -1; }
-            r.ValueH = Efl.evas_object_text_vert_advance_get(r.Mem);
-            r.NameH = Efl.evas_object_text_vert_advance_get(r.Name);
-            r.CpuW = Efl.evas_object_text_horiz_advance_get(r.Cpu);
-            r.CpuH = Efl.evas_object_text_vert_advance_get(r.Cpu);
-            r.MemW = Efl.evas_object_text_horiz_advance_get(r.Mem);
+            int nameH = Efl.evas_object_text_vert_advance_get(r.Name);
+            if (nameH != r.NameH) { r.NameH = nameH; changed = true; }
+            return changed;
         }
 
         /// <summary>
@@ -178,7 +206,6 @@ namespace Launcher.Ui
             int a = ApplyChrome(c, n, focused, out retint);
             if (retint) foreach (Row r in _rows) r.Alpha = -1;
             float pos = c.SelPos, scroll = c.Scroll;
-            bool narrow = _layout.Narrow;
             // The row the capsule is over gets the slate ink. Taken from where the capsule is, not from where it is going:
             // switching at once would leave dark text on the dark sheet while the capsule is still on its way.
             int sel = (int)Math.Round(pos);
@@ -223,7 +250,6 @@ namespace Launcher.Ui
                         TintText(r.Mem, ra);
                         TintText(r.Cpu, ra * 7 / 10);
                     }
-                    if (narrow) Tint(r.Cpu, 0);   // a narrow card has no CPU column
                 }
             }
         }

@@ -17,6 +17,40 @@ assert.ok(kr.keyCommand('0', control.injectCommand('0')).includes("echo 'key 11'
 const home = kr.keyCommand('XF86Home', control.injectCommand('XF86Home'));
 assert.ok(home.includes("then ( exec 3<>/tmp/vetro-tuner.ctl && echo 'hide' >&3 ); fi; if p=$(cat /home/owner/tvlauncher.pid"), 'Home sends the tuner away first');
 assert.ok(home.endsWith("then ( exec 3<>/home/owner/tvlauncher.fifo && echo 'toggle' >&3 ); else /usr/bin/input_keyevent XF86Home; fi"), 'then the launcher that holds Home gets it as toggle, the system by name otherwise');
+// #369: the colour keys of a real remote are answered by Samsung's live TV app (HbbTV, restart from the beginning), so a colour key
+// first sends the tuner away and then goes by name — the way the osd pad's colour keys already do (TUNER.md).
+assert.equal(control.injectCommand('XF86Red'), '/usr/bin/input_keyevent XF86Red', 'the colour keys are keys Vetro may send');
+assert.ok(kr.keyCommand('XF86Red', control.injectCommand('XF86Red')).includes("then ( exec 3<>/tmp/vetro-tuner.ctl && echo 'hide' >&3 ); sleep 0.3; fi; /usr/bin/input_keyevent XF86Red"),
+    'Red: away with the tuner, then to Samsung by name, never into the tuner\'s own window');
+['XF86Green', 'XF86Yellow', 'XF86Blue'].forEach(function (k) {
+    assert.ok(kr.keyCommand(k, control.injectCommand(k)).endsWith("echo 'hide' >&3 ); sleep 0.3; fi; /usr/bin/input_keyevent " + k), k + ': the same line');
+});
+// #351: the held Guide is Samsung's channel list whatever is on screen: the tuner on screen steps aside, then the key goes by name.
+// keyCommand keeps sending XF86ChannelList to the tuner's own list (the Remapper's key and /control).
+{
+    const aside = kr.asideCommand('XF86ChannelList', control.injectCommand('XF86ChannelList'));
+    assert.equal(aside, 'if p=$(cat /home/owner/vetro-tuner.pid 2>/dev/null); [ -n "$p" ] && [ -d /proc/$p ] && [ -p /tmp/vetro-tuner.ctl ] && [ -e /tmp/vetro-tuner.ctl.shown ]; then ' +
+        "( exec 3<>/tmp/vetro-tuner.ctl && echo 'hide' >&3 ); sleep 0.3; fi; /usr/bin/input_keyevent XF86ChannelList");
+    assert.equal(kr.asideCommand('XF86ChannelList', null), null, 'no key line, nothing to run');
+    // In a real shell: the tuner on screen gets `hide` and the key still goes by name; with the tuner hidden only the key goes.
+    const fs = require('fs'), os = require('os'), path = require('path'), {execFileSync} = require('child_process');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vetro-aside-'));
+    const pipe = path.join(dir, 'vetro-tuner.ctl'), pidFile = path.join(dir, 'vetro-tuner.pid'), sent = path.join(dir, 'sent');
+    const line = kr.asideCommand('XF86ChannelList', "echo byname > '" + sent + "'").split('/tmp/vetro-tuner.').join(dir + '/vetro-tuner.')
+        .split('/home/owner/vetro-tuner.pid').join(pidFile).split('/proc/$p').join(dir + '/proc/$p');
+    execFileSync('mkfifo', [pipe]);
+    fs.mkdirSync(path.join(dir, 'proc', String(process.pid)), {recursive: true});
+    fs.writeFileSync(pidFile, String(process.pid));
+    const reader = fs.openSync(pipe, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+    const run = () => { try { fs.unlinkSync(sent); } catch (e) {} execFileSync('sh', ['-c', line]); const b = Buffer.alloc(64), n = (() => { try { return fs.readSync(reader, b, 0, 64); } catch (e) { return 0; } })();
+        return {pipe: b.slice(0, n).toString(), byName: fs.existsSync(sent)}; };
+    try {
+        fs.writeFileSync(pipe + '.shown', '');
+        assert.deepEqual(run(), {pipe: 'hide\n', byName: true}, 'tuner on screen: away with it, then Samsung\'s key');
+        fs.unlinkSync(pipe + '.shown');
+        assert.deepEqual(run(), {pipe: '', byName: true}, 'tuner hidden: only the key');
+    } finally { fs.closeSync(reader); fs.rmSync(dir, {recursive: true, force: true}); }
+}
 // #184: run the Home line in a real shell, with the launcher's files in a folder of their own.
 {
     const fs = require('fs'), os = require('os'), path = require('path'), {execFileSync} = require('child_process');
@@ -44,6 +78,16 @@ assert.equal(kr.keyCommand('XF86PowerOff', control.injectCommand('XF86PowerOff')
 assert.equal(kr.keyCommand('Return', null), null, 'nothing to send stays nothing');
 Object.keys(kr.TUNER_KEYS).forEach(function (k) { assert.ok(control.injectCommand(k), k + ' is a key a rule can send'); });
 
+// ---- volume and the launcher's pill (#315) ----
+const volOn = {volume: true};
+const volUp = kr.keyCommand('XF86AudioRaiseVolume', control.injectCommand('XF86AudioRaiseVolume'), volOn);
+assert.ok(volUp.includes("echo 'volup' >&3") && volUp.endsWith('|| { /usr/bin/input_keyevent XF86AudioRaiseVolume; }'), 'Vol+ goes to the launcher, by name when it is not reading');
+assert.ok(kr.keyCommand('XF86AudioLowerVolume', control.injectCommand('XF86AudioLowerVolume'), volOn).includes("echo 'voldown' >&3"), 'Vol- word');
+assert.ok(kr.keyCommand('XF86AudioMute', control.injectCommand('XF86AudioMute'), volOn).includes("echo 'volmute' >&3"), 'Mute word');
+assert.equal(kr.keyCommand('XF86AudioMute', control.injectCommand('XF86AudioMute'), {volume: false}), '/usr/bin/input_keyevent XF86AudioMute', 'pill off: by name as before');
+assert.equal(kr.keyCommand('XF86AudioMute', control.injectCommand('XF86AudioMute'), {}), '/usr/bin/input_keyevent XF86AudioMute', 'no flags: by name as before');
+assert.equal(kr.keyCommand('XF86AudioPlay', control.injectCommand('XF86AudioPlay'), volOn), '/usr/bin/input_keyevent XF86AudioPlay', 'other keys do not care about the pill');
+
 // ---- rescan ----
 const rescan = kr.rescanCommand();
 assert.ok(rescan.includes("[ -d /proc/$p ] && [ -p /home/owner/tvlauncher.fifo ]; then ( exec 3<>/home/owner/tvlauncher.fifo && echo 'rescan' >&3 ); fi"), 'the launcher, only alive and with its pipe');
@@ -52,6 +96,7 @@ assert.ok(rescan.endsWith('; true'), 'a missing process is not an error');
 assert.ok(!/[`]/.test(rescan + routed + home), 'no command substitution beyond the pid read');
 
 // ---- a Vol / 123 word for the launcher, written by the root agent when the service may not open the FIFO ----
+assert.match(kr.dockWordCommand('receiver'), /echo 'receiver' >&3/);
 const vol = kr.dockWordCommand('volup');
 assert.equal(vol, "p=$(cat /home/owner/tvlauncher.pid 2>/dev/null); [ -n \"$p\" ] && [ -d /proc/$p ] && [ -p /home/owner/tvlauncher.fifo ] && ( exec 3<>/home/owner/tvlauncher.fifo && echo 'volup' >&3 )", 'fails when the launcher is not there');
 ['voldown', 'volmute', 'pad'].forEach(function (w) { assert.ok(kr.dockWordCommand(w).includes("echo '" + w + "'")); });
@@ -61,7 +106,7 @@ assert.equal(vol, "p=$(cat /home/owner/tvlauncher.pid 2>/dev/null); [ -n \"$p\" 
 (async function () {
     let socket, connects = [], stops = 0;
     function execute(cmd) {
-        if (cmd === 'cat /proc/bus/input/devices') return Promise.resolve({exit_code: 0, stdout: 'N: Name="Smart Control"\nP: Phys=\nH: Handlers=event4\n'});
+        if (cmd.indexOf('cat /proc/bus/input/devices') === 0) return Promise.resolve({exit_code: 0, stdout: 'N: Name="Smart Control"\nP: Phys=\nH: Handlers=event4\n'});
         const secret = Buffer.from(/printf %s '([^']+)'/.exec(cmd)[1], 'base64');
         const port = Number(/'127.0.0.1' '(\d+)'/.exec(cmd)[1]);
         socket = net.connect(port, '127.0.0.1'); socket.on('error', () => {});

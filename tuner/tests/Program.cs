@@ -71,6 +71,19 @@ internal static partial class Tests
         Check(pr2.Count == 1 && rp2.Count == 2 && rl.Count == 1 && rl[0] == 108, "releases are reported to a caller that asks for them");
         var hold2 = new EvdevReader(16);
         Check(hold2.Feed(bytes.ToArray(), bytes.Count).Count == 1, "without asking for repeats only the press is reported");
+        // PR #268: empty input is safe and leaves no half record behind; several records and a split one in one read all come out in order
+        var edge = new EvdevReader(16);
+        var ep = new List<int>(); var er = new List<int>(); var el = new List<int>();
+        edge.Feed(null, 0, ep, er, el); edge.Feed(bytes.ToArray(), 0, ep, er, el);
+        Check(ep.Count == 0 && er.Count == 0 && el.Count == 0, "evdev: a null or empty read gives nothing");
+        edge.Feed(press, 16, ep, er, el);
+        Check(ep.Count == 1 && ep[0] == 88, "evdev: and the reader still decodes the next record");
+        var mixed = new List<byte>(); mixed.AddRange(Rec(1, 10, 1)); mixed.AddRange(Rec(1, 11, 1)); mixed.AddRange(Rec(1, 12, 1));
+        byte[] mix = mixed.ToArray();
+        var cutter = new EvdevReader(16);
+        var c1 = cutter.Feed(mix, 16 + 5);                       // one whole record and 5 bytes of the second
+        var c2 = cutter.Feed(Tail(mix, 21), mix.Length - 21);
+        Check(c1.Count == 1 && c1[0] == 10 && c2.Count == 2 && c2[0] == 11 && c2[1] == 12, "evdev: whole records plus the start of the next one in one read, the rest in the following one");
 
         // number pad
         var n = new NumberEntry();
@@ -105,6 +118,27 @@ internal static partial class Tests
         Check(ProgramClock.Remaining(1000, 4500, 1000 + 4500 - 1500) == "25 min left", "twenty-five minutes left");
         Check(ProgramClock.Remaining(1000, 100, 5000) == "", "nothing left for a stale programme");
 
+        // The guide's clock (#460). Brazil's ISDB-T (BRA_DTV, UTC-03:00): the daemon keeps local wall-clock seconds. Numbers from the
+        // reporter's probe on a Q70A at 17:08:35 UTC (14:08:35 local): asked from local "now", the first entry is "Jornal Hoje" at 13:25.
+        TimeSpan brt = TimeSpan.FromHours(-3);
+        long utcNow = 1797613715;
+        Check(EpgClock.ToDaemon(utcNow, true, brt) == 1797602915, "epg clock: a local-time guide is asked from local now, not from UTC");
+        long jornal = EpgClock.FromDaemon(1797600300, true, brt);
+        Check(jornal == 1797611100, "epg clock: 13:25 local-as-UTC is 16:25 UTC");
+        Check(ProgramClock.Fraction(jornal, 4800, utcNow) != null && ProgramClock.Clock(jornal, brt) == "13:25"
+            && ProgramClock.Clock(jornal + 4800, brt) == "14:45", "epg clock: Jornal Hoje is on air and reads 13:25 - 14:45");
+        Check(ProgramClock.Fraction(1797600300, 4800, utcNow) == null, "epg clock: read as UTC it was not on air (the bug)");
+        var brEvents = new List<GuideEvent> { new GuideEvent { Start = 1797600300, Duration = 4800 }, new GuideEvent { Start = 1797605100, Duration = 3000 } };
+        EpgClock.FromDaemon(brEvents, true, brt);
+        Check(brEvents[0].Start == 1797611100 && brEvents[1].Start == 1797615900 && brEvents[1].Duration == 3000, "epg clock: a whole reply moves, lengths stay");
+        Check(EpgClock.FromDaemon(0, true, brt) == 0, "epg clock: no programme stays no programme");
+        // DVB-T2 (UTC-05:00, a U8000F's probe): the times are UTC and nothing moves.
+        TimeSpan est = TimeSpan.FromHours(-5);
+        Check(EpgClock.ToDaemon(1797634069, false, est) == 1797634069 && EpgClock.FromDaemon(1797627600, false, est) == 1797627600, "epg clock: off, UTC stays UTC");
+        var dvb = new List<GuideEvent> { new GuideEvent { Start = 1797627600, Duration = 11700 } };
+        EpgClock.FromDaemon(dvb, false, est);
+        Check(dvb[0].Start == 1797627600 && ProgramClock.Fraction(dvb[0].Start, 11700, 1797634069) != null, "epg clock: a DVB programme on air stays on air");
+
         // programme text from a real reply (Q80A, channel 9, 2026-11-07)
         string hex = System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "present-reply.hex")).Trim();
         var reply = Array.ConvertAll(hex.Split('-'), x => Convert.ToByte(x, 16));
@@ -117,11 +151,15 @@ internal static partial class Tests
         var cut = new byte[200]; Array.Copy(reply, cut, 200);
         Check(GuideText.Texts(cut).Length == 0, "a truncated reply gives no texts");
         TakeoverTests();
+        TvPlusTests();
+        ChannelFileTests();
         KeyRoutingTests();
         KeyRoutingTests2();
         KeyRoutingTests3();
+        TeletextTests();
         InfoTests();
         SubtitleTests();
+        SubtitleHandoffTests();
         ProgressRowTests();
         TextMetricsTests();
         LogoChecks();

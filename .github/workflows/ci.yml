@@ -16,11 +16,15 @@ jobs:
         run: node app/tests/run.cjs
       - name: Integration fixtures
         run: node rooting/tests/run.cjs
+      - name: Root Companion source checks
+        run: python3 companion/verify.py --sources-only
       - uses: actions/setup-dotnet@d4c94342e560b34958eacfc5d055d21461ed1c5d # v5.0.0
         with:
           dotnet-version: 10.0.x
       - name: Native launcher checks
         run: dotnet run -c Release --project dock/tests
+      - name: Tuner checks
+        run: dotnet run -c Release --project tuner/tests
       - name: Diagnostic parser tests
         run: python3 .github/scripts/test_parse_log.py
       - name: Release hygiene and architecture

@@ -83,7 +83,32 @@ module.exports = function (ctx) {
 ```
 
 `ctx`: `id` · `dir` (your own folder: an update replaces everything in it except `config.json`, so keep your data there) · `config.get()` / `config.set(obj)` (your own `config.json`,
-the only thing kept across updates) · `execute(cmd, timeoutMs)` → Promise (only with the `exec` permission; otherwise it rejects).
+the only thing kept across updates) · `execute(cmd, timeoutMs)` → Promise (only with the `exec` permission; otherwise it rejects). `timeoutMs` is a whole number of
+milliseconds up to 120000 (default 30000); under 100 it is raised to 100, the shortest the root helper accepts, and any other value rejects without running the command.
+`keys.send(name, action)` → Promise of `{route}` (since 0.7.6, with the `exec` permission; otherwise it rejects) · `keys.names` (the names it takes). An older Vetro has
+no `ctx.keys`: check `ctx.keys && ctx.keys.names.length` before using it.
+
+### Remote keys (`ctx.keys`)
+
+A key sent by name (`input_keyevent`, or the TV's own remote API on port 8002) goes straight to Samsung: Vol shows Samsung's volume bar
+while Vetro's is on, and Guide opens Samsung's guide over Vetro's tuner. `ctx.keys.send` sends it the way Vetro's remote interception does:
+
+- **Vol+, Vol-, Mute, 123** (`XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute`, `XF86More`) go to Vetro's volume bar and
+  123 pad while they are on; **Guide** (`XF86ChannelGuide`) and the colour keys go to Vetro's tuner while it is on.
+- Any other name of `keys.names` (arrows, `Return`, `XF86Back`, `XF86Home`, digits, playback keys…) goes the way of `POST /control`:
+  Home to Vetro's launcher while it holds the key, the tuner's keys to the tuner when it is on screen, everything else by name.
+- `action`: `"press"` (the default), `"down"` or `"up"`. Hold a key with `down` and let it go with `up`: Vol repeats like the remote's
+  (one step, then one every 90 ms after 380 ms, at most 8 s), Mute and 123 change once, Guide held a second opens Samsung's channel
+  list. A key Vetro does not take goes down and up by name, and Samsung repeats it. Switching your Shard off lets go of a key it holds.
+- `route` says which way the key went: `dock` or `agent` (Vetro's launcher), `tuner`, `native` (Samsung), `key` (the `/control`
+  routing), or `null` while a key waits for its release.
+- Names outside `keys.names` reject (letters, `Shift_L`…): send them with `execute` as before.
+
+```js
+// In your route: Vol+ through Vetro when it can, by name on an older Vetro.
+var viaVetro = ctx.keys && ctx.keys.names.indexOf('XF86AudioRaiseVolume') >= 0;
+(viaVetro ? ctx.keys.send('XF86AudioRaiseVolume', 'press') : ctx.execute('/usr/bin/input_keyevent XF86AudioRaiseVolume', 5000));
+```
 
 A bundle is **text only**: up to 20 files, 512 KB in total, file names `a-z A-Z 0-9 . _ -` and `/`.
 `config.json`, dotfiles and `node_modules` are not packed.
@@ -94,6 +119,8 @@ With `ui`, `GET /plugins/<id>/api/ui` must return an HTML page. It is shown in a
 (`allow-scripts`, no same-origin): use **relative URLs** (`fetch("count")`), no cookies, no storage. The page URL holds a session token
 that opens your routes and expires after 8 hours or when the plugin is switched off: build every request from a relative URL and the token follows.
 JSON `POST` works: the host answers the CORS preflight. Dark/light: add `<meta name="color-scheme" content="light dark">`.
+The frame has no `allow-modals`: `alert()`, `confirm()` and `prompt()` do nothing there (`confirm()` returns `false` at once), so ask
+inside the page instead, for example with a second press of the same button ([#236](https://github.com/andrearicci93/vetro/issues/236)).
 
 ### Taking over an app's launcher tile (`intercepts`)
 
@@ -170,7 +197,7 @@ module.exports = function (ctx) {
   (up to 80 characters); the launcher never waits for you, and the next opening asks again. **These errors do not count towards the 3 that switch a Shard off**: a Shard whose home server is
   down keeps running, its card just says so. If a read is still under way when the Control center opens again, both share the one call.
 - **Only while it is on.** The card exists while the Shard is running. Switching it off or removing it makes the card disappear (the launcher is restarted a moment after, like for `intercepts`); the card the user chose stays saved
-  and comes back with the Shard. Nothing is on by default: **Vetro UI → Launcher → Control center** lists the card with its own switch, off until chosen. The three places of the Control center are shared with the four cards of Vetro.
+  and comes back with the Shard. Nothing is on by default: **Vetro UI → Launcher → Control center** lists the card with its own switch, off until chosen. Up to four cards can be enabled at once (with 4 cards, the Control center scrolls horizontally showing 3 at a time).
 - **The dashboard says it.** The Shard's card in Installed Shards and in the catalog shows **Adds a card to the Control center ("Home Assistant")**, with the last error of the card when there is one; the catalog entry
   carries the same key (`vetro-plugin.cjs index` writes it) and an install is refused when the downloaded file's `controlCenter` differs from the entry's. A saved card whose Shard is off is listed
   in the Control center tab as **Paused**, with why.
@@ -180,7 +207,7 @@ module.exports = function (ctx) {
 
 ### The `exec` permission
 
-`exec` gives `ctx.execute`, which runs shell commands on the TV as root. Declare it if your plugin uses it: the user sees
+`exec` gives `ctx.execute`, which runs shell commands on the TV as root, and `ctx.keys` (remote keys through Vetro's routing). Declare it if your plugin uses it: the user sees
 "says it needs: run commands as root" before installing, and the public list looks at these more closely. It is a
 **label, not a limit**: see the next section.
 
@@ -288,6 +315,11 @@ HTTP (on the TV, port of the dashboard):
 | `* /plugins/<id>/api/<sub>` | your `route()` |
 | `GET /plugins/launcher/api/card?plugin=<id>` · `POST /plugins/launcher/api/card-select?plugin=<id>&row=<row id>` | used by the launcher itself for a Shard's Control center card: tab-separated text lines, always `200` (`status ok` or `unavailable`, `note`, `choosable`, `row id label value ticked`) |
 | `POST /plugins/launcher/api/open?slug=<tile>` | used by the launcher itself when a tile is taken over by a Shard: answers `202` at once and starts the app in the background |
+| `GET /plugins/launcher/api/home-wait?ms=<1000..30000>` | for a custom launcher app (the app Home opens): waits for the next Home press and answers `{home: true, id}`, or `{home: false}` when the time runs out. One waiter, the newest. From the TV only |
+| `POST /plugins/launcher/api/home-ack?id=<id>&take=1\|0` | the app's answer to `{home: true}`: `take=1` keeps the press (Home does not open the app), `take=0` lets Home open it as before. No answer within 1.2 s counts as `take=0` |
+| `POST /plugins/launcher/api/home-press` | used by the launcher itself before it opens the custom launcher app: `{taken: true}` when the waiting app took the press |
+
+A custom launcher app reads these answers only while the owner has turned on **Let *app* control Vetro** (Launcher → Settings): Tizen drops Vetro's replies to another package until then, and with it on the app has Vetro's rights, root commands included.
 
 Bundle: `{ "format": "vetro-plugin", "version": 1, "manifest": {…}, "files": { "index.js": "…" } }`.
 

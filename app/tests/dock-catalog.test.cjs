@@ -82,6 +82,11 @@ const noYt = catalog.build(Object.assign({}, tt, {icons: {tt: tt.icons.tt}}), {f
 assert.equal(noYt.entries[0].killFirst, 'com.samsung.tv.cobalt-yt', 'still closes YouTube first');
 assert.equal(noYt.entries[0].icon, tt.icons.tt, 'without a YouTube icon the app keeps its own');
 assert.ok(noYt.skipped.some(x => /No YouTube icon/.test(x.reason)));
+// A customised row can add Standalone from All apps even when Samsung's row omits it.
+const absentFromSamsungRow = catalog.build(Object.assign({}, tt, {rowFrom:'csfs',order:['d/webapp@aaa']}), {fixTizenTube:true});
+const standaloneInAllApps = absentFromSamsungRow.allApps.find(x=>x.appId==='xvvl3S1TT1.TizenTubeStandalone');
+assert.equal(standaloneInAllApps.icon,tt.icons.yt,'Standalone added from All apps uses the official YouTube icon');
+assert.equal(standaloneInAllApps.appId,'xvvl3S1TT1.TizenTubeStandalone','icon correction preserves the actual player');
 
 // Samsung's YouTube: the Home row lists widget 111299001912, the wrapper app and its registry row are gone, Cobalt YouTube is installed
 const pkgs = {}; for (let i = 0; i < 25; i++) pkgs['p.' + i] = true;
@@ -101,6 +106,23 @@ assert.equal(ytShort.entries.length, 1, 'a short package list is not trusted: th
 const ytStaleReg = catalog.build(Object.assign({}, ytGone, {registry: Object.assign({'111299001912': {title: 'YouTube', appId: '9Ur5IzDKqV.TizenYouTube', hidden: false}}, ytGone.registry)}));
 assert.equal(ytStaleReg.entries[0].appId, 'com.samsung.tv.cobalt-yt', 'stale wrapper registry row still falls back to Cobalt YouTube');
 assert.equal(ytStaleReg.skipped.length, 0);
+
+// Fix TizenTube on a row that is not csfs: the registry fill-in does not add YouTube next to the TizenTube tile
+{
+    const media = Object.assign({}, tt, {rowFrom: 'media', order: ['d/webapp@tt'],
+        registry: Object.assign({}, tt.registry, {ytv: {title: 'YouTube TV', appId: 'PvWgqxV3Xa.YouTubeTV', hidden: false}})});
+    assert.deepEqual(catalog.build(media, {fixTizenTube: true}).entries.map(e => e.appId),
+        ['xvvl3S1TT1.TizenTubeStandalone', 'org.tizen.netflix-app', 'PvWgqxV3Xa.YouTubeTV'], 'on: YouTube is left out, YouTube TV is not');
+    assert.deepEqual(catalog.build(media, {}).entries.map(e => e.appId),
+        ['xvvl3S1TT1.TizenTubeStandalone', 'org.tizen.netflix-app', '9Ur5IzDKqV.TizenYouTube', 'PvWgqxV3Xa.YouTubeTV'], 'off: YouTube is appended');
+    assert.deepEqual(catalog.build(Object.assign({}, media, {order: []}), {fixTizenTube: true}).entries.map(e => e.appId),
+        ['org.tizen.netflix-app', 'xvvl3S1TT1.TizenTubeStandalone', '9Ur5IzDKqV.TizenYouTube', 'PvWgqxV3Xa.YouTubeTV'], 'no TizenTube in the row: YouTube is appended');
+    const ttGone = catalog.build(Object.assign({}, media, {installedCount: 28,
+        installed: Object.assign({'org.tizen.netflix-app': true, '9Ur5IzDKqV.TizenYouTube': true, 'PvWgqxV3Xa.YouTubeTV': true}, pkgs)}), {fixTizenTube: true});
+    assert.deepEqual(ttGone.entries.map(e => e.appId), ['org.tizen.netflix-app', '9Ur5IzDKqV.TizenYouTube', 'PvWgqxV3Xa.YouTubeTV'],
+        'TizenTube in the row but uninstalled: no tile stands in, so YouTube is appended');
+    assert.ok(ttGone.skipped.some(s => s.item === 'd/webapp@tt' && s.reason === 'Not installed'));
+}
 
 // load(): one read of the Home data, one check that the icon files exist; errors are explicit
 (async function () {
@@ -185,6 +207,28 @@ assert.equal(catalog.parse('H|bad;command').homeApp, null);
 }
 // The script reports which Home the row came from.
 assert.match(catalog.script(), /echo "F\|\$F"/);
+// Tizen 10: the row lives in mainhub's database, which Vetro does not read. The script only reports which Home stores exist (yes/no), the row
+// is the registry's list, and a line that is not five 0/1 flags is ignored.
+{
+    assert.match(catalog.script(), /echo "H\|/);
+    const t10 = catalog.parse(['F|none', 'H|1|0|1|1|1', 'R|' + hex('bbb') + '|' + hex('Browser') + '|' + hex('org.tizen.browser') + '|0'].join('\n'));
+    assert.equal(t10.rowFrom, null);
+    assert.deepEqual(t10.homeStores, {csfsCache: true, mediaCache: false, mainhub: true, mainhubCache: true, mainhubDb: true});
+    assert.deepEqual(catalog.build(t10, {}).entries.map(e => e.appId), ['org.tizen.browser'], 'a migrated cache in the mainhub folder is not used as the row');
+    assert.equal(catalog.parse('H|1|0|1').homeStores, null);
+    assert.equal(catalog.parse('H|1|0|1|1|yes').homeStores, null);
+    assert.equal(catalog.parse('').homeStores, null);
+    // The diagnostic report asks the same probe on its own, after two other parts split by "---" lines, launcher on or off; the row's source follows
+    // the order the catalog read uses (csfs, then media, otherwise none).
+    const cp = require('child_process'), parts = require('../service/diagnostic-report.js').parts;
+    const out = cp.execFileSync('/bin/sh', ['-c', "echo log; echo ---; echo perf; echo ---\n" + catalog.homeStoresScript()]).toString();
+    const stores = catalog.parse(parts(out)[2]).homeStores;
+    assert.deepEqual(stores, {csfsCache: false, mediaCache: false, mainhub: false, mainhubCache: false, mainhubDb: false}, 'TV paths: none of them exist on this machine');
+    assert.equal(catalog.rowFromStores(stores), null);
+    assert.equal(catalog.rowFromStores({csfsCache: true, mediaCache: true}), 'csfs');
+    assert.equal(catalog.rowFromStores({csfsCache: false, mediaCache: true}), 'media');
+    assert.equal(catalog.rowFromStores(null), null);
+}
 console.log('dock-catalog 2022 Home: ok');
 
 // An app removed with pkgcmd leaves its row in Samsung's web app registry and its entry in the Home row. The package
@@ -247,5 +291,71 @@ console.log('PASS dock catalog skips registry rows whose package is gone');
     const named = catalog.build(catalog.parse(base.concat(pkgs, 'A|' + hex(catalog.TV_STORE) + '|false', 'O|d/webapp@x',
         'R|' + hex('x') + '|' + hex('TVStore') + '|' + hex('pkg.app2') + '|0|1').join('\n')));
     assert.ok(named.entries.every(e => e.slug !== 'tvstore') && named.allApps.every(e => e.slug !== 'tvstore'), 'the pill\'s slug is reserved');
+    // With TV-Store on the pill, Samsung's store keeps a tile in the A-Z list (Q80A 2026-12-17: it could not be found at all).
+    const STORE_TILE = 'samsung-store\tSamsung app store\tsys:com.samsung.tv.store\t\t\t\t\tapp:com.samsung.tv.store';
+    const both = base.concat(pkgs, 'A|' + hex(catalog.TV_STORE) + '|false', 'A|' + hex('com.samsung.tv.store') + '|false').join('\n');
+    const az = t => t.trim().split('\n').slice(1, -2).filter(l => !l.startsWith('#'));
+    const tvsChosen = catalog.allAppsTsv(catalog.build(catalog.parse(both)));
+    assert.deepEqual(az(tvsChosen), ['live-app\tLive App\tpkg.app1\t\t\t\t\tapp:pkg.app1', STORE_TILE, 'tv-store\tTV-Store\tA2STVStore.Store\t\t\t\t\tapp:A2STVStore.Store'], 'by name, a system launch');
+    assert.equal(pills(tvsChosen)[1], TVSTORE);
+    assert.ok(!az(catalog.allAppsTsv(catalog.build(catalog.parse(both), {appStore: 'samsung'}))).some(l => l.includes('samsung.tv.store')), 'its own pill: no tile');
+    const storeOff = both.replace('A|' + hex('com.samsung.tv.store') + '|false', 'A|' + hex('com.samsung.tv.store') + '|true');
+    assert.ok(!az(catalog.allAppsTsv(catalog.build(catalog.parse(storeOff)))).some(l => l.includes('samsung.tv.store')), 'disabled: no tile');
+    const hiddenStore = catalog.build(catalog.parse(both), {allAppsHidden: ['app:com.samsung.tv.store']});
+    assert.ok(!az(catalog.allAppsTsv(hiddenStore)).some(l => l.includes('samsung.tv.store')) && hiddenStore.allAppsHidden.some(e => e.key === 'app:com.samsung.tv.store'), 'hidden from All apps like any app');
+    assert.ok(!catalog.build(catalog.parse(both)).entries.some(e => /samsung\.tv\.store/.test(e.appId || '')), 'never a row tile');
+    // Last by name it would join the pills (the dock draws the system entries that end the list as pills): one place up then.
+    const alone = both.replace('|' + hex(catalog.TV_STORE) + '|0|1', '|' + hex(catalog.TV_STORE) + '|1|1');
+    assert.deepEqual(az(catalog.allAppsTsv(catalog.build(catalog.parse(alone)))).map(l => l.split('\t')[0]), ['samsung-store', 'live-app']);
 }
-console.log('PASS dock catalog: TV-Store takes the store pill when installed, unless Samsung\'s store is chosen');
+console.log('PASS dock catalog: TV-Store takes the store pill when installed, unless Samsung\'s store is chosen; Samsung\'s store then stays in the A-Z list');
+
+// YouTube wrapper <-> Cobalt alias (shardTargetAppId): Samsung's Home row and webappservice.db list 9Ur5IzDKqV.TizenYouTube
+// on TVs where the wrapper package is installed (#207), while the YouTube Shard claims com.samsung.tv.cobalt-yt.
+{
+    assert.equal(catalog.WRAPPER_YOUTUBE, '9Ur5IzDKqV.TizenYouTube');
+    assert.equal(catalog.COBALT_YOUTUBE, 'com.samsung.tv.cobalt-yt');
+    const cobaltClaim = {[catalog.COBALT_YOUTUBE]: {plugin: 'youtube', label: 'YouTube'}};
+    const wrapperClaim = {[catalog.WRAPPER_YOUTUBE]: {plugin: 'youtube', label: 'YouTube'}};
+    assert.equal(catalog.shardTargetAppId(cobaltClaim, catalog.COBALT_YOUTUBE), catalog.COBALT_YOUTUBE);
+    assert.equal(catalog.shardTargetAppId(cobaltClaim, catalog.WRAPPER_YOUTUBE), catalog.COBALT_YOUTUBE, 'wrapper resolves to Cobalt claim');
+    assert.equal(catalog.shardTargetAppId(wrapperClaim, catalog.COBALT_YOUTUBE), catalog.WRAPPER_YOUTUBE, 'Cobalt resolves to wrapper claim');
+    assert.equal(catalog.shardTargetAppId(cobaltClaim, 'org.tizen.netflix-app'), null);
+    assert.equal(catalog.shardTargetAppId(cobaltClaim, 'constructor'), null, 'prototype keys never match');
+    assert.equal(catalog.shardTargetAppId(null, catalog.COBALT_YOUTUBE), null);
+    const ytRow = catalog.build(catalog.parse([
+        'F|csfs', 'O|d/webapp@111299001912',
+        'R|' + hex('111299001912') + '|' + hex('YouTube') + '|' + hex(catalog.WRAPPER_YOUTUBE) + '|0|2'
+    ].join('\n')), {intercepted: cobaltClaim});
+    assert.equal(ytRow.entries[0].appId, catalog.WRAPPER_YOUTUBE);
+    assert.equal(ytRow.entries[0].viaShard, true, 'Home-row wrapper tile gets viaShard');
+    assert.equal(ytRow.allApps[0].viaShard, true, 'All-apps wrapper tile gets viaShard');
+}
+console.log('PASS dock catalog: YouTube wrapper and Cobalt app share Shard claims');
+
+// Every sqlite3 -readonly call waits for concurrent pkgcmd locks, and an empty web app registry never lets the YouTube wrapper
+// fallback overwrite the dock with a single-app list when the package list came back whole.
+{
+    const sqliteLines = catalog.script().split('\n').filter(l => l.includes('sqlite3 -readonly'));
+    assert.ok(sqliteLines.length >= 4);
+    sqliteLines.forEach(l => assert.ok(l.includes('-cmd ".timeout 5000"'), 'sqlite3 line sets busy timeout: ' + l));
+    assert.equal(catalog.script().split('\n').filter(l => l.includes('.webappservice.db')).length, 1);
+}
+(async () => {
+    const pkgs = Array.from({length: 25}, (_, i) => 'A|' + hex('pkg.fill' + i) + '|false');
+    const busyOutput = [
+        'F|csfs',
+        'O|d/webapp@111299001912',
+        'O|d/webapp@aaa',
+        'A|' + hex(catalog.COBALT_YOUTUBE) + '|false',
+        'A|' + hex('pkg.aaa') + '|false'
+    ].concat(pkgs).join('\n');
+    await assert.rejects(
+        catalog.load(async () => ({exit_code: 0, stdout: busyOutput})),
+        /app registry is empty or unreadable/i,
+        'empty webappservice.db while package manager reports installed apps fails closed'
+    );
+    const liveOnly = await catalog.load(async () => ({exit_code: 0, stdout: 'O|s/livetv@RF'}));
+    assert.equal(liveOnly.count, 1, 'live-only row with empty registry stays allowed when package DB is not needed');
+    console.log('PASS dock catalog: sqlite busy timeout and empty-registry guard');
+})().catch(e => { console.error(e); process.exitCode = 1; });

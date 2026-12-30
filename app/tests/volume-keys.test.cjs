@@ -12,6 +12,113 @@ const {Dock} = require('../service/dock.js');
     assert.deepEqual(vk.withTokens(['68'], {volume: true}), ['68', '66', '67']);
     assert.deepEqual(vk.withTokens(['560'], {}), ['560']);
 
+    // Guide (#340): held back only while the tuner is on, and handed to the tuner's own line, never to the launcher's FIFO.
+    assert.deepEqual(vk.withTokens([], {guide: true}), ['130']);
+    assert.deepEqual(vk.withTokens(['130'], {guide: true}), ['130'], 'no duplicate');
+    assert.equal(vk.wants({code: 130, action: 'down', decision: 'blocked'}, {guide: true}), true);
+    assert.equal(vk.wants({code: 130, action: 'down', decision: 'blocked'}, {volume: true, pad: true}), false, 'tuner off: Samsung keeps the key');
+    const guideSent = [], guideWritten = [], guideBack = [];
+    let g = await vk.handle({code: 130, action: 'down', decision: 'blocked'}, {write: (p, t) => guideWritten.push(t), reinject: k => guideBack.push(k), tuner: n => { guideSent.push(n); }});
+    assert.equal(g, 'tuner');
+    assert.deepEqual(guideSent, ['XF86ChannelGuide']);
+    assert.deepEqual(guideWritten, [], 'the launcher\'s FIFO is not touched');
+    g = await vk.handle({code: 130, action: 'down', decision: 'blocked'}, {write: () => {}, reinject: async k => { guideBack.push(k); }, tuner: async () => { throw new Error('agent gone'); }});
+    assert.equal(g, 'native');
+    assert.deepEqual(guideBack, ['XF86ChannelGuide'], 'a line that fails gives the key back to Samsung');
+    assert.equal(vk.reinjectCommand('XF86ChannelGuide'), '/usr/bin/input_keyevent XF86ChannelGuide');
+    const guideRep = vk.repeater({reinject: () => {}, tuner: () => {}});
+    await guideRep.event({code: 130, action: "down", decision: "blocked"});
+    assert.equal(guideRep.active(), false, "Guide is a toggle: no repeat timer");
+    guideRep.stop();
+    assert.equal(guideRep.holding(), false, 'a stop also ends the press waiting for its release');
+
+    // #351: holding Guide opens Samsung's channel list again. The firmware's keyrouter turns a 1 s Guide hold into XF86ChannelList;
+    // the key held back by the bridge never reached that timer, so the service measures the hold itself. A short press goes out on its
+    // release, as Samsung's keyrouter does with this key; a held one goes out once, as the channel list key, with the tuner stepped aside.
+    assert.equal(vk.HOLD_MS, 1000, 'the same 1.0 s as the keyrouter\'s long-key timer');
+    assert.equal(vk.KEYS['130'].hold, 'XF86ChannelList');
+    assert.equal(vk.reinjectCommand('XF86ChannelList'), '/usr/bin/input_keyevent XF86ChannelList', 'the channel list key may go back to Samsung by name');
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const hops = [];
+    const holdOpts = () => ({reinject: k => { hops.push('native ' + k); }, tuner: n => { hops.push('tuner ' + n); }, aside: n => { hops.push('aside ' + n); }, holdMs: 40});
+    // A short press: nothing on the press, the guide on the release.
+    let hr = vk.repeater(holdOpts());
+    await hr.event({code: 130, action: 'down', decision: 'blocked'});
+    assert.deepEqual(hops, [], 'nothing goes out on the press: it may still be a hold');
+    assert.equal(hr.holding(), true);
+    await hr.event({code: 130, action: 'up', decision: 'blocked'});
+    assert.deepEqual(hops, ['tuner XF86ChannelGuide'], 'a short press is the guide, on its release');
+    await wait(60);
+    assert.deepEqual(hops, ['tuner XF86ChannelGuide'], 'and never the channel list after it');
+    // A held press: the channel list once, at the hold; auto-repeats and the release add nothing.
+    hops.length = 0;
+    hr = vk.repeater(holdOpts());
+    await hr.event({code: 130, action: 'down', decision: 'blocked'});
+    await hr.event({code: 130, action: 'repeat', decision: 'blocked'});
+    await wait(60);
+    assert.deepEqual(hops, ['aside XF86ChannelList'], 'held: Samsung\'s channel list, the tuner sent away first, never the guide');
+    await hr.event({code: 130, action: 'repeat', decision: 'blocked'});
+    await hr.event({code: 130, action: 'up', decision: 'blocked'});
+    assert.deepEqual(hops, ['aside XF86ChannelList'], 'the release of a hold sends nothing more');
+    // The bridge stops while Guide is down (the helper went away): its release will never come, and nothing opens on its own.
+    hops.length = 0;
+    hr = vk.repeater(holdOpts());
+    await hr.event({code: 130, action: 'down', decision: 'blocked'});
+    hr.stop();
+    await wait(60);
+    assert.deepEqual(hops, [], 'a stopped bridge leaves no hold behind');
+    // A Bluetooth remote sends no auto-repeat: the hold runs from the press alone.
+    hops.length = 0;
+    hr = vk.repeater(holdOpts());
+    await hr.event({code: 130, action: 'down', decision: 'blocked'});
+    await wait(60);
+    assert.deepEqual(hops, ['aside XF86ChannelList'], 'no repeats needed');
+    hr.stop();
+    // The hold that cannot be routed (agent gone) still reaches Samsung by name; with no aside line at all it goes by name too.
+    hops.length = 0;
+    g = await vk.handle({code: 130, action: 'down', decision: 'blocked'}, {reinject: k => { hops.push('native ' + k); }, tuner: () => {}, aside: async () => { throw new Error('agent gone'); }}, true);
+    assert.equal(g, 'native');
+    assert.deepEqual(hops, ['native XF86ChannelList']);
+    hops.length = 0;
+    g = await vk.handle({code: 130, action: 'down', decision: 'blocked'}, {reinject: k => { hops.push('native ' + k); }, tuner: () => {}}, true);
+    assert.deepEqual(hops, ['native XF86ChannelList'], 'no aside: by name');
+    // Keys without a hold are not changed by the flag.
+    hops.length = 0;
+    await vk.handle({code: 59, action: 'down', decision: 'blocked'}, {reinject: () => {}, tuner: n => { hops.push('tuner ' + n); }, aside: n => { hops.push('aside ' + n); }}, true);
+    assert.deepEqual(hops, ['tuner XF86Red']);
+    // Volume keys keep acting on the press: only a key with a hold waits for its release.
+    const volNow = [];
+    const vr = vk.repeater({write: (p, t) => volNow.push(t), reinject: () => {}, holdMs: 40});
+    await vr.event({code: 68, action: 'down', decision: 'blocked'});
+    assert.deepEqual(volNow, ['volup\n']);
+    await vr.event({code: 68, action: 'up', decision: 'blocked'});
+    vr.stop();
+
+    // Colour keys (#369): the colour buttons of a real remote (a Smart Control has none). Held back only while the tuner is on,
+    // sent away with the tuner and given back to Samsung by name; never a word on the launcher's FIFO.
+    assert.deepEqual(vk.withTokens([], {colour: true}), ['59', '60', '61', '62']);
+    assert.deepEqual(vk.withTokens(['59', '60', '61', '62'], {colour: true}), ['59', '60', '61', '62'], 'no duplicates');
+    assert.deepEqual(vk.withTokens([], {guide: true}), ['130'], 'the tuner being on does not by itself take the colour keys');
+    assert.equal(vk.wants({code: 59, action: 'down', decision: 'blocked'}, {colour: true}), true);
+    assert.equal(vk.wants({code: 62, action: 'down', decision: 'native'}, {colour: true}), false, 'not held back: Samsung sees it itself');
+    assert.equal(vk.wants({code: 59, action: 'down', decision: 'blocked'}, {}), false, 'tuner off: Samsung keeps the key');
+    const colourSent = [], colourWritten = [], colourBack = [];
+    let c = await vk.handle({code: 59, action: 'down', decision: 'blocked'}, {write: (p, t) => colourWritten.push(t), reinject: k => colourBack.push(k), tuner: n => colourSent.push(n)});
+    assert.equal(c, 'tuner');
+    assert.deepEqual(colourSent, ['XF86Red']);
+    assert.deepEqual(colourWritten, [], 'the launcher\'s FIFO is not touched');
+    assert.deepEqual(colourBack, []);
+    c = await vk.handle({code: 62, action: 'down', decision: 'blocked'}, {write: () => {}, reinject: async k => { colourBack.push(k); }, tuner: async () => { throw new Error('agent gone'); }});
+    assert.equal(c, 'native');
+    assert.deepEqual(colourBack, ['XF86Blue'], 'a colour key that cannot be routed still reaches Samsung');
+    assert.equal(vk.reinjectCommand('XF86Red'), '/usr/bin/input_keyevent XF86Red');
+    assert.equal(vk.reinjectCommand('XF86Blue'), '/usr/bin/input_keyevent XF86Blue');
+    const colourRep = vk.repeater({reinject: () => {}, tuner: () => {}});
+    await colourRep.event({code: 59, action: 'down', decision: 'blocked'});
+    await colourRep.event({code: 59, action: 'repeat', decision: 'blocked'});
+    assert.equal(colourRep.active(), false, 'a colour key is one press: no repeat timer');
+    colourRep.stop();
+
     const V = {volume: true}, P = {pad: true};
     const down = {code: 68, action: 'down', decision: 'blocked'};
     assert.equal(vk.wants(down, V), true);

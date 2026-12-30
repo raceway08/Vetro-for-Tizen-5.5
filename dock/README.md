@@ -1,9 +1,7 @@
 # Vetro launcher
 
 A minimal launcher for a rooted Samsung Tizen TV, written in C# against the TV's own EFL
-libraries. Vetro starts and stops it from its **Launcher** tab; it is off until you turn it on.
-The default build targets .NET Core 3.1 and uses `/usr/bin/dotnet`. The Tizen 5.5 build
-targets .NET Core 3.0 and uses the TV's signed `/usr/bin/dotnet-launcher --standalone` host.
+libraries. The default build targets .NET Core 3.1; the Tizen 5.5 build targets .NET Core 3.0 and uses the signed `/usr/bin/dotnet-launcher --standalone` host. Vetro starts and stops it from its **Launcher** tab; it is off until you turn it on.
 
 The launcher is a bundled Vetro plugin: `app/service/plugin-launcher.js` owns supervision and API
 actions, and the existing `/dock` URLs are aliases. Its native files still ship with Vetro and are
@@ -17,10 +15,17 @@ from the TV at start-up (then the user's own order: hold OK on a tile to move it
 outline pills, All apps and Samsung Home. All apps lists every app, with Settings and the store at its end (TV-Store when Vetro finds it installed, Samsung's App store otherwise).
 The fifo's `reload` reads the three lists again and makes the pages again when they changed (`ListWatch`): the launcher asks Vetro for
 it when the package database is newer than its All apps list, i.e. after an app was installed or removed.
-Up opens Sources (TV, HDMI 1-4, and DisplayPort on the Samsung monitors that have one). On All apps and on Sources, holding OK adds the entry to the end of the row or takes it
+Up opens Sources. A complete HDMI + DisplayPort + USB-C inventory uses the G8's three-port layout. Other devices retain TV and HDMI 1-4, plus DisplayPort when present as before. On All apps and on Sources, holding OK adds the entry to the end of the row or takes it
 out (`RowEdit.Toggle`, sent to Vetro with `RowEdit.Command`), and a tick marks what the row holds; a short OK opens it or
 switches to the input when the key comes up. A Sources list without row keys (written by an older Vetro) keeps OK on the
 press, has no hold and shows "Back" only.
+
+For the G8 layout, the dashboard's input buttons and input remaps use the same native app-control request as the launcher.
+The service invokes the packaged DLL with `--switch-source TYPE LABEL ICON`; this mode validates its arguments,
+sends one request and exits before the instance lock, window setup or launcher state is touched. It works while
+the launcher is off. The service discovers the input and an existing firmware icon first, then reads the selected
+source back before reporting success. The icon used for switching is independent of optional Samsung tile artwork.
+Other devices retain the original TV/HDMI remap keys and native icon fallback; see [input compatibility](../app/docs/INPUTS.md).
 
 ## Control center and Task manager
 
@@ -75,12 +80,13 @@ name labels and no clock, so the label styling options are not carried either.
 ## Build
 
 ```sh
-dotnet build -c Release Launcher.csproj                  # default: netcoreapp3.1
-VETRO_TIZEN55=1 sh dock/build.sh                         # Tizen 5.5: netcoreapp3.0
+dotnet build -c Release Launcher.csproj   # default: netcoreapp3.1
+VETRO_TIZEN55=1 sh dock/build.sh          # Tizen 5.5: netcoreapp3.0
 ```
 
 Run `sh dock/build.sh` from the repository root to build and copy the native DLL and runtime config
 into `app/native/dock/`. The package builder reads those copies; it does not compile C# automatically.
 After changing native sources, rebuild before packaging. Run `dotnet run --project dock/tests` for the
 pure logic, raw-input echo, Home guard cancellation and system-launch fallback checks (the shell
-fixtures run on a Unix desktop and never access a TV).
+fixtures run on a Unix desktop and never access a TV). On Linux the tests also exercise the Task
+manager's native procfs reader, including short reads, buffer reuse and the 64 KiB limit.

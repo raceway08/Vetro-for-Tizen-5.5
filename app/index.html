@@ -28,11 +28,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .state.wait svg,.c.wait .ic{animation:spin 2.4s linear infinite}
 .dash{margin-left:auto;align-self:stretch;display:flex;flex-direction:column;justify-content:center;width:760px;padding:28px 36px;border-radius:16px;background:var(--surface);border:2px solid var(--border)}
 .dh{display:flex;align-items:baseline}
-.dh small{font-size:22px;letter-spacing:.12em;color:var(--muted)}
+.dh small{font-size:22px;line-height:26px;color:var(--muted)}
 /* The sign-in code: hidden, and the card does not move, until a browser asks to pair. */
-.pin{margin-left:auto;font-size:22px;letter-spacing:.12em;color:var(--muted)}
-.pin i{display:block;margin-top:4px;font-size:20px;font-style:normal;letter-spacing:0;text-align:right;color:var(--muted)}
-.pin b{margin-left:12px;font-family:monospace;font-size:30px;letter-spacing:.2em;color:var(--text)}
+.pin{margin-left:auto;height:26px;font-size:22px;line-height:26px;white-space:nowrap;color:var(--muted)}
+.pin.why{height:auto}
+.pin i{display:inline;margin-left:16px;font-size:20px;line-height:0;font-style:normal;letter-spacing:0;text-align:right;color:var(--muted)}
+.pin i.why{display:block;margin:4px 0 0;line-height:1.3;white-space:normal}
+.pin b{margin-left:12px;line-height:0;font-family:monospace;font-size:30px;letter-spacing:.2em;color:var(--text)}
 .url{margin:10px 0 8px;font-family:monospace;font-size:44px;font-weight:500;color:var(--link);white-space:nowrap}
 .url.off{color:var(--muted)}
 .dash p{margin:0;font-size:24px;line-height:1.35;color:var(--muted)}
@@ -62,7 +64,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .share em{font-style:normal;color:var(--bad);font-weight:700}.share em.w{color:var(--warn)}
 .keys{display:flex;justify-content:flex-end;margin-top:18px;font-size:22px;color:var(--muted)}
 .keys span{margin-left:28px}
-.keys span{display:inline-flex;align-items:center}.ki{display:inline-flex;vertical-align:middle;margin-right:10px;color:var(--text)}.ki svg{width:44px;height:44px}.more .ki svg{width:36px;height:36px}.more{display:flex;align-items:center}
+.keys span{display:inline-flex;align-items:center}.ki{display:inline-flex;vertical-align:middle;margin-right:10px;color:var(--text)}.ki svg{width:44px;height:44px}.more .ki svg{width:34px;height:34px}.more{display:flex;align-items:center}
 
 /* Quick controls (the main view): four tiles that do what one switch of the dashboard does, and a strip with the checks.
    Same system as the rest of the page: system sans at 400 and 500 only, 16 px surfaces, 8 px controls, solid fills, a uniform border
@@ -78,7 +80,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #screen.compact .url{margin:4px 0 4px;font-size:36px}
 #screen.compact .dash p{font-size:24px;line-height:1.3}
 .sec{display:flex;align-items:baseline;margin:44px 0 22px}
-#screen.compact .sec{align-items:center;height:64px;margin:16px 0 20px;padding:0 32px;background:var(--surface);border:2px solid var(--border);border-radius:16px}
+#screen.compact .sec{align-items:center;height:64px;margin:16px 0 20px;padding:0 28px;background:var(--surface);border:2px solid var(--border);border-radius:16px}
 .sec h2{margin:0;font-size:32px;line-height:1.1;font-weight:500;letter-spacing:-.02em}
 .sec span{margin-left:auto;font-size:24px;color:var(--muted)}.sec span .ki{margin:0 8px 0 0}.sec span .ki svg{width:32px;height:32px}.sec span .ki+.ki{margin-left:-4px}
 .tiles{display:flex}
@@ -91,7 +93,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .tile.focus .glyph{background:#6a7583}
 #screen.compact .tile{height:452px}
 .tile .glyph svg{width:36px;height:36px}
-.tile .tag{margin-left:auto;font-size:22px;letter-spacing:.12em;color:var(--muted)}
+.tile .tag{margin-left:auto;font-size:22px;color:var(--muted)}
 /* Two lines are always reserved for the title, so the text under it starts at the same height in every tile. */
 .tile h3{margin:0;min-height:2.3em;font-size:32px;line-height:1.15;font-weight:500;letter-spacing:-.01em}
 .tile p{margin:12px 0 0;font-size:25px;line-height:1.4;font-weight:400;color:var(--muted)}
@@ -100,6 +102,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .val.ok{color:var(--ok)}.val.warn{color:var(--warn)}.val.bad{color:var(--bad)}.val.mute{color:var(--muted)}
 .sw{flex:none;width:88px;height:48px;border-radius:999px;border:2px solid var(--border);background:transparent;position:relative}
 .sw i{position:absolute;top:5px;left:5px;width:34px;height:34px;border-radius:50%;background:var(--muted)}
+.tile.focus .sw:not(.on):not(.part){border-color:#8d98a5}
 .sw.on{background:var(--light);border-color:var(--light)}
 .sw.on i{left:45px;background:var(--surface)}
 .sw.part{background:var(--warn-soft);border-color:var(--warn-line)}
@@ -110,7 +113,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .tile.focus .btn{background:var(--surface)}
 .tile.focus .btn.go{background:var(--ok-soft)}
 /* The strip: the label, the chips and the hint sit on the first row; when the chips wrap, the next row hangs under them. */
-.diag{position:relative;margin-top:24px;min-height:104px;border-radius:16px;background:var(--surface);border:2px solid var(--border);padding:20px 28px;display:flex;align-items:flex-start}
+.diag{position:relative;margin-top:24px;min-height:104px;border-radius:16px;background:var(--surface);border:2px solid var(--border);padding:33px 28px;display:flex;align-items:flex-start}
+.diag.two{padding:20px 28px}
 .diag.warn{border-color:var(--warn-line)}.diag.bad{border-color:var(--bad-line);background:var(--bad-soft)}
 .diag.focus{border-color:var(--ring);outline:2px solid var(--ring);outline-offset:2px;background:var(--raised)}
 .diag h4{margin:0 28px 0 0;font-size:26px;line-height:34px;font-weight:500;flex:none}
@@ -155,26 +159,60 @@ var pairing = null;
 // The service keeps running without this page; a resident page only holds memory.
 function leave() { try { tizen.application.getCurrentApplication().exit(); } catch (e) {} }
 // Every probe gets a time limit: a Tizen call whose callback never fires must not leave the screen on "Checking".
+// The app list may still come after its limit. The step stays timed out, but the list is kept while this report has not
+// gone out for the last time (the package report), so the service gets it instead of an empty list. An answer after that
+// report, or from an earlier round of checks, is dropped: the lists are released by then and a new report holds the screen.
 function attempt(name, fn, limit) {
   return new Promise(function (resolve) {
     var done = false, timer = setTimeout(function () { finish({ok: false, error: 'no answer in ' + Math.round(limit / 1000) + ' s'}); }, limit || 8000);
-    function finish(r) { if (done) return; done = true; clearTimeout(timer); report.probe[name] = r; resolve(); }
+    var probe = report.probe, mine = report;
+    function late(result) {
+      var p = probe[name];
+      if (name !== 'apps' || !result.ok || mine !== report || !p || p.ok || !/^no answer/.test(String(p.error)) || report.progress.packagesDone) return;
+      report.apps = result.value;
+      p.late = result.value.length;
+    }
+    function finish(result) {
+      if (done) return late(result);
+      done = true; clearTimeout(timer);
+      if (probe === report.probe && !probe[name]) {
+        if (result.ok && (name === 'apps' || name === 'packages')) {
+          report[name] = result.value;
+          result.value = result.value.length;
+        }
+        probe[name] = result;
+      }
+      resolve();
+    }
     try {
       Promise.resolve(fn()).then(function (v) { finish({ok: true, value: v}); },
         function (e) { finish({ok: false, error: String(e && e.message || e)}); });
     } catch (e) { finish({ok: false, error: String(e && e.message || e)}); }
   });
 }
-// A public-level certificate may not get the on-boot start honored, so the page starts the service itself.
+// A public-level certificate may not get the on-boot start honored, so the page starts the service itself. On some
+// Tizen 6.0 TVs wrt:service is there and its start() fails: the service AppControl and then application.launch are
+// tried. Found and tried on a Q60A by agarridob (#427). Both need the application.launch privilege in config.xml,
+// which a self-update does not bring. A start() that never answers (Tizen 10) is left alone.
 function launchService() {
   return cb(function (ok, ko) {
-    function failed(e) { ko(new Error('launch failed (wrt:service: ' + (e && e.message || e) + ')')); }
-    if (typeof window.a2sService === 'function') {
-      try { Promise.resolve(new window.a2sService('vetrotvapp.svc').start()).then(ok, failed); }
-      catch (e) { failed(e); }
-      return;
+    if (typeof window.a2sService !== 'function') return tizen.application.launch('vetrotvapp.svc', ok, ko);
+    var why = [];
+    function note(step, e) { why.push(step + ': ' + (e && e.message || e)); }
+    function launch() {
+      function failed(e) { note('launch', e); ko(new Error('launch failed (' + why.join('; ') + ')')); }
+      try { tizen.application.launch('vetrotvapp.svc', ok, failed); } catch (e) { failed(e); }
     }
-    tizen.application.launch('vetrotvapp.svc', ok, ko);
+    function appControl(e) {
+      note('wrt:service', e);
+      function failed(e2) { note('appcontrol', e2); launch(); }
+      try {
+        tizen.application.launchAppControl(new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/service'),
+          'vetrotvapp.svc', ok, failed);
+      } catch (e2) { failed(e2); }
+    }
+    try { Promise.resolve(new window.a2sService('vetrotvapp.svc').start()).then(ok, appControl); }
+    catch (e) { appControl(e); }
   });
 }
 // Some TVs (The Frame 2025, Tizen 9) do not let apps reach a local service over loopback: 127.0.0.1 never answers (#122).
@@ -326,15 +364,15 @@ var jobs = [
   ['remoteApi8001', function () { return tryConnect(8001); }, 8000, 'TV remote API'],
   ['systeminfoBattery', function () { return cb(function (ok, ko) { tizen.systeminfo.getPropertyValue('BUILD', ok, ko); }); }, 8000, 'System info'],
   ['apps', function () { return cb(function (ok, ko) { tizen.application.getAppsInfo(ok, ko); }).then(function (a) {
-      report.apps = a.map(function (x) { return {id: x.id, name: x.name, packageId: x.packageId, show: x.show}; });
-      return a.length; }); }, 8000, 'Installed apps']
+      return a.map(function (x) { return {id: x.id, name: x.name, packageId: x.packageId, show: x.show}; });
+    }); }, 8000, 'Installed apps']
 ];
 var SERVICE_REACH = jobs.map(function (j) { return j[0]; }).indexOf('serviceReach');   // the one step that waits for another
 var later = ['packages', function () { return cb(function (ok, ko) { tizen.package.getPackagesInfo(ok, ko); }).then(function (p) {
     // On Tizen 9, PackageInformation.totalSize does a ~500 ms synchronous IPC check per package (400+ packages freeze the UI for >3 min).
     // Stop reading totalSize once a getter is slow (>20 ms) or the 50 ms budget is spent; id/version/author still return in ~1 ms.
     var readSize = true, deadline = Date.now() + 50;
-    report.packages = p.map(function (x) {
+    return p.map(function (x) {
       var sz = null;
       if (readSize) {
         var t0 = Date.now();
@@ -343,7 +381,7 @@ var later = ['packages', function () { return cb(function (ok, ko) { tizen.packa
       }
       return {id: x.id, version: x.version, totalSize: sz, author: x.author};
     });
-    return p.length; }); }, 30000, 'Package list'];
+  }); }, 30000, 'Package list'];
 var LABELS = {};
 jobs.concat([later]).forEach(function (j) { LABELS[j[0]] = j[3]; });
 
@@ -393,6 +431,7 @@ var COLD = 'turn the TV off at the wall (or unplug it) for 30 seconds, then on a
 function rootCheck(r) {
   var code = r.code ? ' ' + r.code : '';
   if (r.reason === 'unsupported') return ['warn', 'Root access', 'Not available on this TV', 'This TV’s software is too old for root access. Vetro works with app-only features. Reinstalling will not help.', 'ROOT N/A old-tv', 'warn'];
+  if (r.reason === 'firmware') return ['warn', 'Root access', 'Not supported on this firmware', 'This firmware version blocks the way Vetro gets root access. Vetro works with app-only features. Restarting or reinstalling will not help.', 'ROOT N/A firmware', 'warn'];
   if (r.reason === 'starting') return ['warn', 'Root access', 'Connecting', 'Vetro keeps trying in the background. Press OK to try again now.', 'ROOT WAIT', 'warn'];
   if (r.reason === 'sdb') return ['bad', 'Root access', 'Not connected', 'Root connection refused. Check that Developer Mode is on and Host PC IP is 127.0.0.1, then ' + COLD + '.', 'ROOT DOWN' + code, 'bad'];
   if (r.reason === 'agent') return ['bad', 'Root access', 'Not connected', 'The root helper started but did not answer. Check that Host PC IP is 127.0.0.1, then ' + COLD + '. If it still fails, reinstall the root package.', 'ROOT DOWN agent', 'bad'];
@@ -402,7 +441,7 @@ function rootCheck(r) {
 // One check: [state, name, value, hint, token, tokenState]. state is ok | warn | bad | off | na. The token is the
 // short form for the support line; it is upper case (and coloured) when something is wrong.
 function checks(d) {
-  var out = [], root, api, apiMissing = [], slow, slowHint, mem, l, i;
+  var out = [], root, api, apiMissing = [], slow, slowHint, mem, l;
   if (!d && refusal) {
     out.push(['bad', 'Service', 'Refused this screen', 'The service is running but did not accept this screen (' + esc(refusal) + '). Report this on GitHub with a photo.',
       'SVC REFUSED ' + refusal, 'bad']);
@@ -421,7 +460,7 @@ function checks(d) {
   root = !!(d && d.root.connected);
   if (!d || !root) out.push(['na', 'Remote input', d ? 'Needs root' : 'Unknown', null, 'input ?']);
   else if (!d.input.enabled) out.push(['off', 'Remote input', 'Off', null, 'input off']);
-  else if (d.input.connected) out.push(['ok', 'Remote input', 'Filtering', null, 'input ok']);
+  else if (d.input.connected) out.push(['ok', 'Remote input', 'On', null, 'input ok']);
   // A helper that holds the remote and loses it again and again: a loop to report, not a start to wait for.
   else if (d.input.dropping) out.push(['bad', 'Remote input', 'Keeps dropping', 'Vetro takes the remote and loses it again. Send a diagnostic report from the dashboard.', 'INPUT DROPS', 'bad']);
   // Vetro is taking the remote again (after a start, a wake or a change of keys): a few seconds, not a lost remote.
@@ -436,10 +475,12 @@ function checks(d) {
     (l.failures ? 'Tried ' + esc(l.failures) + ' times. ' : '') + 'In the dashboard, open Vetro UI → Launcher.', 'LAUNCHER FAIL' + (l.failures ? ' x' + l.failures : ''), 'bad']);
   else out.push(['warn', 'Launcher', 'Cannot check', 'Requires root access.', 'LAUNCHER ?', 'warn']);
   // The package list is read after the verdict: not read yet is not missing.
-  ['tizenObject', 'webapisObject', 'apps', 'packages'].forEach(function (k) { if (!probeOk(k) && (k !== 'packages' || report.probe.packages)) apiMissing.push(k.replace('Object', '')); });
+  ['tizenObject', 'webapisObject', 'apps', 'packages'].forEach(function (k) { if (!probeOk(k) && (k !== 'packages' || report.probe.packages)) apiMissing.push(k); });
   slow = slowSteps();
   slowHint = slow.length ? 'No answer in time: ' + esc(slow.map(function (k) { return LABELS[k] || k; }).join(', ')) + '.' : '';
-  if (apiMissing.length) api = ['warn', 'TV APIs', 'Limited', 'Not available: ' + esc(apiMissing.join(', ')) + '.' + (slowHint ? ' ' + slowHint : ''), 'API ' + apiMissing.join('/') + (slow.length ? ' SLOW ' + slow.join('/') : ''), 'warn'];
+  // On screen the steps' names (a step already named as slow is not repeated); the support line keeps the short codes.
+  if (apiMissing.length) api = ['warn', 'TV APIs', 'Limited', [apiMissing.filter(function (k) { return slow.indexOf(k) < 0; }).map(function (k) { return LABELS[k] || k; })].map(function (m) { return m.length ? 'Not available: ' + esc(m.join(', ')) + '.' : ''; }).concat(slowHint ? [slowHint] : []).filter(Boolean).join(' '),
+    'API ' + apiMissing.map(function (k) { return k.replace('Object', ''); }).join('/') + (slow.length ? ' SLOW ' + slow.join('/') : ''), 'warn'];
   // A slow step whose answer Vetro does not need is named, without turning a healthy TV into a warning.
   else if (slow.length) api = ['ok', 'TV APIs', 'Available', 'slow: ' + esc(slow.map(function (k) { return LABELS[k] || k; }).join(', ')), 'api ok, slow ' + slow.join('/')];
   else api = ['ok', 'TV APIs', 'Available', report.probe.packages ? null : 'package list: reading', 'api ok'];
@@ -474,8 +515,8 @@ var TILE_ICONS = {
 var TILES = [
   {id: 'launcher', title: 'Vetro launcher', tag: '', on: 'On', off: 'Off', desc: 'Home opens the Vetro launcher.', words: ['Launcher on', 'Launcher off']},
   {id: 'ads', title: 'Disable ads and viewing data', tag: '', on: 'Disabled', off: 'Enabled', desc: 'Stops the ad players, analytics and viewing-data collection.', words: ['Ads and viewing data disabled', 'Ads and viewing data enabled']},
-  {id: 'voice', title: 'Disable all voice assistants', tag: 'MIC', on: 'Disabled', off: 'Enabled', desc: 'Alexa, Bixby, Google Assistant and voice search. Turns off the mic.', words: ['Voice assistants disabled', 'Voice assistants enabled']},
-  {id: 'update', title: 'Update Vetro', tag: '', desc: 'Press OK to check GitHub.'}
+  {id: 'voice', title: 'Disable all voice assistants', on: 'Disabled', off: 'Enabled', desc: 'Alexa, Bixby, Google Assistant and voice search. Turns off the mic.', words: ['Voice assistants disabled', 'Voice assistants enabled']},
+  {id: 'update', title: 'Update Vetro', tag: '', desc: 'Shows whether a newer Vetro is out and how to get it.'}
 ];
 // The Diagnostics strip under the tiles takes the focus after the last tile.
 var DIAG_FOCUS = TILES.length;
@@ -532,7 +573,7 @@ function tileView(t) {
   if (!c.canControl) o.na = true;
   if (!s || s.state === 'na') { o.sw = 'off'; o.val = 'Unavailable'; o.cls = 'mute'; o.na = true; return o; }
   if (t.id === 'launcher' && s.state === 'on' && l && l.running === false) {
-    o.sw = 'part'; o.val = 'Not running'; o.cls = 'bad'; o.tag = 'PROBLEM';
+    o.sw = 'part'; o.val = 'Not running'; o.cls = 'bad';
     o.desc = (l.failures ? 'Failed to start (tried ' + l.failures + (l.failures === 1 ? ' time' : ' times') + '). ' : 'It is not running. ') + 'Press OK to try again.';
     return o;
   }
@@ -549,7 +590,7 @@ function updateView(t, o) {
   o.tag = (c && c.update && c.update.version) || (lastScreen && lastScreen.version) || '';
   o.na = !ok;
   if (!c) { o.btn = 'Check for update'; return o; }
-  if (!c.update || !c.update.configured) { o.desc = 'This build has no update key.'; o.btn = 'Check for update'; return o; }
+  if (!c.update || !c.update.configured) { o.desc = 'This copy of Vetro cannot update itself. Install new versions with Apps2Samsung.'; o.btn = 'Check for update'; return o; }
   var p = upd.phase;
   if (p === 'checking') o.btn = 'Checking…';
   else if (p === 'none') { o.desc = 'You have the newest version.'; o.note = 'Up to date'; o.cls = 'ok'; }
@@ -564,17 +605,21 @@ function updateView(t, o) {
 }
 var loaded = false;
 // A tile as its class and its content, so a focus move changes two classes and rebuilds nothing.
-function tileParts(i) {
-  var t = TILES[i], o = tileView(t), cls = 'tile' + (focus === i ? ' focus' : '') + (o.na ? ' na' : ''), foot;
-  if (t.id === 'update') foot = o.btn ? '<div class="btn' + (o.go ? ' go' : '') + '">' + esc(o.btn) + '</div>' : '<div class="val ' + (o.cls || 'mute') + '" style="margin-left:0">' + esc(o.note || '') + '</div>';
+function tileClass(index, part) { return 'tile' + (focus === index ? ' focus' : '') + (part.na ? ' na' : ''); }
+function tileParts(tile) {
+  var o = tileView(tile), foot;
+  if (tile.id === 'update') foot = o.btn ? '<div class="btn' + (o.go ? ' go' : '') + '">' + esc(o.btn) + '</div>' : '<div class="val ' + (o.cls || 'mute') + '" style="margin-left:0">' + esc(o.note || '') + '</div>';
   else foot = '<div class="sw ' + o.sw + '"><i></i></div><div class="val ' + o.cls + '">' + esc(o.val) + '</div>';
-  return [cls, '<div class="top"><div class="glyph">' + TILE_ICONS[t.id] + '</div><div class="tag">' + esc(o.tag || '') + '</div></div>' +
-    '<h3>' + esc(t.title) + '</h3><p>' + esc(o.desc) + '</p><div class="foot">' + foot + '</div>'];
+  return {na: o.na, html: '<div class="top"><div class="glyph">' + TILE_ICONS[tile.id] + '</div><div class="tag">' + esc(o.tag || '') + '</div></div>' +
+    '<h3>' + esc(tile.title) + '</h3><p>' + esc(o.desc) + '</p><div class="foot">' + foot + '</div>'};
 }
-function tileHtml(i) { var t = tileParts(i); return '<div class="' + t[0] + '">' + t[1] + '</div>'; }
 // What the main view last wrote, part by part (null when another view or the waiting screen holds #screen). A redraw then
 // touches only the parts that differ: an arrow key changes the class of two tiles and, at the ends, the key hints.
 var mainDrawn = null;
+function mainChildren(screen) {
+  var kids = screen.children;
+  return mainDrawn && screen.firstChild === mainDrawn.first && kids && kids.length === 5 && kids[2].children.length === TILES.length ? kids : null;
+}
 function pinInner(pin) { return 'PIN<b>' + esc(pin) + '</b><i>' + esc(pairing ? pinLine() : '') + '</i>'; }
 var SHORT = {'Root access': 'Root', 'Remote input': 'Input'};
 function renderMain(d) {
@@ -587,35 +632,38 @@ function renderMain(d) {
     c = list[i];
     chips += '<div class="chip' + (c[0] === 'warn' || c[0] === 'bad' ? ' ' + c[0] : '') + '"><span class="dot ' + (c[0] === 'ok' ? '' : c[0]) + '"></span>' + esc(SHORT[c[1]] || c[1]) + '<b>' + esc(c[2]) + '</b></div>';
   }
-  var parts = [];
-  for (i = 0; i < TILES.length; i++) { parts.push(tileParts(i)); tiles += '<div class="' + parts[i][0] + '">' + parts[i][1] + '</div>'; }
+  var parts = TILES.map(tileParts);
   var right = locked ? esc('This page is not recognised as the TV, so its switches are off. Use the dashboard.') : focus < DIAG_FOCUS ? keyIcon('pad-left', 'Left') + keyIcon('pad-right', 'Right') + 'to choose &middot; ' + keyIcon('pad-ok', 'OK') + 'to switch' : '';
   var el = document.getElementById('screen');
   // The hero without the PIN slot, which paintPairing redraws on its own every second.
   var heroA = '<div class="hero"><img src="' + ICON + '" alt="Vetro"><div><h1>Vetro</h1><div class="meta">' + (version ? 'Version ' + esc(version) : '') + (model ? ' &middot; ' + esc(model) : '') + (firmware ? ' &middot; firmware ' + esc(firmware) : '') +
     '</div><div class="state ' + (state === 'ok' ? '' : state) + '">' + ICONS[state] + esc(label) + '</div></div>' +
-    '<div class="dash"><div class="dh"><small>DASHBOARD</small>',
+    '<div class="dash"><div class="dh"><small>Dashboard</small>',
     heroB = '</div>' +
     '<div class="url' + (addr ? '' : ' off') + '">' + (addr ? esc(addr) : 'Address unavailable') + '</div>' +
     '<p>' + (addr ? 'Open it on a phone or computer on the same network.' : 'The address appears once the TV is on the network.') + '</p></div></div>',
     pinHtml = pinInner(pin),
     diagCls = 'diag ' + (bad ? 'bad' : warn ? 'warn' : '') + (focus === DIAG_FOCUS ? ' focus' : ''),
     more = focus === DIAG_FOCUS ? '<b style="color:var(--text)">' + keyIcon('pad-ok', 'OK') + '</b>Details' : keyIcon('pad-down', 'Down') + 'for details',
-    m = mainDrawn, kids = el.children;
-  if (m && el.firstChild === m.first && kids && kids.length === 5) {
+    m = mainDrawn, kids = mainChildren(el);
+  if (kids) {
     var hero = kids[0], pinEl = document.getElementById('pin'), tileEls = kids[2].children, diag = kids[3];
     if (m.hero !== heroA + heroB) { hero.outerHTML = heroA + '<div class="pin" id="pin"' + (pin ? '' : ' hidden') + '>' + pinHtml + '</div>' + heroB; m.hero = heroA + heroB; m.first = el.firstChild; }
     else if (pinEl) { if (pinEl.hidden !== !pin) pinEl.hidden = !pin; if (pinEl.innerHTML !== pinHtml) pinEl.innerHTML = pinHtml; }
     if (m.right !== right) { kids[1].lastChild.innerHTML = right; m.right = right; }
     for (i = 0; i < parts.length; i++) {
-      if (m.tiles[i][0] !== parts[i][0]) tileEls[i].className = parts[i][0];
-      if (m.tiles[i][1] !== parts[i][1]) tileEls[i].innerHTML = parts[i][1];
+      var cls = tileClass(i, parts[i]);
+      if (tileEls[i].className !== cls) tileEls[i].className = cls;
+      if (m.tiles[i].html !== parts[i].html) tileEls[i].innerHTML = parts[i].html;
     }
     m.tiles = parts;
-    if (m.diagCls !== diagCls) { diag.className = diagCls; m.diagCls = diagCls; }
+    // The strip keeps its two-row class across a focus change: fitDiag measures again and changes it only if the wrap did,
+    // instead of dropping it and putting it back after a second layout.
+    if (m.diagCls !== diagCls) { diag.className = diagCls + (diag.className.indexOf(' two') >= 0 ? ' two' : ''); m.diagCls = diagCls; }
     if (m.chips !== chips) { diag.children[1].innerHTML = chips; m.chips = chips; }
     if (m.more !== more) { diag.children[2].innerHTML = more; m.more = more; }
   } else {
+    for (i = 0; i < parts.length; i++) tiles += '<div class="' + tileClass(i, parts[i]) + '">' + parts[i].html + '</div>';
     el.className = 'safe compact';
     el.innerHTML = heroA + '<div class="pin" id="pin"' + (pin ? '' : ' hidden') + '>' + pinHtml + '</div>' + heroB +
       '<div class="sec"><h2>Quick controls</h2><span>' + right + '</span></div><div class="tiles">' + tiles + '</div>' +
@@ -628,6 +676,7 @@ function render(d, waiting) {
   if (waiting || !d || view === 'details') renderDetails(d, waiting);
   else renderMain(d);
   fitPanel();
+  fitDiag();
   if (pairingBlocked && !pairing) paintPairing();   // a redraw writes the PIN slot hidden: the reason it cannot be shown must come back at once, not at the next poll
 }
 // The checks panel stands on the bottom margin and grows upwards with its texts. With several long explanations (a refused
@@ -638,6 +687,14 @@ function fitPanel() {
   var p = scr.querySelector('.panel'), h = scr.querySelector('.hero');
   if (!p || !h) return;
   if (p.className.indexOf(' dense') < 0 && p.offsetTop < h.offsetTop + h.offsetHeight + 16) p.className += ' dense';
+}
+// The checks strip: centred on one row; when the checks wrap to a second row it goes back to the 20 px inset, so it stays 112 px high and inside the safe margin.
+function fitDiag() {
+  var g = document.querySelector && document.querySelector('#screen .diag'), c, two;
+  if (!g) return;
+  c = g.children[1];
+  two = !!c && c.offsetHeight > 40;
+  if ((g.className.indexOf(' two') >= 0) !== two) g.className = two ? g.className + ' two' : g.className.replace(' two', '');
 }
 function chosen() { return TILES[focus] && TILES[focus].id; }
 // One tile pressed. A switch asks the service for the opposite of what it shows; "part" (some members still on) finishes the job.
@@ -697,9 +754,14 @@ function waitForVersion(v, tries) {
 // Moving off the update tile cancels a pending confirmation.
 function moveTo(n) {
   if (n === focus) return;
-  if (upd.phase === 'confirm') upd.phase = 'found';
+  var previous = focus, confirming = upd.phase === 'confirm';
+  if (confirming) upd.phase = 'found';
   focus = n; if (n < DIAG_FOCUS) lastTile = n;
-  render(lastScreen, false);
+  var kids = !confirming && previous < DIAG_FOCUS && n < DIAG_FOCUS && mainChildren(document.getElementById('screen'));
+  if (!kids) return render(lastScreen, false);
+  var tiles = kids[2].children;
+  tiles[previous].className = tileClass(previous, mainDrawn.tiles[previous]);
+  tiles[n].className = tileClass(n, mainDrawn.tiles[n]);
 }
 function mainKey(k) {
   if (k === 37 && focus > 0 && focus < DIAG_FOCUS) moveTo(focus - 1);
@@ -732,7 +794,7 @@ function renderDetails(d, waiting) {
     '<div class="hero"><img src="' + ICON + '" alt="Vetro"><div><h1>Vetro</h1><div class="meta">' +
     (version ? 'Version ' + esc(version) : '') + (model ? ' &middot; ' + esc(model) : '') + (firmware ? ' &middot; firmware ' + esc(firmware) : '') +
     '</div><div class="state ' + (state === 'ok' ? '' : state) + '">' + ICONS[state] + esc(label) + '</div></div>' +
-    '<div class="dash"><div class="dh"><small>DASHBOARD</small><div class="pin" id="pin"' + (pin ? '' : ' hidden') + '>PIN<b>' + esc(pin) + '</b><i>' + esc(pairing ? pinLine() : '') + '</i></div></div>' +
+    '<div class="dash"><div class="dh"><small>Dashboard</small><div class="pin" id="pin"' + (pin ? '' : ' hidden') + '>PIN<b>' + esc(pin) + '</b><i>' + esc(pairing ? pinLine() : '') + '</i></div></div>' +
     '<div class="url' + (addr ? '' : ' off') + '">' + (addr ? esc(addr) : 'Address unavailable') + '</div>' +
     '<p>' + (addr ? 'Open it on a phone or computer on the same network.' : waiting ? 'Vetro is checking the TV. Keep this screen open for 1&ndash;2 minutes.' : 'Dashboard at <code>http://&lt;TV&gt;:8099/</code> once the service answers (use the TV address from your router).') + '</p></div></div>' +
     '<div class="panel ' + (bad ? 'bad' : warn ? 'warn' : '') + '"><div class="ph"><h2>Diagnostics</h2><div class="sum ' + (state === 'ok' ? '' : state) + '" id="sum">' + esc(sum) + '</div></div>' +
@@ -757,8 +819,9 @@ function paintPairing() {
   var el = document.getElementById('pin');
   if (pairing && pairing.until <= Date.now()) pairing = null;   // a lost answer must not leave a dead code on screen
   if (!el) return;
-  var html = !pairing && pairingBlocked ? 'PIN<b>&mdash;</b><i>' + esc(pairingBlocked) + '</i>' : pinInner(pairing ? pairing.code.slice(0, 3) + ' ' + pairing.code.slice(3) : '');
+  var html = !pairing && pairingBlocked ? 'PIN<b>&mdash;</b><i class="why">' + esc(pairingBlocked) + '</i>' : pinInner(pairing ? pairing.code.slice(0, 3) + ' ' + pairing.code.slice(3) : '');
   if (el.hidden !== (!pairing && !pairingBlocked)) el.hidden = !pairing && !pairingBlocked;
+  if (el.className !== (!pairing && pairingBlocked ? 'pin why' : 'pin')) el.className = !pairing && pairingBlocked ? 'pin why' : 'pin';
   if (el.innerHTML !== html) el.innerHTML = html;   // the same text is not written again (the slot is a few nodes: reading it back is cheap)
 }
 // A soft two-partial "ding" when a new code appears, since the code itself is small to spot from the sofa. A sine with a
@@ -887,6 +950,7 @@ function readPackages() {
     if (running || report !== mine) return;
     report.progress.packagesDone = true;
     post(10000).then(null, function () {});
+    report.apps = []; report.packages = [];
     render(lastScreen, false);
   });
 }

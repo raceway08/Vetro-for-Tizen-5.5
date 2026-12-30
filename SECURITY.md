@@ -5,7 +5,9 @@ switches on by itself once the Vetro app on the TV has been seen, because that p
 can show the code. Until then, and on a TV whose app is never recognised, the service is open like
 0.3.5: any device on the local network can use the browser management interface and API,
 including root commands, and the dashboard warns about it. With pairing on, every
-browser or script needs a code shown on the TV (see `app/docs/SIGN-IN.md`). Traffic is plain HTTP and keys could be copied
+browser or script needs a code shown on the TV (see `app/docs/SIGN-IN.md`). The TV itself needs no code:
+programs on the TV that send no Origin, and the TV browser on the dashboard address. An opaque Origin
+counts as the TV only on the Vetro app's routes, so a web page open in the TV browser cannot use root routes. Traffic is plain HTTP and keys could be copied
 by anyone watching the LAN. Deploy only on a
 trusted isolated LAN. Do not
 forward its ports, expose it publicly or enable unrestricted access from other
@@ -36,6 +38,12 @@ by a paired device. The public list is signed with its own key and spot-checked,
 file is the one the list published, not that its code is safe. Plugins outside the list need Developer mode. Switch on only
 plugins you trust.
 
+The dashboard and the sign-in page are sent with `X-Frame-Options: DENY` and `frame-ancestors 'none'`, so another page
+cannot frame them. The session cookie is `HttpOnly; SameSite=Strict` and lasts a year; it has no `Secure` flag because
+the service speaks plain HTTP only (a browser would drop a `Secure` cookie). `POST /exec` is the root command channel
+behind the dashboard's tools: it is intentional, it is reachable only by a paired device or by the TV's own apps, and while pairing is not
+on it is open like the rest of the API.
+
 Self-update (`app/docs/UPDATING.md`) replaces Vetro's files with the root helper. An update is accepted only if its manifest
 is signed with the Vetro release key, whose public half is part of the package; the private key is kept offline and is not
 the plugin list's key.
@@ -46,5 +54,6 @@ credentials, exploits, device identifiers, raw logs or sensitive reproduction da
 No public security contact or private-report endpoint has been configured locally.
 
 Only use the tool on devices you own or are authorized to administer. Do not share
-signing keys or developer-account credentials. Diagnostic JSON excludes many
-private fields but can still reveal installed software; review it before posting.
+signing keys or developer-account credentials. Review the standard diagnostic JSON before posting it. It can reveal installed software.
+Keep reports with firmware key data or unfiltered logs private, even when encrypted.
+See the [diagnostic export guide](app/docs/DIAGNOSTIC-EXPORT.md).

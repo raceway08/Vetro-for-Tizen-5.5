@@ -46,13 +46,19 @@ namespace Launcher.Core
         /// Samsung's Home (csfs) is listed on purpose: it is large and comes back on the next Home press.
         /// The Smart Hub ad agent is part of what Samsung's Home loads, and screend starts the Ambient app again within seconds
         /// of a close (both reported running on an S90C, PR #270 by swiezaczek).
+        /// The Smart View helper (p2p-asm-UI) and the screen savers (the retail one from remote-shop-care-hub, Spotlight and the
+        /// GL screen saver launcher) are parts of the TV too (seen in the list on an S90C, PR #270 by swiezaczek). The first two are
+        /// visible apps (nodisplay false) in Samsung's manifests (Tizen 6.0 to 9; Tizen 10 has the Smart View helper only); the last
+        /// two (Tizen 6.5 on) are hidden there, but a TV's package database can say otherwise, so they are named here as well.
         /// </summary>
         private static readonly HashSet<string> Protected = new HashSet<string>(StringComparer.Ordinal)
         {
             "org.tizen.tv-viewer", "org.tizen.menu", "org.tizen.function-osd", "com.samsung.tv.sboard-app",
             "org.tizen.welcome-mode", "org.tizen.hbbtv", "org.tizen.ScreenMirroring-app-tv", "com.samsung.hitcomp",
-            "org.tizen.volume", "org.tizen.screen-saver", "com.samsung.tv.notification",
-            "com.samsung.tv.coba.adagent", "org.tizen.ambientapp",
+            "org.tizen.volume", "org.tizen.volume-app", "org.tizen.screen-saver", "org.tizen.rscm-screensaver",
+            "com.samsung.tv.spotlight-ss", "com.samsung.tv.glscreensaver-launcher", "com.samsung.tv.notification",
+            "com.samsung.tv.coba.adagent", "org.tizen.ambientapp", "com.samsung.tv.quicklaunch",
+            "p2p-asm-UI",
         };
 
         /// <summary>
@@ -116,6 +122,17 @@ namespace Launcher.Core
         /// less than <paramref name="limit"/> ago (all in Stopwatch ticks). A kill that fails would otherwise leave it closing,
         /// dimmed and unable to open or close again, until the dock restarts.
         /// </summary>
+        /// <summary>
+        /// What a tap or a hold of OK acts on: the row under the cursor when it still shows the app OK went down on,
+        /// otherwise nothing, so a press never opens or closes an app the cursor has left (PR #270 by swiezaczek).
+        /// Compared by id, since a refresh during the hold puts new objects in the list; the row's own object is
+        /// returned, the one the panel marks as closing.
+        /// </summary>
+        public static RunningApp OkTarget(RunningApp pressed, RunningApp underCursor)
+        {
+            return pressed != null && underCursor != null && pressed.AppId == underCursor.AppId ? underCursor : null;
+        }
+
         public static bool StillClosing(bool wasClosing, int oldPid, int newPid, long closingAt, long now, long limit)
         {
             return wasClosing && oldPid == newPid && now - closingAt < limit;
@@ -165,6 +182,9 @@ namespace Launcher.Core
         /// <summary>
         /// /proc/[pid]/stat: "pid (comm) state ppid ... utime(14) stime(15) ...". The command name may hold spaces
         /// and parentheses, so the fields are counted from the last ')'.
+        /// Read in place, without cutting the line into strings: it runs for every process of the TV every 1.5 s while the
+        /// Task manager is open. The fields are what splitting the trimmed rest at every single space gives (two spaces make an
+        /// empty field), as before.
         /// </summary>
         public static bool ParseStat(string text, out int pid, out int ppid, out long ticks)
         {
@@ -173,13 +193,26 @@ namespace Launcher.Core
             int close = text.LastIndexOf(')');
             int open = text.IndexOf(' ');
             if (close < 0 || open <= 0) return false;
-            if (!int.TryParse(text.Substring(0, open), NumberStyles.None, CultureInfo.InvariantCulture, out pid)) return false;
-            string[] f = text.Substring(close + 1).Trim().Split(' ');
-            // f[0] = state (field 3), so field n is f[n - 3].
+            if (!int.TryParse(text.AsSpan(0, open), NumberStyles.None, CultureInfo.InvariantCulture, out pid)) return false;
+            ReadOnlySpan<char> rest = text.AsSpan(close + 1).Trim();
+            // Field 0 of the rest = state (field 3), so field n is rest field n - 3: ppid is 1, utime 11, stime 12.
+            ReadOnlySpan<char> fPpid = default, fUtime = default, fStime = default;
+            int field = 0;
+            while (true)
+            {
+                int space = rest.IndexOf(' ');
+                ReadOnlySpan<char> f = space < 0 ? rest : rest.Slice(0, space);
+                if (field == 1) fPpid = f;
+                else if (field == 11) fUtime = f;
+                else if (field == 12) { fStime = f; break; }
+                if (space < 0) return false;   // fewer than 13 fields
+                rest = rest.Slice(space + 1);
+                field++;
+            }
             long ut, st;
-            if (f.Length < 13 || !int.TryParse(f[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out ppid)) return false;
-            if (!long.TryParse(f[11], NumberStyles.Integer, CultureInfo.InvariantCulture, out ut)) return false;
-            if (!long.TryParse(f[12], NumberStyles.Integer, CultureInfo.InvariantCulture, out st)) return false;
+            if (!int.TryParse(fPpid, NumberStyles.Integer, CultureInfo.InvariantCulture, out ppid)) return false;
+            if (!long.TryParse(fUtime, NumberStyles.Integer, CultureInfo.InvariantCulture, out ut)) return false;
+            if (!long.TryParse(fStime, NumberStyles.Integer, CultureInfo.InvariantCulture, out st)) return false;
             ticks = ut + st;
             return true;
         }

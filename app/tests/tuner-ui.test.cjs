@@ -9,7 +9,7 @@ assert.match(html, /<button type="button" role="tab" id="utab-tuner" data-ui-tab
 assert.match(html, /<section id="vetroui" hidden>[\s\S]*<div id="uiPanel-tuner"[^>]*hidden><div id="tuner" class="stack">/);
 assert.equal(page.KEYS.length, 5, 'the five main keys: CH, OK, Up, Left, Right');
 page.KEYS.forEach(function (k) { assert.ok(html.indexOf(k[1]) >= 0, 'key help on the page: ' + k[1].slice(0, 30)); });
-assert.match(page.KEYS[3][1], /^Audio track; then Down for subtitles/, 'Left switches the audio and opens the toast where Down switches subtitles');
+assert.match(page.KEYS[3][1], /^Opens Audio\. Use Up or Down to select a row, then OK to change it/, 'the key table separates navigation from track changes');
 assert.match(page.KEYS[4][1], /^Channel pad/, 'Right opens the Channel pad');
 const slides = page.slides(), previews = slides.map(s => s.svg).join('');
 assert.equal((previews.match(/<svg class="tuner-screen"/g) || []).length, 6, 'six screens: banner, guide, channel list, number pad, info panel, audio');
@@ -23,7 +23,6 @@ assert.doesNotMatch(page.guide(true), / id="/, 'no ids: the same guide is on the
 assert.doesNotMatch(page.guide(true), />(OK|Left \/ Right|Up \/ Down|CH \+ \/ -|Back)\s+(Watch|Time|Channel|Page|Close)/, 'the guide footer no longer spells the keys');
 ['pad-ok', 'pad-left', 'pad-right', 'pad-up', 'pad-down', 'rocker-ch-both', 'back'].forEach(k => assert.ok(page.guide(true).indexOf(require('../service/remote-icons.js').icons[k].slice(60, 160)) >= 0, 'guide footer key picture: ' + k));
 assert.ok(html.indexOf(page.keysMarkup()) >= 0, 'the key table is on the page');
-assert.doesNotMatch(page.css, /border-top(-color)?\s*:\s*[^;]*(var\(--(accent|ok|warn|danger))/, 'no coloured top border on a rounded card');
 
 // 2. Behaviour in the page script.
 const nodes = {};

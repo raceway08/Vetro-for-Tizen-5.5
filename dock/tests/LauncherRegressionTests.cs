@@ -128,6 +128,36 @@ namespace Launcher.Tests
                 T.Eq(HomeLaunch.Parse("app;reboot"), null, "shell metacharacters refused");
                 T.Eq(HomeLaunch.Parse(""), null, "empty id refused");
                 T.Eq(HomeLaunch.Parse(null), null, "missing id refused");
+                T.Eq(HomeLaunch.Command("org.example.projectivy", 0), "( /usr/bin/app_launcher -e org.example.projectivy || /usr/bin/app_launcher -s org.example.projectivy ) >/dev/null 2>&1 &", "the Home app starts without the loader, with the plain launch as the fallback");
+                bool refused = false; try { HomeLaunch.Command("app;reboot", 8099); } catch (ArgumentException) { refused = true; }
+                T.True(refused, "an id with shell characters never reaches the command line");
+            });
+
+            T.Run("custom launcher mode: Home goes to the app that waits for it, and is launched otherwise", () =>
+            {
+                string dir = Path.Combine(Path.GetTempPath(), "vetro-home-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(dir);
+                try
+                {
+                    string log = Path.Combine(dir, "launched"), answer = Path.Combine(dir, "answer"), curl = Path.Combine(dir, "curl"), launcher = Path.Combine(dir, "app_launcher");
+                    File.WriteAllText(curl, "#!/bin/sh\ncat " + Q(answer) + " 2>/dev/null\n");
+                    File.WriteAllText(launcher, "#!/bin/sh\necho \"$1 $2\" >> " + Q(log) + "\n");
+                    Shell("chmod +x " + Q(curl) + " " + Q(launcher));
+                    string asked = HomeLaunch.Command("org.example.projectivy", 8099);
+                    T.True(asked.Contains("'http://127.0.0.1:8099/plugins/launcher/api/home-press'"), "asks the service on its port");
+                    string command = asked.Replace("/usr/bin/curl", Q(curl)).Replace("/usr/bin/app_launcher", Q(launcher));
+                    File.WriteAllText(answer, "{\"taken\":true}");
+                    Shell(command + " wait");
+                    T.True(!File.Exists(log), "a press the app took launches nothing");
+                    foreach (string reply in new[] { "{\"taken\":false}", "" })
+                    {
+                        File.WriteAllText(answer, reply);
+                        Shell(command + " wait");
+                        T.Eq(string.Join(" | ", File.ReadAllLines(log)), "-e org.example.projectivy", "launched as before: " + (reply.Length == 0 ? "no answer" : reply));
+                        File.Delete(log);
+                    }
+                }
+                finally { Directory.Delete(dir, true); }
             });
 
             T.Run("Samsung Home: csfs, with Samsung's Home-key bundle on root-app firmware; the component package is never launched", () =>
@@ -178,6 +208,30 @@ namespace Launcher.Tests
                     T.Eq(string.Join(",", File.ReadAllLines(log)), "com.samsung.tv.csfs", "Home launches First Screen once on 2021 firmware");
                 }
                 finally { Directory.Delete(dir, true); }
+            });
+
+            T.Run("volume screen: G9 compositor centring and safe fallbacks", () =>
+            {
+                string info = "Transform : transform count: 2\n" +
+                    "[ 0] [base_output_resolution ] [ 0, 0] [2.000, 1.000] [ 0]\n" +
+                    "[ 1] [alignment_for_base_outp] [ 960, 0] [0.500, 1.000] [ 0]";
+                foreach (var edge in new[] { VolumeEdge.Left, VolumeEdge.Right, VolumeEdge.Top, VolumeEdge.Bottom, VolumeEdge.Hidden })
+                {
+                    int shift = VolumeScreen.HorizontalOffset(edge, 1920, info);
+                    T.Eq(shift, edge == VolumeEdge.Left ? -960 : edge == VolumeEdge.Right ? 960 : 0, "edge correction");
+                    T.Eq(VolumeScreen.HorizontalOffset(edge, 1920, null), 0, "missing probe");
+                }
+                var left = VolumePlacement.For(VolumeEdge.Left, 1920, 1080);
+                var right = VolumePlacement.For(VolumeEdge.Right, 1920, 1080);
+                T.Eq(left.BodyX - 960 + 960, 96, "left final compositor margin");
+                T.Eq(3840 - (right.BodyX + 960 + 960 + right.BodyW), 96, "right final compositor margin");
+                foreach (string invalid in new[] { "", info.Replace("count: 2", "count: 3"),
+                    info.Replace("2.000", "2..0"), info.Replace("0.500", "0..5"),
+                    info.Replace("2.000", "1.000"), info.Replace("0.500", "1.000"),
+                    info.Replace("960, 0", "960, 20"), info.Replace("960, 0", "480, 0"),
+                    info.Replace("[ 0]\n", "[ 90]\n") })
+                    T.Eq(VolumeScreen.HorizontalOffset(VolumeEdge.Left, 1920, invalid), 0, "unknown transform unchanged");
+                T.Eq(VolumeScreen.HorizontalOffset(VolumeEdge.Left, 3840, info), 0, "explicit screen override unchanged");
             });
 
             T.Run("volume pill: four edges, 96 px safe margin, parts inside the body, unknown edge falls back to left", () =>
@@ -270,6 +324,176 @@ namespace Launcher.Tests
                 T.Eq(OutputPickerModel.ActionFor(rows[0]), OutputAction.UseTv, "the TV speakers: select them");
                 T.Eq(OutputPickerModel.ActionFor(null), OutputAction.None, "no row, no action");
                 T.Eq(OutputPickerModel.ActionFor(new OutputEntry { Kind = OutputKind.ScreenOff, Label = "x" }), OutputAction.ScreenOff, "the last row turns the screen off");
+            });
+
+            T.Run("Tizen 9 Task Manager protection for volume-app and quicklaunch", () =>
+            {
+                var ui = new AppInfo { Component = "uiapp", NoDisplay = false };
+                T.True(!Tasks.IsUserApp("org.tizen.volume-app", ui), "volume-app protected");
+                T.True(!Tasks.IsUserApp("com.samsung.tv.quicklaunch", ui), "quicklaunch protected");
+                T.True(Tasks.IsUserApp("com.samsung.tv.store", ui), "normal uiapp remains visible");
+            });
+
+            T.Run("picture modes: CheckPictureModeByGroup dbus-send format and truncation fallback", () =>
+            {
+                string groupCmd = PictureModes.CheckGroupCommand();
+                T.True(groupCmd.Contains("dbus-send --system") && groupCmd.Contains("CheckPictureModeByGroup") && groupCmd.Contains("array:int32:65536,") && groupCmd.Contains(" int32:22"), "builds dbus-send CheckPictureModeByGroup command");
+                string combined = PictureModes.GetAndCheckGroupCommand();
+                T.True(combined.Contains("GetPictureMode i 1") && combined.Contains("__GROUP__") && combined.Contains("CheckPictureModeByGroup"), "combines mode read and group check");
+
+                var sb = new System.Text.StringBuilder("   array [\n");
+                for (int i = 0; i < PictureModes.Candidates.Length; i++) sb.Append("      int32 ").Append(PictureModes.Candidates[i] == 65536 || PictureModes.Candidates[i] == 65538 ? 1 : 0).Append('\n');
+                sb.Append("   ]\n   int32 0\n");
+                string parsed = PictureModes.ParseGroupReply(sb.ToString());
+                T.True(parsed != null, "accepts 22-element reply ending in int32 0");
+                ChoiceState st = PictureModes.Build("ii 65538 0", parsed);
+                T.Eq(st.Rows.Count, 2, "builds offered rows from group reply");
+                T.True(st.Rows[1].Value == 65538 && st.Rows[1].Active, "marks active mode");
+
+                T.Eq(PictureModes.ParseGroupReply("   array [\n      int32 1\n   ]\n   int32 -1\n"), null, "rejects truncated -1 reply for busctl fallback");
+                T.Eq(PictureModes.ParseGroupReply("   array [\n      int32 1\n   ]\n   int32 0\n"), null, "rejects partial array count");
+                T.Eq(PictureModes.ParseGroupReply("\nx\n"), null, "a TV without the method (the 2021 Q80A answers UnknownMethod, so the command prints x) falls back to the per-mode checks");
+            });
+
+            T.Run("NumberPadModel grab key tables", () =>
+            {
+                var seen = new HashSet<string>();
+                foreach (string k in NumberPadModel.GrabKeys) T.True(seen.Add(k), "unique grab key: " + k);
+                foreach (string k in new[] { "Left", "Right", "Up", "Down", "Return", "XF86Back" })
+                {
+                    T.True(Array.IndexOf(NumberPadModel.CoreGrabKeys, k) >= 0, "CoreGrabKeys includes " + k);
+                    T.True(seen.Contains(k), "GrabKeys includes core key " + k);
+                }
+                foreach (string k in new[] { "KP_Enter", "Select", "BackSpace", "Escape", "XF86Exit", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" })
+                    T.True(seen.Contains(k), "GrabKeys includes " + k);
+            });
+
+            T.Run("#433: Back from the Control center resizes the window only after the frame without the cards has gone out", () =>
+            {
+                var s = new WindowSwap();
+                T.True(!s.Due(), "nothing waits at rest");
+                T.True(s.Request(false), "a window that is not on screen changes at once");
+                T.True(!s.Pending && !s.Due(), "and nothing waits after it");
+
+                T.True(!s.Request(true), "on screen: the window does not change in the pass that hid the cards");
+                T.True(s.Pending, "the change waits");
+                T.True(!s.Due(), "a tick before the flush does not change it");
+                s.Flushed();
+                T.True(s.Due(), "the tick after the flush changes it");
+                T.True(s.ByFlush, "and says the flush did it");
+                T.True(!s.Pending && !s.Due(), "exactly once");
+                s.Flushed();
+                T.True(!s.Due(), "a later flush changes nothing");
+
+                s.Request(true);
+                int ticks = 0;
+                while (!s.Due() && ticks < 100) ticks++;
+                T.Eq(ticks + 1, WindowSwap.MaxTicks, "no flush ever: the change still comes after MaxTicks ticks");
+                T.True(!s.Pending, "and the wait is over");
+                T.True(!s.ByFlush, "the log says no flush came");
+
+                s.Request(true);
+                s.Flushed();
+                T.True(s.Take(), "the cards opening again (or the window going away) ends the wait");
+                T.True(!s.Due(), "and no change comes later on its own");
+                T.True(!s.Take(), "nothing to end twice");
+
+                s.Request(true);
+                s.Flushed();
+                s.Request(true);
+                T.True(!s.Due(), "a second request starts a fresh wait: a flush seen before it does not count");
+            });
+
+            T.Run("#433 late flush: the dock's rise waits for the window's new size, so it is seen from the start", () =>
+            {
+                var layout = new DockLayout(5, 1920, 1080);
+                var apps = new Controller(layout);
+                apps.Rise(0.55f);
+                var s = new WindowSwap();
+                s.Request(true);
+                for (int tick = 0; tick < 6; tick++)          // a TV that takes six frames to flush
+                {
+                    T.True(!s.Due(), "still waiting");
+                    if (!s.Holds(apps.Phase == Phase.Showing)) apps.Tick(1.0 / 60.0);
+                }
+                T.True(Math.Abs(apps.Presence - 0.55f) < 1e-4, "the hidden dock did not rise while it waited (was 0.88 after six frames)");
+                s.Flushed();
+                T.True(s.Due() && !s.Holds(true), "the window changes, and nothing holds the rise any more");
+                apps.Tick(1.0 / 60.0);
+                T.True(apps.Presence > 0.55f && apps.Presence < 0.65f, "it rises from where it was tucked in");
+                s.Request(true);
+                T.True(!s.Holds(false), "a hide during the wait is not held: the page fades and the wait ends with it");
+            });
+
+            T.Run("#433 no flush at all: after MaxTicks the window changes anyway and the rise is no longer held", () =>
+            {
+                var layout = new DockLayout(5, 1920, 1080);
+                var apps = new Controller(layout);
+                apps.Rise(0.55f);
+                var s = new WindowSwap();
+                s.Request(true);
+                int ticks = 0;
+                while (!s.Due() && ticks < 100) { ticks++; if (!s.Holds(apps.Phase == Phase.Showing)) apps.Tick(1.0 / 60.0); }
+                T.True(ticks == WindowSwap.MaxTicks - 1, "the window waits MaxTicks ticks, no more (waited " + ticks + ")");
+                T.True(!s.Pending && !s.Holds(true), "nothing holds the dock once the wait is over");
+                for (int i = 0; i < 60; i++) apps.Tick(1.0 / 60.0);
+                T.True(apps.Phase == Phase.Shown, "the dock rises all the way");
+            });
+
+            T.Run("Page switch: the glass keeps the opacity of the page left, the items still rise from the pop", () =>
+            {
+                var layout = new DockLayout(5, 1920, 1080);
+                var apps = new Controller(layout);
+                apps.Show();
+                for (int i = 0; i < 60; i++) apps.Tick(1.0 / 60.0);
+                var inputs = new Controller(layout, PageKind.Panel);
+                inputs.AdoptVisibility(apps, 0.55f);
+                T.True(Math.Abs(inputs.Presence - 0.55f) < 1e-4, "the new page starts tucked in");
+                T.True(inputs.ChromePresence > 0.999f, "its glass does not dip to the pop (was 0.55: a flash at half opacity on every switch)");
+                for (int i = 0; i < 60; i++) { inputs.Tick(1.0 / 60.0); T.True(inputs.ChromePresence > 0.999f, "the glass holds while the page rises"); }
+                T.True(inputs.Presence > 0.999f, "the page is up");
+
+                // Back from the Control center: the cards' glass is carried to the bar.
+                var cards = new TaskController();
+                cards.Open(0.55f, inputs.ChromePresence);
+                T.True(cards.ChromePresence > 0.999f && cards.Presence < 0.6f, "the cards' glass comes in at the bar's opacity, their texts at the pop");
+                inputs.Vanish();
+                T.True(inputs.ChromePresence == 0f, "the page left is gone at once");
+                apps.Vanish();
+                apps.Rise(0.55f, cards.ChromePresence);
+                T.True(apps.ChromePresence > 0.999f, "the bar comes back at the cards' opacity");
+            });
+
+            T.Run("Glass floor: a fresh show starts from nothing, a hide fades the glass from where it is to nothing", () =>
+            {
+                var layout = new DockLayout(5, 1920, 1080);
+                var a = new Controller(layout);
+                a.Show();
+                T.True(a.ChromePresence == a.Presence, "no floor on a show from hidden");
+                for (int i = 0; i < 60; i++) a.Tick(1.0 / 60.0);
+                var b = new Controller(layout, PageKind.Panel);
+                b.AdoptVisibility(a, 0.55f);
+                b.Tick(1.0 / 60.0);
+                float before = b.ChromePresence;
+                b.Hide();
+                T.True(Math.Abs(b.ChromePresence - before) < 1e-4, "the hide starts at the glass's opacity, no jump");
+                float last = before;
+                for (int i = 0; i < 60 && b.Phase == Phase.Hiding; i++)
+                {
+                    b.Tick(1.0 / 60.0);
+                    T.True(b.ChromePresence <= last + 1e-5, "the glass only fades during a hide");
+                    last = b.ChromePresence;
+                }
+                T.True(b.Phase == Phase.Hidden && b.ChromePresence == 0f, "gone at the end");
+                b.Show();
+                T.True(b.ChromePresence == b.Presence, "the next show from hidden has no floor left over");
+
+                var t = new TaskController();
+                t.Open(0.55f, 0.9f);
+                t.Tick(1.0 / 60.0);
+                float tb = t.ChromePresence;
+                t.Hide();
+                T.True(Math.Abs(t.ChromePresence - tb) < 1e-4, "the cards' hide starts where their glass is");
             });
         }
     }

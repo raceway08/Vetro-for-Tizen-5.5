@@ -1,6 +1,6 @@
 'use strict';
 // The update endpoints: status is readable, the package carries the release public key, and a bundle that is not
-// signed with it is refused (the missing-key refusal itself is covered in updater.test.cjs).
+// signed with it is refused (the missing-key refusal itself is covered in updater.test.cjs). The Tizen 5.5 fork bumps the shell revision for its manifest privilege change.
 const assert = require('assert').strict;
 const EventEmitter = require('events');
 const service = require('./service-harness.cjs')(require('path').resolve(__dirname, '..'));
@@ -15,7 +15,7 @@ function call(method, url, body) {
 }
 (async () => {
   const s = await call('GET', '/update');
-  assert.equal(s.status, 200); assert.equal(s.body.configured, true); assert.equal(s.body.shell, 1);
+  assert.equal(s.status, 200); assert.equal(s.body.configured, true); assert.equal(s.body.shell, 3);
   assert.match(s.body.source, /^https:\/\/raw\.githubusercontent\.com\/.*\/$/);
   const refused = await call('POST', '/update/apply', '{"format":"vetro-update"}');
   assert.equal(refused.status, 400); assert.equal(refused.body.ok, false); assert.notEqual(refused.body.code, 'no-key');

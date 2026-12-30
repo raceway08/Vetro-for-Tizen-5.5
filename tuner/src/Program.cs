@@ -27,11 +27,20 @@ namespace Tuner
         // 158/174/402/403 stay for other remotes.
         private const int KeyBack = 158, KeyEsc = 1, KeyExit = 174, KeyChannelUp = 88, KeyChannelDown = 87, KeyChannelUp2 = 402, KeyChannelDown2 = 403;
         private const int KeyUp = 103, KeyDown = 108, KeyLeft = 105, KeyRight = 106, KeyEnter = 28, KeyPower = 116;
-        // The guide opens on Up (nothing else uses it) and on the Guide / EPG keys of remotes that have one (KEY_EPG 365, KEY_GUIDE 362: not seen on the Smart Control).
-        private const int KeyEpg = 365, KeyGuide = 362;
+        // With no menu open, the guide opens on Up and on the Guide / EPG keys of remotes that have one: Samsung's own Channel Guide key is
+        // 130 (XF86ChannelGuide in the TV's key layout, the same in the firmware of 2021 to 2025; read on a QN74F's Smart Control 2016, #340), and
+        // other remotes send KEY_EPG 365 or KEY_GUIDE 362. The Q80A's Smart Control has none of them.
+        private const int KeyEpg = 365, KeyGuide = 362, KeyGuideSamsung = 130;
+        private static bool IsGuideKey(int code) { return code == KeyEpg || code == KeyGuide || code == KeyGuideSamsung; }
         // The info panel opens on the Info key of remotes that have one (KEY_INFO 358; Samsung's own Info is 188 in the TV's key layout,
         // /usr/share/X11/xkb/tizen_key_layout.txt.tv) and on `info` from the control pipe: the dock's 123 pad sends that.
         private const int KeyInfo = 358, KeyInfoSamsung = 188;
+        // Teletext (the TV's own, drawn by tv-viewer): XF86TTXMIX 192 in the TV's key layout (Teletext.Key). The tuner does not draw teletext:
+        // it only gets out of the way, because the window manager hands the key to Samsung's app as well.
+        // The subtitle key on remotes that have one: XF86Subtitle 207 and XF86Caption 213 (SubtitleHandoff.IsKey) — the Frame's AD.SUBT button
+        // (audio description and subtitles on one key) reads 213, confirmed on the Frame for #369 (2026-12-07). The tuner does not draw
+        // subtitles: it only gets out of the way, as for teletext (#392). Unlike a teletext page the subtitles own no channel key: CH+/- still
+        // zap and still wake the tuner.
         // Play / pause on live TV shows the info panel too (the owner's choice: the Smart Control has no Info key). The Smart Control's play /
         // pause key reads 244 (XF86PlayBack in the TV's key layout; seen on the Q80A, 2026-11-17); the layout's other play codes, XF86AudioPlay 200,
         // XF86AudioPause 201 and XF86AudioPlayPause 520, are there for other remotes.
@@ -43,7 +52,7 @@ namespace Tuner
         // own 123 pad (Vetro's is off, or the key came on a part of the remote the bridge does not hold): the tuner's panels make room for it.
         private const int Key123 = 140;
         private const int ScreenW = 1920, ScreenH = 1080;
-        private const double DigitSeconds = 2.0, ToastSeconds = 2.2, PadSeconds = 20.0, ListSeconds = 8.0, InfoSeconds = 10.0;
+        private const double DigitSeconds = 2.0, ToastSeconds = 2.2, PadSeconds = 20.0, ListSeconds = 8.0, AudioSeconds = 8.0, InfoSeconds = 10.0;
         private static double BannerSeconds = 4.0;
 
         private static readonly TvsClient Tvs = new TvsClient();
@@ -62,8 +71,51 @@ namespace Tuner
             if (c != null && (_shown == null || _shown.Id != c.Id)) SubtitlesForget();
             _shown = c;
             if (c != null && !c.Virtual) _lastAntenna = c;
+            if (c != null && c.Virtual) _lastVirtual = c;
+            PublishChannel(c);
+        }
+        // The channel on screen for Vetro's service (MQTT): rewritten only when it is another channel.
+        private static string _channelPath;
+        private static ulong _publishedId;
+        private static void PublishChannel(Channel c)
+        {
+            if (c == null || _channelPath == null || c.Id == _publishedId) return;
+            _programmeFor = 0; _programmePublished = null;               // another channel: the old programme is not this one's
+            if (ChannelFile.Write(_channelPath, ChannelFile.Json(c, _ownPid, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))) { _publishedId = c.Id; _programmeFor = c.Id; _programmePublished = ""; }
+        }
+
+        // The programme on air for the same file (MQTT's Programme sensor): rewritten when the programme (or the one after it) changes,
+        // and again when it ends, because the tuner knows when that is. A channel with no programme information has none in the file.
+        private static ulong _programmeFor;
+        private static string _programmePublished;
+        private static void PublishProgramme(Channel c, string title, long start, long duration)
+        {
+            if (c == null || _channelPath == null || _shown == null || _shown.Id != c.Id) return;
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            ChannelFile.Programme p = null;
+            if (!string.IsNullOrEmpty(title) && duration > 0 && start <= now && now < start + duration)
+            {
+                p = new ChannelFile.Programme { Title = title, Start = start, End = start + duration };
+                GuideEvent next = Store.Next(c.Id, now);
+                if (next != null && !string.IsNullOrEmpty(next.Title) && next.Start >= p.End - 1) { p.NextTitle = next.Title; p.NextStart = next.Start; }
+            }
+            string json = ChannelFile.Json(c, _ownPid, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), p);
+            string sig = p == null ? "" : p.Title + "|" + p.Start + "|" + p.End + "|" + p.NextTitle + "|" + p.NextStart;
+            if (_programmeFor != c.Id || _programmePublished != sig)
+            {
+                if (ChannelFile.Write(_channelPath, json)) { _programmeFor = c.Id; _programmePublished = sig; _publishedId = c.Id; }
+            }
+            // Ask again just after it ends (at most in 6 h), so the file and the topic move on without a zap.
+            if (p != null)
+            {
+                double wait = Math.Min(p.End - now + 2, 6 * 3600);
+                _programAttempt = 0;
+                Restart(ref _programTimer, wait, OnProgramTimer);
+            }
         }
         private static Channel _lastAntenna;   // the last channel on screen that is not a TV Plus one: where "live" goes back to
+        /// <summary>The last Samsung TV Plus channel on screen (memory only): where the launcher's TV Plus tile goes back to (<see cref="TuneTvPlus"/>).</summary>
+        private static Channel _lastVirtual;
         private static int _startMajor;
         private static bool _resident, _active;
         // --quiet (the service adds it when this start replaces a tuner that was running: an update, a new build): for the first
@@ -140,7 +192,7 @@ namespace Tuner
         private static readonly Efl.TaskCb OnTakeoverPoll = d => { try { PollTakeover(); } catch (Exception ex) { Log("takeover: " + ex.Message); } return (byte)(_takeoverBroken ? 0 : 1); };
         private static readonly Efl.TaskCb OnQuit = d => { Log("auto exit"); Efl.elm_exit(); return 0; };
         private static readonly Efl.TaskCb OnRescan = d => { try { WatchNodes(false); } catch (Exception ex) { Log("rescan: " + ex.Message); } return 1; };
-        private static readonly Efl.FdCb OnInput = (d, h) => { try { ReadInput((int)d); } catch (Exception ex) { Log("input: " + ex.Message); } return 1; };
+        private static readonly Efl.FdCb OnInput = (d, h) => { try { return ReadInput((int)d); } catch (Exception ex) { Log("input: " + ex.Message); return 1; } };
         private static readonly Efl.FdCb OnControlFd = (d, h) => { try { OnControl(); } catch (Exception ex) { Log("control: " + ex.Message); } return 1; };
 
         private static int Main(string[] args)
@@ -158,12 +210,15 @@ namespace Tuner
             _controlPath = StrArg(args, "--control", "/tmp/vetro-tuner.ctl");
             _logPath = StrArg(args, "--log", "/tmp/vetro-tuner.log");
             _pidFile = StrArg(args, "--pid-file", null);
+            _channelPath = ChannelFile.PathNextTo(_pidFile);
             _features = new Features(StrArg(args, "--features", null));
             string takeover = StrArg(args, "--takeover", null);
             if (takeover != null && AppIdPattern.IsMatch(takeover)) _takeoverApp = takeover;
             if (Flag(args, "--hold")) BannerSeconds = 3600;   // for screenshots
             // --no-motion (Reduce motion, as the dock): every transition is immediate. "motion=0" in the features file does the same, live.
             if (Flag(args, "--no-motion")) Anim.Enabled = false;
+            // The guide's times are local wall-clock seconds on this TV (Brazil's ISDB-T, #460): the service passes it from the local set.
+            _epgLocal = Flag(args, "--epg-local-time");
             Anim.Switch = () => _features.On("motion");
             OpenLog();
             if (takeover != null && _takeoverApp == null) Log("takeover: bad app id ignored");
@@ -174,6 +229,7 @@ namespace Tuner
             // The channel service starts now, on its own thread, while this thread builds the window: the two do not depend on each other.
             if (Libc.pipe(Wake) != 0) { Log("pipe failed"); return 5; }
             Libc.fcntl(Wake[0], Libc.F_SETFL, Libc.O_NONBLOCK);
+            Libc.fcntl(Wake[1], Libc.F_SETFL, Libc.O_NONBLOCK);
             var worker = new Thread(WorkerMain) { IsBackground = true, Name = "tvs" };
             worker.Start();
 
@@ -210,7 +266,7 @@ namespace Tuner
             BuildViews(Path.Combine(AppContext.BaseDirectory, "res"));
             long mViews = _clock.ElapsedMilliseconds;
             try { _utcOffset = TimeZoneInfo.Local.GetUtcOffset(DateTimeOffset.UtcNow); } catch (Exception) { }
-            Log("utc offset " + _utcOffset);
+            Log("utc offset " + _utcOffset + (_epgLocal ? ", guide times in local time" : ""));
             if (_resident) Log("resident: window stays hidden until 'show' arrives on " + _controlPath);
             else Activate();
             Log("window up engine=" + Efl.EngineName(Efl.evas_object_evas_get(_win)));
@@ -269,6 +325,9 @@ namespace Tuner
                 return;
             }
             _loggedNotReady = false;
+            // Back on screen by any way (a TV key, the osd 123's "tune", the launcher's "show"): the subtitle handoff is over, or the next poll
+            // would hide the tuner again while the subtitles stay on (they own no key the tuner needs).
+            _subtitleHandoff = null;
             long perfAt = Perf.On ? Perf.Now() : 0;
             _active = true;
             MarkShown(true);
@@ -405,7 +464,7 @@ namespace Tuner
                 Channel cur = _firstRead;
                 Log("tvs: " + status + (cur != null ? " -> " + cur.Major + " " + cur.Name : ""));
                 if (TvsClient.LoadedFrom != null) Log("tvs: client " + TvsClient.LoadedFrom);
-                if (cur != null) Ui(() => { _shown = cur; if (_active && !QuietStart()) ShowBanner(cur); RequestProgram(); });
+                if (cur != null) Ui(() => { _shown = cur; PublishChannel(cur); if (_active && !QuietStart()) ShowBanner(cur); RequestProgram(); });
                 Interlocked.Exchange(ref _listReading, 1);
                 LoadChannels(true);
                 foreach (Action a in Work.GetConsumingEnumerable()) a();
@@ -417,14 +476,20 @@ namespace Tuner
         private static void Ui(Action a)
         {
             UiQueue.Enqueue(a);
-            Libc.write(Wake[1], WakeByte, (UIntPtr)1);
+            while ((long)Libc.write(Wake[1], WakeByte, (UIntPtr)1) < 0 && Marshal.GetLastWin32Error() == Libc.EINTR) { }
         }
         private static readonly byte[] WakeByte = { 1 };              // only read by write(): shared by every thread
         private static readonly byte[] WakeDrain = new byte[64];       // UI thread only
 
         private static readonly Efl.FdCb OnWake = (d, h) =>
         {
-            while ((long)Libc.read(Wake[0], WakeDrain, (UIntPtr)WakeDrain.Length) > 0) { }   // always: the handler is level-triggered
+            while (true)
+            {
+                long got = (long)Libc.read(Wake[0], WakeDrain, (UIntPtr)WakeDrain.Length);
+                if (got > 0) continue;
+                if (got < 0 && Marshal.GetLastWin32Error() == Libc.EINTR) continue;
+                break;
+            }   // always: the handler is level-triggered
             // While a transition runs, the worker's results (a programme, a schedule, the info panel's texts) wait for its end: a redraw would
             // move the objects that are flying. At most a third of a second.
             if (Anim.Busy) { if (!_uiWaiting) { _uiWaiting = true; Anim.WhenIdle(DrainUi); } }
@@ -519,10 +584,26 @@ namespace Tuner
             }
             if (!ok)
             {
-                try { ok = Tvs.ReadPresent(c.Id, out start, out duration); } catch (Exception ex) { Log("present: " + ex.Message); start = duration = 0; }
+                try { ok = ReadPresent(c.Id, out start, out duration); } catch (Exception ex) { Log("present: " + ex.Message); start = duration = 0; }
                 if (ok) try { title = GuideText.Title(Tvs.ReadPresentTexts(c.Id)); } catch (Exception ex) { Log("present text: " + ex.Message); }
             }
             Ui(() => ApplyProgram(c, ok, start, duration, title, attempt));
+        }
+
+        // The daemon's guide in true UTC (EpgClock): every read of a programme or a schedule goes through these two.
+        private static bool _epgLocal;
+        private static bool ReadPresent(ulong id, out long start, out long duration)
+        {
+            bool ok = Tvs.ReadPresent(id, out start, out duration);
+            start = EpgClock.FromDaemon(start, _epgLocal, _utcOffset);
+            return ok;
+        }
+        private static bool ReadSchedule(ulong id, long start, long seconds, bool keepDescription, out List<GuideEvent> events)
+        {
+            TimeSpan offset = _utcOffset;
+            bool ok = Tvs.ReadSchedule(id, EpgClock.ToDaemon(start, _epgLocal, offset), seconds, keepDescription, out events);
+            EpgClock.FromDaemon(events, _epgLocal, offset);
+            return ok;
         }
 
         /// <summary>
@@ -532,15 +613,30 @@ namespace Tuner
         private static bool ReadIntoStore(ulong id, long now)
         {
             bool ok = false;
+            string why = null;
             try
             {
                 List<GuideEvent> events;
-                ok = Tvs.ReadSchedule(id, now, GuideGrid.HorizonSeconds, false, out events);
+                ok = ReadSchedule(id, now, GuideGrid.HorizonSeconds, false, out events);
                 if (ok) Store.Put(id, events, now, now + GuideGrid.HorizonSeconds);
+                if (ok && events.Count == 0) Counted(ref _scheduleEmpty, "schedule: empty reply");
             }
-            catch (Exception ex) { Log("schedule: " + ex.Message); }
-            if (!ok) Store.PutFailed(id, now, now + GuideGrid.HorizonSeconds);
+            catch (Exception ex) { Exception e = ex.InnerException ?? ex; why = "schedule: " + e.GetType().Name + ": " + e.Message; }
+            if (!ok)
+            {
+                Store.PutFailed(id, now, now + GuideGrid.HorizonSeconds);
+                Counted(ref _scheduleFailed, why ?? "schedule: the TV service gave no schedule");
+            }
             return ok;
+        }
+
+        // The guide reads up to 24 channels at a time: a read that fails, or a channel with no programmes, is logged the first time and then
+        // every 100th, with the count, so the log says what happens without filling up (and a diagnostic report keeps the line).
+        private static int _scheduleEmpty, _scheduleFailed;
+        private static void Counted(ref int counter, string line)
+        {
+            int n = Interlocked.Increment(ref counter);
+            if (n == 1 || n % 100 == 0) Log(line + " (" + n + " so far)");
         }
 
         private const int ProgramAttempts = 6;
@@ -552,6 +648,8 @@ namespace Tuner
             double? f = ok ? ProgramClock.Fraction(start, duration, now) : null;
             bool complete = f != null && title.Length > 0;
             Log("programme try " + attempt + ": " + (f != null ? ProgramClock.Range(start, duration, _utcOffset) + " \"" + title + "\" " + (int)(f.Value * 100) + "%" : "none"));
+            if (f != null && title.Length > 0) PublishProgramme(c, title, start, duration);
+            else if (attempt + 1 >= ProgramAttempts) PublishProgramme(c, null, 0, 0);   // nothing was found: the file says so, not an old programme
             if (!complete && attempt + 1 < ProgramAttempts)
             {
                 _programAttempt = attempt + 1;
@@ -560,7 +658,7 @@ namespace Tuner
                 if (f == null) return;                                  // nothing to show yet; with times but no title we show what we have
             }
             if (!_active || !_banner.Visible) return;
-            if (f == null) { _banner.SetNoProgram(); return; }
+            if (f == null) { _banner.SetNoProgram(c.Virtual); return; }
             _banner.SetProgram(title, ProgramClock.Clock(start, _utcOffset), ProgramClock.Clock(start + duration, _utcOffset), ProgramClock.Remaining(start, duration, now), f.Value);
             Restart(ref _bannerTimer, BannerSeconds, OnBannerTimeout);  // the owner gets the full time to read it, from when it appeared
         }
@@ -619,12 +717,12 @@ namespace Tuner
 
         private static void OpenGuide()
         {
-            if (!_features.On("guide")) return;
+            if (_audioToast.Visible || !_features.On("guide")) return;
             if (_list == null || _list.Count == 0) { ShowToast("Channels not loaded yet"); return; }
             if (_guideView == null) MakeGuideView();                        // not made yet while idle (a key came first, or "guide" was off then)
             if (_grid == null) _grid = new GuideGrid(_list, Store);
             Choreo.Shot from = _banner.Visible ? Choreo.Capture(_banner) : null;   // Banner -> guide: the number and the name fly to their row
-            CloseList(); ClosePad(); CloseInfo(); _banner.Hide();   // Info too: the "guide" command of the control pipe can arrive while it is open (a key closes it first)
+            CloseList(); ClosePad(); CloseInfo(); _banner.Hide();   // the control pipe can open the guide over another panel
             _grid.Open(Math.Max(0, _list.CurrentIndex), DateTimeOffset.UtcNow.ToUnixTimeSeconds());
             GuideChanged(true);
             if (from != null) Choreo.Morph(from, _guideView, Choreo.BannerGuide, Motion.GuideOutSeconds, Motion.Linear);
@@ -642,6 +740,8 @@ namespace Tuner
         }
 
         private static IntPtr _guideBuildTimer;
+        private static long _drawnStart = long.MinValue;                // the grid's window at the last draw (see DrawGuideNow)
+        private static int _drawnFirst = -1;
         private static bool _guideDrawn;                               // --perf: the first opening still fills every object for the first time
         private static long _inputAt = Environment.TickCount64;       // the last key or command
         private static readonly Efl.TaskCb OnGuideBuild = d => { _guideBuildTimer = IntPtr.Zero; try { MakeGuideWhenIdle(); } catch (Exception ex) { Log("guide build: " + ex.Message); } return 0; };
@@ -661,6 +761,7 @@ namespace Tuner
 
         private static void CloseGuide()
         {
+            if (GuideOpen) StopHold();
             if (_guideView == null) return;
             if (_guideTimer != IntPtr.Zero) { Efl.ecore_timer_del(_guideTimer); _guideTimer = IntPtr.Zero; }
             if (_detailTimer != IntPtr.Zero) { Efl.ecore_timer_del(_detailTimer); _detailTimer = IntPtr.Zero; }
@@ -694,7 +795,10 @@ namespace Tuner
             GuideEvent fe = _grid.FocusEvent;
             string desc = "";
             if (fe != null) Details.TryGetValue(DetailKey(_grid.FocusChannel, fe), out desc);
-            _guideView.Draw(GuideScene.Build(_grid, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), _utcOffset, desc ?? "", LogosOn ? LogoOfFn : null, _guideMeasure, _guideScene));
+            // The focus glides to its new cell only when the grid did not page or scroll in time (the cells under it stand still).
+            bool still = _grid.WindowStart == _drawnStart && _grid.FirstRow == _drawnFirst;
+            _drawnStart = _grid.WindowStart; _drawnFirst = _grid.FirstRow;
+            _guideView.Draw(GuideScene.Build(_grid, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), _utcOffset, desc ?? "", LogosOn ? LogoOfFn : null, _guideMeasure, _guideScene), still);
         }
         // Made once: a method group passed as a delegate is a new object on every call.
         private static readonly Func<Channel, string> LogoOfFn = LogoOf;
@@ -747,7 +851,7 @@ namespace Tuner
                 try
                 {
                     List<GuideEvent> ev;
-                    if (Tvs.ReadSchedule(c.Id, e.Start, 6 * 3600, true, out ev))
+                    if (ReadSchedule(c.Id, e.Start, 6 * 3600, true, out ev))
                         foreach (GuideEvent x in ev) if (x.EventId == e.EventId && x.Start == e.Start) { text = x.Description; break; }
                 }
                 catch (Exception ex) { Log("detail: " + ex.Message); }
@@ -775,7 +879,7 @@ namespace Tuner
         private static readonly Efl.TaskCb OnHoldFirst = d => { _holdTimer = IntPtr.Zero; StartHoldRepeat(); return 0; };
         private static readonly Efl.TaskCb OnHoldTick = d =>
         {
-            if (_holdCode == 0 || Environment.TickCount64 - _holdStarted > HoldMaxSeconds * 1000 || !_active) { _holdTimer = IntPtr.Zero; _holdCode = 0; return 0; }
+            if (_holdCode == 0 || Environment.TickCount64 - _holdStarted > HoldMaxSeconds * 1000 || !_active || LauncherOpen() || !KeysAreOurs()) { _holdTimer = IntPtr.Zero; _holdCode = 0; return 0; }
             HoldStep();
             return 1;
         };
@@ -787,7 +891,7 @@ namespace Tuner
             StopHold();
             if (code == _noHold) { _noHold = 0; return; }
             _noHold = 0;
-            if (!_features.On("hold")) return;
+            if (_audioToast.Visible || !_features.On("hold")) return;
             bool channel = IsChannelKey(code);
             if (!_active || (code != KeyUp && code != KeyDown && !channel && !(GuideOpen && (code == KeyLeft || code == KeyRight)))) return;
             if (channel) { if (!GuideOpen && (_listView.Visible || _padView.Visible || InfoOpen)) return; }     // CH+/- repeat while watching and in the guide
@@ -798,7 +902,7 @@ namespace Tuner
 
         private static void StartHoldRepeat()
         {
-            if (_holdCode == 0) return;
+            if (!_active || _holdCode == 0) return;
             _holdTimer = Efl.ecore_timer_add(HoldEvery, OnHoldTick, IntPtr.Zero);
             HoldStep();
         }
@@ -863,7 +967,7 @@ namespace Tuner
 
         private static void OnGuideKey(int code, bool back)
         {
-            if (back || code == KeyEpg || code == KeyGuide) { CloseGuide(); return; }
+            if (back || IsGuideKey(code)) { CloseGuide(); return; }
             if (code == KeyUp || code == KeyDown || code == KeyLeft || code == KeyRight) { GuideMove(code); return; }
             if (code == KeyChannelUp || code == KeyChannelUp2) { _grid.MovePage(+1); GuideChanged(true); return; }
             if (code == KeyChannelDown || code == KeyChannelDown2) { _grid.MovePage(-1); GuideChanged(true); return; }
@@ -884,7 +988,7 @@ namespace Tuner
         /// <summary>Opens the panel with what is known now (channel, programme from the store, clock), then reads the rest on the worker: description, audio track, tuner.</summary>
         private static void OpenInfo()
         {
-            if (!_features.On("info")) return;
+            if (_audioToast.Visible || !_features.On("info")) return;
             Channel c = _shown;
             if (c == null) { ShowToast("Channel not known yet"); return; }
             Choreo.Shot from = _banner.Visible ? Choreo.Capture(_banner) : null;   // Banner -> Info: the shared parts fly, the veil grows
@@ -912,6 +1016,7 @@ namespace Tuner
         private static void ApplyInfoProgram(Channel c, GuideEvent e, long now, bool asked)
         {
             double? f = e == null ? null : ProgramClock.Fraction(e.Start, e.Duration, now);
+            _info.TvPlus = c != null && c.Virtual;
             if (e == null || f == null) { _info.NoProgram = asked; _info.Fraction = null; _info.Title = ""; _info.Start = ""; _info.End = ""; _info.Left = ""; return; }
             _info.NoProgram = false; _info.Title = e.Title; _info.Fraction = f;
             _info.Start = ProgramClock.Clock(e.Start, _utcOffset);
@@ -995,13 +1100,39 @@ namespace Tuner
         private static void HandleKey(int code, string from)
         {
             _inputAt = Environment.TickCount64;
+            // Another key after TTX (not TTX itself: a second TTX reaches Samsung's app and the check then finds the page open) is the viewer's
+            // own next step: the teletext key is not passed on behind it.
+            if (_ttxTimer != IntPtr.Zero && !Teletext.IsKey(code)) { Efl.ecore_timer_del(_ttxTimer); _ttxTimer = IntPtr.Zero; }
             Log("key " + code + (from != null ? " from " + from : ""));
+            if (TvPlusAsk.Cancel()) Log("tvplus: key " + code + " came first, nothing tuned");
             if (code == KeyPower && _leftPlus) { _leftPlus = false; Log("live: Power, the TV input is read again"); }   // standby wakes on Samsung's last channel, maybe TV Plus
             Anim.FinishAll();                                           // a transition still running ends now: the key acts on the final screen
             if (!_active)
             {
                 if (!WakeOnKey(code)) return;                           // resident and hidden: keys are not ours, unless Samsung's app is up and this is a TV key
                 if (IsChannelKey(code)) { _noHold = code; ResyncSoon(); return; }   // Samsung's app has the same key and changes the channel itself: ours would be a second step from a stale channel (and no hold zap on it)
+            }
+            if (Teletext.IsKey(code))
+            {
+                // The TV's own teletext opens over live TV: step aside for it and stay away, as the tuner replaces the TV tuner, not its
+                // teletext pages. CH+/- then turn the page in Samsung's teletext (see WakeOnKey). While the tuner was on screen it had the keys,
+                // so Samsung's app may not have seen this press (Q80A): TeletextResend passes it on once if no page opened.
+                if (_active) { Log("teletext: stepping aside for the TV's own teletext"); Deactivate(); Restart(ref _ttxTimer, Teletext.ResendSeconds, OnTtxResend); }
+                return;
+            }
+            if (IsChannelKey(code) && TeletextOn())
+            {
+                // Teletext is on screen: the key is Samsung's page up/down, not a zap, and this window covers the page.
+                Log("teletext: CH left to Samsung (page up/down)");
+                return;
+            }
+            if (SubtitleHandoff.IsKey(code))
+            {
+                // The TV's own subtitles open over live TV (Samsung's app gets the same press): step aside for them and stay away, as the
+                // tuner replaces the TV tuner, not its subtitle renderer. The subtitles own no channel key, so CH+/- still zap and wake, and
+                // the takeover poll keeps the screen clear while they are on (see PollTakeover).
+                if (_active) { Log("subtitles: stepping aside for the TV's own subtitles"); Deactivate(); _subtitleHandoff = new SubtitleHandoffSession(); }
+                return;
             }
             if (SystemKeys.Contains(code)) { Deactivate(code != KeyPower); return; }    // Home, Menu, Power...: step aside, the system does the rest
             if (code == Key123)
@@ -1013,6 +1144,22 @@ namespace Tuner
             }
             bool back = code == KeyBack || code == KeyEsc || code == KeyExit;
             _repeats = 0;
+            if (_audioToast.Visible)
+            {
+                if (back) CloseAudioToast();
+                else if (code == KeyUp || code == KeyDown)
+                {
+                    _subtitlesFocused = code == KeyDown;
+                    if (!_subtitlesFocused) _subtitleConfirmPending = false;
+                    ShowAudioToast();
+                }
+                else if (code == KeyEnter)
+                {
+                    if (_subtitlesFocused) CycleSubtitles(); else QueueAudio(true);
+                    ShowAudioToast();
+                }
+                return; // the Audio menu owns tuner input until it closes
+            }
             if (InfoOpen)
             {
                 CloseInfo();                                            // any key closes the panel; Back and Info are all it does,
@@ -1061,12 +1208,11 @@ namespace Tuner
                 return;
             }
             if (IsInfoKey(code)) { OpenInfo(); return; }
-            if (code == KeyUp || code == KeyEpg || code == KeyGuide) { OpenGuide(); return; }
+            if (code == KeyUp || IsGuideKey(code)) { OpenGuide(); return; }
             if (code == KeyChannelUp || code == KeyChannelUp2) { if (_list != null) GoTo(_list.Step(+1)); return; }
             if (code == KeyChannelDown || code == KeyChannelDown2) { if (_list != null) GoTo(_list.Step(-1)); return; }
             if (code == KeyRight) { OpenPad(-1); return; }   // not "123" (140): Samsung opens its own pad on that key whatever we do
-            if (code == KeyLeft) { CycleAudio(); return; }
-            if (code == KeyDown && _audioToast.Visible && _features.On("audio")) { CycleSubtitles(); return; }   // only while the Audio toast is up: otherwise Down does nothing here
+            if (code == KeyLeft) { OpenAudioToast(); return; }
             if (code == KeyEnter) { OpenList(); return; }
             int digit = Digit(code);
             if (digit >= 0) OpenPad(digit);
@@ -1078,7 +1224,7 @@ namespace Tuner
         /// and Samsung's own overlays (Source, quick settings) leave the live TV app "in front" while they use those keys, and the tuner would
         /// pop up over them. Digits are left out too (the remotes that have them are rare, and Samsung's number entry would tune as well).
         /// </summary>
-        private static bool IsTvKey(int code) { return IsChannelKey(code) || code == KeyEpg || code == KeyGuide || code == KeyInfo || code == KeyInfoSamsung; }
+        private static bool IsTvKey(int code) { return IsChannelKey(code) || IsGuideKey(code) || code == KeyInfo || code == KeyInfoSamsung; }
 
         /// <summary>
         /// Enforcement of the takeover. The poll runs twice a second and, after Back, leaves the screen to Samsung's app on purpose; but
@@ -1086,6 +1232,26 @@ namespace Tuner
         /// arrives while the tuner is hidden asks the application manager at once: if Samsung's live TV app is up, the tuner comes back
         /// and the key is its own. Only when takeover is on (--takeover) and the application manager can be asked.
         /// </summary>
+        private static IntPtr _ttxTimer;
+        private static readonly Efl.TaskCb OnTtxResend = d => { _ttxTimer = IntPtr.Zero; TeletextResend(); return 0; };
+
+        /// <summary>
+        /// The tuner stepped aside for TTX a moment ago. If no teletext page opened (the press reached only the tuner, which had the keys),
+        /// the key goes to Samsung's app now, once, through input_keyevent (the dock passes Vol on the same way).
+        /// </summary>
+        private static void TeletextResend()
+        {
+            int? mode = ReadTeletextMode();
+            FrontApp.Kind front = CurrentFront();
+            if (!Teletext.ShouldResend(mode, _active, front == FrontApp.Kind.Tv))
+            {
+                Log("teletext: not passed on (mode " + (mode.HasValue ? mode.Value.ToString() : "unknown") + ", front " + front + (_active ? ", tuner shown" : "") + ")");
+                return;
+            }
+            int rc = Libc.system("/usr/bin/input_keyevent " + Teletext.KeyName);
+            Log("teletext: no page after the press, " + Teletext.KeyName + " passed on to Samsung's app rc=" + rc);
+        }
+
         private static IntPtr _resyncTimer;
         private static int _resyncLeft;
         private static readonly Efl.TaskCb OnResync = d => { _resyncTimer = IntPtr.Zero; ResyncNow(); return 0; };
@@ -1129,6 +1295,14 @@ namespace Tuner
         private static bool WakeOnKey(int code)
         {
             if (!_resident || _takeoverApp == null || _takeoverBroken || !IsTvKey(code)) return false;
+            if (TeletextOn())
+            {
+                // The teletext page on screen owns the keys: Samsung turns the page with CH+/-, and Info or Guide must not bring the tuner
+                // back over it either (the next poll would hide it again half a second later). Coming back would cover the page and, for
+                // CH, zap. The tuner is still a passive reader, so the press reaches Samsung's app as before.
+                Log("takeover: key " + code + " with the TV's teletext on screen: left to Samsung");
+                return false;
+            }
             int status = ReadTargetStatus();
             FrontApp.Kind front = CurrentFront();
             if (!TakeoverState.KeyWake(status, TvInput(), front)) return false;
@@ -1139,6 +1313,53 @@ namespace Tuner
         }
 
         /// <summary>
+        /// Whether the TV's own teletext is on screen. tv-viewer keeps its state in a vconf key (0 when teletext is closed); a key that
+        /// cannot be read keeps the tuner's old key-routing behaviour. The takeover poll also watches for a page closing.
+        /// </summary>
+        private static bool TeletextOn()
+        {
+            int? mode = ReadTeletextMode();
+            return mode.HasValue && Teletext.IsOn(mode.Value);
+        }
+
+        private static int? ReadTeletextMode()
+        {
+            try
+            {
+                int mode;
+                return Efl.vconf_get_int(Teletext.ModeKey, out mode) == 0 ? (int?)mode : null;
+            }
+            catch (Exception ex) when (ex is DllNotFoundException || ex is EntryPointNotFoundException) { return null; }
+            catch (Exception ex) { Log("teletext: " + ex.Message); return null; }
+        }
+
+        /// <summary>
+        /// Whether the TV's own subtitles are on screen and the tuner stepped aside for them (the subtitle handoff is running). A setting
+        /// that cannot be read answers false: the tuner keeps its old behaviour and may come back, as before this fix.
+        /// </summary>
+        private static bool SubtitleHandoffOn()
+        {
+            if (_subtitleHandoff == null) return false;
+            int? on = ReadSubtitleOn();
+            return on.HasValue && SubtitleHandoff.IsOn(on.Value);
+        }
+
+        /// <summary>
+        /// The subtitle on/off setting as an integer, or null when it cannot be read (then nothing is inferred). The key is the same one the
+        /// Audio toast writes and reads (Tvs.SubtitleSettings.OnKey); whether the remote's subtitle key drives it is to be confirmed on the TV (#369).
+        /// </summary>
+        private static int? ReadSubtitleOn()
+        {
+            try
+            {
+                int on;
+                return Efl.vconf_get_int(SubtitleHandoff.OnKey, out on) == 0 ? (int?)on : null;
+            }
+            catch (Exception ex) when (ex is DllNotFoundException || ex is EntryPointNotFoundException) { return null; }
+            catch (Exception ex) { Log("subtitles: " + ex.Message); return null; }
+        }
+
+        /// <summary>
         /// The launcher closed without opening anything, or switched to the TV input (it writes "resume" on the control pipe): the tuner that
         /// stepped aside for it comes back when live TV is what is on screen. Without this, Home then Back left Samsung's own app answering
         /// the remote (OK opened Samsung's channel list) until a CH key.
@@ -1146,6 +1367,8 @@ namespace Tuner
         private static void Resume()
         {
             if (_active || !_resident || _takeoverApp == null || _takeoverBroken) return;
+            if (TeletextOn()) return; // Closing the launcher's pad must not cover an open teletext page.
+            if (SubtitleHandoffOn()) return; // Closing the launcher must not bring the tuner back over the subtitles it stepped aside for.
             if (LauncherOpen()) { Log("resume: a launcher window is still open"); return; }
             int status = ReadTargetStatus();
             FrontApp.Kind front = CurrentFront();
@@ -1168,7 +1391,7 @@ namespace Tuner
 
         private static void OpenList()
         {
-            if (!_features.On("list")) return;
+            if (_audioToast.Visible || !_features.On("list")) return;
             if (_list == null || _list.Count == 0) return;
             _sel = Math.Max(0, _list.CurrentIndex);
             if (_padView.Visible) ClosePad();          // a key closes these first; a word from the control pipe (a Remapper shortcut) does not
@@ -1180,12 +1403,14 @@ namespace Tuner
 
         private static void CloseList()
         {
+            if (_listView.Visible) StopHold();
             if (_listTimer != IntPtr.Zero) { Efl.ecore_timer_del(_listTimer); _listTimer = IntPtr.Zero; }
             _listView.Hide();
         }
 
         private static void MoveSelection(int delta)
         {
+            if (_list == null || _list.Count == 0) { CloseList(); return; }
             if (Math.Abs(delta) > 1) _sel = Math.Max(0, Math.Min(_list.Count - 1, _sel + delta));              // a page stops at the ends
             else _sel = ((_sel + delta) % _list.Count + _list.Count) % _list.Count;                            // a single step wraps round
             DrawList();
@@ -1223,7 +1448,7 @@ namespace Tuner
 
         private static void OpenPad(int firstDigit)
         {
-            if (!_features.On("pad")) return;
+            if (_audioToast.Visible || !_features.On("pad")) return;
             if (_list == null) return;
             Entry.Reset();
             if (firstDigit >= 0) { Entry.TypeDigit(firstDigit); ArmDigitCommit(); }
@@ -1272,37 +1497,65 @@ namespace Tuner
             else { Log("no channel " + n); ShowToast(n > 0 ? "No channel " + n : "Type a channel number"); }
         }
 
-        // ---- audio (Left) ----
+        // ---- audio menu (Left) ----
 
-        /// <summary>Left: the next audio track, then the Audio toast with the Audio line as the changed one; the subtitles of the channel are read again for its other line.</summary>
-        private static void CycleAudio()
+        private static void OpenAudioToast()
         {
-            if (!_features.On("audio")) return;
+            if (_audioToast.Visible || !_features.On("audio")) return;
+            CloseList(); ClosePad(); CloseGuide(); CloseInfo();
+            StopHold();
+            _audioValue = "Reading…";
+            _subs = null;
+            _subtitlesFocused = false;
+            _subtitleConfirmPending = false;
+            ShowAudioToast();
+            MarkShown(true);
+            QueueAudio(false);
+        }
+
+        /// <summary>Read the current audio when opening; change it only after OK on the Audio row.</summary>
+        private static void QueueAudio(bool change)
+        {
+            Channel channel = _shown;
+            int tune = Volatile.Read(ref _goGen);
             Work.Add(() =>
             {
+                if (tune != Volatile.Read(ref _goGen) || _shown?.Id != channel?.Id) return;
                 int index = -1; string lang = "";
-                try { lang = Tvs.NextAudio(out index); } catch (Exception ex) { Log("audio: " + ex.Message); }
-                Log("audio " + lang + " index " + index);
+                try { lang = change ? Tvs.NextAudio(out index) : Tvs.ReadAudio(out index); }
+                catch (Exception ex) { Log("audio: " + ex.Message); }
+                Log("audio " + (change ? "change " : "current ") + lang + " index " + index);
                 string value = Subtitles.AudioValue(lang, index);
-                Ui(() => { _audioValue = value; ShowAudioToast(false); });
-                Channel on = _shown;
-                if (on != null) SubtitleLookup(on);
+                Ui(() =>
+                {
+                    if (!_audioToast.Visible || tune != Volatile.Read(ref _goGen) || _shown?.Id != channel?.Id) return;
+                    _audioValue = value;
+                    RedrawAudioToast();
+                });
+                if (!change && channel != null && tune == Volatile.Read(ref _goGen) && _shown?.Id == channel.Id) SubtitleLookup(channel);
             });
         }
 
         private static void ShowToast(string text)
         {
-            if (_audioToast != null) _audioToast.Hide();
+            CloseAudioToast();
             _toast.Show(text);
             Restart(ref _toastTimer, ToastSeconds, OnToastTimeout);
         }
 
         private static bool ToastVisible { get { return _toast.Visible || _audioToast.Visible; } }
-        private static void HideToasts() { _toast.Hide(); _audioToast.Hide(); }
+        private static void HideToasts() { _toast.Hide(); CloseAudioToast(); }
 
-        // ---- subtitles (Down while the Audio toast is up) ----
+        private static void CloseAudioToast()
+        {
+            if (_audioToast == null || !_audioToast.Visible) return;
+            _audioToast.Hide();
+            MarkShown(_active);
+        }
+
+        // ---- subtitles (OK on the Subtitles row) ----
         // The list of tracks comes from the TV service (TvsClient.ReadSubtitles, on the worker); on/off and the track are the TV's two settings
-        // (SubtitleSettings), read with the list, written on Down. Everything below runs on the UI thread except SubtitleLookup and the write.
+        // (SubtitleSettings), read with the list and written on confirmation. Reads and writes run on the worker.
 
         /// <summary>What is known of the subtitles of the channel on screen. UI thread only; replaced, never changed, by a reading.</summary>
         private sealed class SubtitleInfo
@@ -1314,10 +1567,11 @@ namespace Tuner
             public int Index;
         }
         private static SubtitleInfo _subs;              // null: not read yet for this channel
-        private static int _subsGen;                    // bumped when the channel changes and on every Down: a reading from before is dropped
+        private static int _subsGen;                    // bumped when the channel changes and on every write: a reading from before is dropped
         private static string _audioValue = "";
-        private static bool _subsChanged;               // the toast on screen was opened or refreshed by Down
-        private static int _subsWriting;                // Down's writes not yet done (UI thread): a reading that arrives meanwhile is dropped
+        private static bool _subtitlesFocused;
+        private static bool _subtitleConfirmPending;   // an OK received before the tracks are ready, while the row stays focused
+        private static int _subsWriting;                // writes not yet done (UI thread): a reading that arrives meanwhile is dropped
         // Samsung's client waits for the daemon's interface before the first call. Until a reading opened by Left has come back once, nothing reads the
         // subtitles by itself (after a tune, on a resync): if that wait never ended, it would hold up the worker, and tuning with it, on every zap.
         private static volatile bool _subsAnswered;
@@ -1339,7 +1593,7 @@ namespace Tuner
         {
             Interlocked.Increment(ref _subsGen);
             _subs = null;
-            if (_audioToast != null && _audioToast.Visible) RedrawAudioToast();
+            CloseAudioToast();
         }
 
         /// <summary>Worker: the subtitle tracks of a channel and the two settings, each read on its own; the result goes to the UI only if nothing changed meanwhile. Never throws.</summary>
@@ -1360,64 +1614,76 @@ namespace Tuner
                 var info = new SubtitleInfo { Id = c.Id, Tracks = listOk && tracks != null ? tracks : new List<SubtitleTrack>(), Failed = !listOk || !keysOk, On = on, Index = index };
                 Ui(() =>
                 {
-                    if (gen != Volatile.Read(ref _subsGen) || _shown == null || _shown.Id != c.Id) return;   // the channel changed, or Down wrote since
-                    if (_subsWriting > 0) return;                       // read before a Down's write went out: it has the settings from before
+                    if (gen != Volatile.Read(ref _subsGen) || _shown == null || _shown.Id != c.Id) return;
+                    if (_subsWriting > 0) return;
                     _subs = info;
-                    if (_audioToast.Visible) RedrawAudioToast();
+                    if (!_audioToast.Visible) return;
+                    if (_subtitleConfirmPending)
+                    {
+                        _subtitleConfirmPending = false;
+                        CycleSubtitles();
+                    }
+                    RedrawAudioToast();
                 });
             }
             catch (Exception ex) { Log("subtitles: " + ex.Message); }
         }
 
-        /// <summary>Down while the Audio toast is up: Off -> track 1 -> track 2 -> ... -> Off, written to the settings (track first), shown at once.</summary>
+        /// <summary>OK on Subtitles: Off -> track 1 -> track 2 -> ... -> Off.</summary>
         private static void CycleSubtitles()
         {
             SubtitleInfo s = _subs;
-            if (s == null || _shown == null || s.Id != _shown.Id || s.Failed || s.Tracks.Count == 0) { ShowAudioToast(true); return; }   // still reading, none, or not available: nothing to write
+            if (_shown == null) return;
+            if (s == null) { _subtitleConfirmPending = true; return; }
+            if (s.Id != _shown.Id || s.Failed || s.Tracks.Count == 0) return;
             int count = s.Tracks.Count, sel = Subtitles.Selected(count, s.On, s.Index), next = Subtitles.Next(count, sel);
             int index; bool on;
             Subtitles.Settings(next, sel >= 0 ? sel : s.Index, out index, out on);
             var now = new SubtitleInfo { Id = s.Id, Tracks = s.Tracks, On = on, Index = index };
             _subs = now;
             int gen = Interlocked.Increment(ref _subsGen);                // a reading already on its way has the settings from before this write
+            int tune = Volatile.Read(ref _goGen);
             _subsWriting++;
             Work.Add(() =>
             {
                 bool ok = false;
-                try
+                if (tune == Volatile.Read(ref _goGen) && _shown?.Id == s.Id)
                 {
                     string note;
                     ok = SubtitleSettings.Write(index, on, out note);
                     Log("subtitles: " + note + (ok ? "" : " FAILED"));
+                    if (ok && on)
+                    {
+                        try { Log("subtitles: " + Tvs.SelectSubtitleTrack(index)); }
+                        catch (Exception ex) { Log("subtitles: active selection unavailable (" + ex.GetType().Name + ")"); }
+                    }
                 }
-                catch (Exception ex) { Log("subtitles write: " + ex.Message); }
                 Ui(() =>
                 {
                     _subsWriting--;                                       // queued after every reading done before the write: those were dropped
                     if (!ok && gen == Volatile.Read(ref _subsGen) && _subs == now) { _subs = new SubtitleInfo { Id = now.Id, Tracks = now.Tracks, Failed = true }; if (_audioToast.Visible) RedrawAudioToast(); }
                 });
             });
-            ShowAudioToast(true);
         }
 
         private static string SubtitlesValue()
         {
             SubtitleInfo s = _subs;
-            if (s == null || _shown == null || s.Id != _shown.Id) return "";
+            if (_shown == null) return Subtitles.UnavailableText;
+            if (s == null || s.Id != _shown.Id) return "Reading…";
             return Subtitles.Value(s.Tracks, s.Failed, Subtitles.Selected(s.Tracks.Count, s.On, s.Index));
         }
 
-        /// <summary>A key opened or changed the Audio toast: drawn, and up for its full time again.</summary>
-        private static void ShowAudioToast(bool subtitlesChanged)
+        /// <summary>Opening, moving focus or confirming starts a fresh timeout.</summary>
+        private static void ShowAudioToast()
         {
-            _subsChanged = subtitlesChanged;
             _toast.Hide();
-            _audioToast.Show(_audioValue, SubtitlesValue(), subtitlesChanged);
-            Restart(ref _toastTimer, ToastSeconds, OnToastTimeout);
+            RedrawAudioToast();
+            Restart(ref _toastTimer, AudioSeconds, OnToastTimeout);
         }
 
         /// <summary>A reading arrived while the toast is up: the values change in place, the timer is left alone.</summary>
-        private static void RedrawAudioToast() { _audioToast.Show(_audioValue, SubtitlesValue(), _subsChanged); }
+        private static void RedrawAudioToast() { _audioToast.Show(_audioValue, SubtitlesValue(), _subtitlesFocused); }
 
         // ---- banner ----
 
@@ -1468,21 +1734,29 @@ namespace Tuner
         private static void OnControl()
         {
             byte[] buf = ControlRead;
-            long got;
-            while ((got = (long)Libc.read(_controlFd, buf, (UIntPtr)buf.Length)) > 0)
+            while (true)
             {
+                long got = (long)Libc.read(_controlFd, buf, (UIntPtr)buf.Length);
+                if (got < 0)
+                {
+                    if (Marshal.GetLastWin32Error() == Libc.EINTR) continue;
+                    break;
+                }
+                if (got == 0) break;
                 ControlBuf.Append(Encoding.ASCII.GetString(buf, 0, (int)got));
-                if (ControlBuf.Length > 4096) ControlBuf.Clear();
+                if (ControlBuf.Length > 4096) { ControlBuf.Clear(); break; }
             }
+            if (ControlBuf.Length == 0) return;
             string all = ControlBuf.ToString();
-            int nl;
-            while ((nl = all.IndexOf('\n')) >= 0)
+            int start = 0, nl;
+            while ((nl = all.IndexOf('\n', start)) >= 0)
             {
-                string line = all.Substring(0, nl).Trim();
-                all = all.Substring(nl + 1);
+                string line = all.Substring(start, nl - start).Trim();
+                start = nl + 1;
                 if (line.Length > 0) Command(line);
             }
-            ControlBuf.Clear(); ControlBuf.Append(all);
+            ControlBuf.Clear();
+            if (start < all.Length) ControlBuf.Append(all, start, all.Length - start);
         }
 
         private static void Command(string line)
@@ -1503,23 +1777,26 @@ namespace Tuner
             switch (p[0])
             {
                 case "show": Activate(); break;
-                case "hide": if (_active) Deactivate(); break;
+                case "hide": CancelTvPlus("hide"); if (_active) Deactivate(); break;
                 case "toggle": if (_active) Deactivate(); else Activate(); break;
                 case "quit": Efl.elm_exit(); break;
-                case "audio": if (_active) CycleAudio(); break;
-                case "banner": Activate(); ShowBanner(_list != null ? _list.Current : null); break;   // the channel banner, as after a channel change
+                case "audio": if (_active) OpenAudioToast(); break;
+                case "banner": if (!_audioToast.Visible) { Activate(); ShowBanner(_list != null ? _list.Current : null); } break;
                 case "list": Activate(); OpenList(); break;
                 case "pad": Activate(); OpenPad(-1); break;
                 case "info": Activate(); if (InfoOpen) CloseInfo(); else OpenInfo(); break;
                 case "guide": Activate(); if (GuideOpen) CloseGuide(); else OpenGuide(); break;
                 // As if the remote had sent it: for testing, and for a Remapper shortcut whose key would otherwise be injected into this window and lost.
                 case "key": int k; if (p.Length > 1 && int.TryParse(p[1], out k) && k > 0 && k < 768) OnKey(k, "pipe"); break;
-                case "resume": Resume(); break;
-                case "live": _liveAskedAt = Efl.ecore_time_get(); Resume(); LiveCheckChannel(); break;   // the launcher switched to the TV input: as resume, and see LeaveTvPlus                // the launcher closed without opening anything (see Resume)
+                case "resume": CancelTvPlus("resume"); Resume(); break;
+                case "live": CancelTvPlus("live"); _liveAskedAt = Efl.ecore_time_get(); Resume(); LiveCheckChannel(); break;   // the launcher switched to the TV input: as resume, and see LeaveTvPlus                // the launcher closed without opening anything (see Resume)
+                case "tvplus": AskTvPlus(); break;
+                case "reload": QueueListRead(); break;         // read the channel list again now (a rescan, a channel update), without waiting for the 10 minutes
                 case "rescan": WatchNodes(); break;            // the remote bridge has just made a new forwarding node: watch it now, not at the next 3 s scan
                 case "tune":
                     int n;
                     Channel c = p.Length > 1 && int.TryParse(p[1], out n) && _list != null ? _list.ByNumber(n) : null;
+                    CancelTvPlus("tune");
                     Activate();
                     if (c != null) GoToOrShow(c);
                     break;
@@ -1528,18 +1805,20 @@ namespace Tuner
 
         // ---- input devices ----
 
-        private static void ReadInput(int index)
+        private static byte ReadInput(int index)
         {
+            if (index < 0 || index >= _fds.Count) return 0;
             int fd = _fds[index];
-            if (fd < 0) return;
+            if (fd < 0) return 0;
             IntPtr n = Libc.read(fd, _buf, (UIntPtr)_buf.Length);
             long got = (long)n;
             if (got < 0)
             {
-                if (Marshal.GetLastWin32Error() != Libc.EAGAIN) DropNode(index);
-                return;
+                int err = Marshal.GetLastWin32Error();
+                if (err != Libc.EAGAIN && err != Libc.EINTR) { DropNode(index); return 1; }
+                return 1;
             }
-            if (got == 0) return;
+            if (got == 0) { DropNode(index); return 1; }
             _presses.Clear(); _held.Clear(); _released.Clear();
             _readers[index].Feed(_buf, (int)got, _presses, _held, _released);
             if (_presses.Count > 0 || _held.Count > 0)
@@ -1558,6 +1837,7 @@ namespace Tuner
             foreach (int code in _presses.ToArray()) { OnKey(code, Path.GetFileName(_paths[index])); BeginHold(code); }
             foreach (int code in _held.ToArray()) OnRepeat(code);
             foreach (int code in _released.ToArray()) EndHold(code);
+            return 1;
         }
 
         /// <summary>The Dock, its Task manager or the osd 123 is on screen (OverlayFlag): the remote's keys are the launcher's.</summary>
@@ -1624,6 +1904,7 @@ namespace Tuner
         private static void DropNode(int i)
         {
             if (_fds[i] < 0) return;
+            StopHold();
             Scan.Dirty();                                               // the next 3 s tick reads the list again (the node may still be there)
             Log("lost " + _paths[i]);
             if (_handlers[i] != IntPtr.Zero) Efl.ecore_main_fd_handler_del(_handlers[i]);
@@ -1702,6 +1983,12 @@ namespace Tuner
             return status;
         }
 
+        private static readonly TeletextSession TeletextState = new TeletextSession();
+        // The subtitle handoff, started when the tuner steps aside for the remote's subtitle key (#369): non-null only while the tuner is
+        // away for the TV's own subtitles, so the Audio toast's own writes to the same setting never trigger it (unlike a teletext page,
+        // which the tuner never writes). Null again once the subtitles are off, another app takes over, or a key wakes the tuner.
+        private static SubtitleHandoffSession _subtitleHandoff;
+
         private static void PollTakeover()
         {
             int status = ReadTargetStatus();
@@ -1710,23 +1997,63 @@ namespace Tuner
             if (_leftPlus && front == FrontApp.Kind.Other) { _leftPlus = false; Log("live: another app came in front, the TV input is read again"); }
             bool tv = TvInput();
             bool launcher = LauncherOpen();
+            int? teletextMode = ReadTeletextMode();
+            if (TeletextState.Observe(teletextMode, tv && front != FrontApp.Kind.Other,
+                !launcher && Ready() && status >= 0 && Takeover.IsUp(status) && front == FrontApp.Kind.Tv))
+            {
+                Log("teletext: page closed, resuming live TV");
+                Resume();
+            }
+            if (teletextMode.HasValue && Teletext.IsOn(teletextMode.Value) && tv)
+            {
+                if (_active) Deactivate();
+                // The osd 123 sends its digits by name while this flag is off, so they reach the page (teletext page numbers): with the flag
+                // on it would send them to the tuner ("tune N"), which comes back over the page and changes the channel.
+                MarkTvUp(false);
+                return; // Neither automatic takeover nor focus reclaim may cover the page.
+            }
+            if (_subtitleHandoff != null)
+            {
+                // The tuner stepped aside for the remote's subtitle key: keep the screen clear while the TV's own subtitles are on, and come
+                // back once they are off again. Unlike the teletext page (#392) this handoff is scoped to the key press, so the Audio toast's
+                // own writes to the same setting never step the tuner aside.
+                int? subOn = ReadSubtitleOn();
+                if (!(tv && front != FrontApp.Kind.Other)) _subtitleHandoff = null;   // another app or input took over: the handoff is over
+                else
+                {
+                    bool canResume = !launcher && Ready() && status >= 0 && Takeover.IsUp(status) && front == FrontApp.Kind.Tv;
+                    if (_subtitleHandoff.Observe(subOn, true, canResume))
+                    {
+                        Log("subtitles: off again, resuming live TV");
+                        _subtitleHandoff = null;
+                        Resume();
+                    }
+                    else if (subOn.HasValue && SubtitleHandoff.IsOn(subOn.Value))
+                    {
+                        if (_active) Deactivate();
+                        return;                                                 // neither automatic takeover nor focus reclaim may cover the subtitles
+                    }
+                }
+            }
             if (_liveAskedAt >= 0)
             {
                 if (_active || Efl.ecore_time_get() - _liveAskedAt > LiveWindowSeconds) _liveAskedAt = -1;
                 else if (!launcher && status >= 0 && Takeover.IsUp(status) && !tv && _lastSource == -1 && front == FrontApp.Kind.Tv && Ready()) { LeaveTvPlus("Samsung resumed a TV Plus channel (source -1)"); return; }
             }
+            if (PollTvPlus(status, launcher, front)) return;
             if (launcher) front = FrontApp.Kind.Unknown;                 // the launcher has the keys: who else might is beside the point (Takeover)
             if (_active) KeysAreOurs();                                  // samples the focus, so the log shows when another window takes the keys
             bool up = status >= 0 && Takeover.IsUp(status) && tv;
             // Samsung's live TV is what is on screen: the osd 123 sends its digits to the tuner only then (over another app they are that app's keys).
             // Not touched while a launcher window is open: it has the keys then, and what counts is what was in front when it opened (the osd 123
             // opened over YouTube must not start sending its digits to the tuner).
-            if (!launcher) MarkTvUp(up && front != FrontApp.Kind.Other);
-            else if (!up) MarkTvUp(false);
+            if (!launcher) MarkTvUp(Ready() && up && front != FrontApp.Kind.Other);   // no list yet: the osd 123 keeps its digits for Samsung's app
+            else if (!up || !Ready()) MarkTvUp(false);
             switch (TakeoverState.Poll(status, _active, tv, front))
             {
                 case Takeover.Step.Show:
                     if (launcher) break;                                 // the launcher is open over live TV: the tuner waits for it to close (Resume)
+                    if (TvPlusAsk.Pending) break;
                     Log("takeover: " + _takeoverApp + " status " + status + " (front " + front + "), showing the tuner");
                     Activate();
                     break;
@@ -1768,7 +2095,13 @@ namespace Tuner
                 Log("input: " + SourceKey + " cannot be read (" + ex.GetType().Name + "), every input counts as the TV tuner");
                 return true;
             }
-            if (source != _lastSource) { Log("input: source type " + (_lastSource == int.MinValue ? "first" : _lastSource.ToString()) + " -> " + source + (source == 0 ? " (TV)" : " (not the TV tuner)")); _lastSource = source; }
+            if (source != _lastSource)
+            {
+                Log("input: source type " + (_lastSource == int.MinValue ? "first" : _lastSource.ToString()) + " -> " + source + (source == 0 ? " (TV)" : " (not the TV tuner)"));
+                // Back on the TV tuner with no list yet (the daemon had nothing while another input was on): ask again now, not after the back-off.
+                if (source == 0 && !Ready() && _listRetries > 0) { _listRetries = 0; QueueListRead(); }
+                _lastSource = source;
+            }
             if (source != -1 && _leftPlus) _leftPlus = false;            // a real input again (TV, HDMI): Samsung's own value counts
             return source == 0 || (source == -1 && _leftPlus);
         }
@@ -1791,6 +2124,7 @@ namespace Tuner
         private static void LiveCheckChannel()
         {
             if (Tvs == null) return;
+            int asked = ++_liveGen;
             Work.Add(() =>
             {
                 string status;
@@ -1799,6 +2133,7 @@ namespace Tuner
                 if (cur == null) return;
                 Ui(() =>
                 {
+                    if (asked != _liveGen) { Log("live: a later request came first, the channel read is not used"); return; }
                     Log("live: the TV is on " + cur.Major + (cur.Virtual ? " (TV Plus)" : " (antenna)"));
                     if (!cur.Virtual || !Ready()) return;
                     LeaveTvPlus("the TV is on a TV Plus channel");
@@ -1816,6 +2151,98 @@ namespace Tuner
             Log("live: " + why + ", tuning " + c.Major + " and showing the tuner");
             Activate();
             GoTo(c);   // not GoToOrShow: the tuner may think it is on that channel already while TV Plus plays
+        }
+
+        /// <summary>
+        /// On a TV with TV Plus channels and no standalone TV Plus app, the tile opens Samsung's live TV app, which plays its last channel (an
+        /// antenna one on the Q80A), and writes "tvplus". The tuner tunes a TV Plus channel of its own list once that app is in front: a Virtual
+        /// service tuned through the daemon plays TV Plus (Q80A, 2026-11-21: "tune 4965" from the antenna and back). While the request waits,
+        /// the takeover does not show the tuner on the channel Samsung's app resumed: the request shows it on the TV Plus channel instead.
+        /// </summary>
+        private static readonly TvPlusRequest TvPlusAsk = new TvPlusRequest();
+        /// <summary>Bumped by every "live" and "tvplus": a channel read for an older "live" is not acted on (<see cref="LiveCheckChannel"/>).</summary>
+        private static int _liveGen;
+        /// <summary>Bumped by every "tvplus": the channel read for an older request is not used.</summary>
+        private static int _tvPlusAsks;
+        /// <summary>The channel the daemon is on is being read for the pending request: it decides the channel, so the request waits for it.</summary>
+        private static bool _tvPlusReading;
+        /// <summary>The TV Plus channel the daemon was on when the request came (0 when it was on none): kept, never tuned again.</summary>
+        private static ulong _tvPlusOnAir;
+
+        private static void AskTvPlus()
+        {
+            _liveAskedAt = -1;
+            _liveGen++;
+            if (!_resident || _takeoverApp == null || _takeoverBroken || _frontBroken) { TvPlusAsk.Cancel(); Log("tvplus: no takeover or no front reading here, live TV as before"); Resume(); return; }
+            TvPlusAsk.Ask(Efl.ecore_time_get());
+            Log("tvplus: the launcher's TV Plus tile, waiting for Samsung's app in front");
+            int asked = ++_tvPlusAsks;
+            _tvPlusOnAir = 0;
+            _tvPlusReading = true;
+            Work.Add(() =>
+            {
+                string readStatus;
+                Channel current = null;
+                try { current = Tvs.ReadCurrent(out readStatus); } catch (Exception) { Log("tvplus: the current channel cannot be read"); }
+                Ui(() =>
+                {
+                    if (asked != _tvPlusAsks) return;
+                    _tvPlusReading = false;
+                    if (current != null) Log("tvplus: the TV is on " + current.Major + (current.Virtual ? " (TV Plus)" : " (antenna)"));
+                    if (current != null && current.Virtual) _tvPlusOnAir = current.Id;
+                    PollTvPlusNow();
+                });
+            });
+        }
+
+        /// <summary>A look at the pending request outside the poll (the channel read has come), with the same guards as the poll.</summary>
+        private static void PollTvPlusNow()
+        {
+            if (!TvPlusAsk.Pending || TeletextOn() || SubtitleHandoffOn()) return;
+            int status = ReadTargetStatus();
+            if (_takeoverBroken) return;
+            TvInput();
+            PollTvPlus(status, LauncherOpen(), CurrentFront());
+        }
+
+        private static void CancelTvPlus(string why)
+        {
+            if (TvPlusAsk.Cancel()) Log("tvplus: " + why + " came first, nothing tuned");
+        }
+
+        /// <summary>One look at a pending TV Plus request (the poll, and the command itself); true when it tuned.</summary>
+        private static bool PollTvPlus(int status, bool launcher, FrontApp.Kind front)
+        {
+            if (!TvPlusAsk.Pending) return false;
+            int source = _sourceBroken || _lastSource == int.MinValue ? TvPlusRequest.SourceUnknown : _lastSource;
+            switch (TvPlusAsk.Poll(Efl.ecore_time_get(), launcher, status >= 0 && Takeover.IsUp(status), source, front, Ready() && !_tvPlusReading))
+            {
+                case TvPlusRequest.Step.Tune: TuneTvPlus(); return true;
+                case TvPlusRequest.Step.Drop: Log("tvplus: " + TvPlusAsk.Dropped + ", nothing tuned"); return false;
+                default: return false;
+            }
+        }
+
+        private static void TuneTvPlus()
+        {
+            _liveAskedAt = -1;
+            ulong onAir = _tvPlusOnAir;
+            _tvPlusOnAir = 0;
+            Channel channel = _list != null ? _list.TvPlusChoice(onAir, _lastVirtual != null ? _lastVirtual.Id : 0) : null;
+            if (channel == null) { Log("tvplus: no TV Plus channel in the list, live TV as before"); Resume(); return; }
+            _leftPlus = true;
+            if (channel.Id == onAir)
+            {
+                Log("tvplus: the TV is already on TV Plus " + channel.Major + ", showing the tuner without a tune");
+                if (_list != null) _list.Select(channel);
+                SetShown(channel);
+                if (_active) ShowBanner(channel); else Activate();
+                return;
+            }
+            bool last = _lastVirtual != null && _lastVirtual.Id == channel.Id;
+            Log("tvplus: tuning " + channel.Major + (last ? " (the last TV Plus channel on screen)" : " (the first TV Plus channel of the list)") + " and showing the tuner");
+            Activate();
+            GoTo(channel);
         }
 
         // ---- who has the keys: read on a thread of its own, the call asks the window manager over D-Bus ----
@@ -1906,13 +2333,13 @@ namespace Tuner
 
         /// <summary>
         /// While the tuner is on screen the file "&lt;control pipe&gt;.shown" exists. The launcher's 123 pad looks for it to decide whether its Info
-        /// key goes to the tuner (`echo info > pipe`) or, as before, to the app underneath. The pipe alone says only that a tuner is resident.
+        /// key goes to the tuner (`echo info > pipe`) or to the app underneath. While Audio is open the flag says so with the live tuner's PID.
         /// </summary>
         private static void MarkShown(bool on)
         {
             if (!_resident || _controlPath == null) return;
             string flag = _controlPath + ".shown";
-            try { if (on) File.WriteAllText(flag, "1"); else File.Delete(flag); }
+            try { if (on) File.WriteAllText(flag, _audioToast.Visible ? "audio:" + _ownPid : "1"); else File.Delete(flag); }
             catch (Exception ex) { Log("shown flag: " + ex.Message); }
         }
 
@@ -1927,6 +2354,7 @@ namespace Tuner
 
         private static void RemovePid()
         {
+            ChannelFile.Write(_channelPath, null);
             if (_pidFile == null) return;
             try { File.Delete(_pidFile); } catch (Exception) { }
         }

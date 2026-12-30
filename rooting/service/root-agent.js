@@ -28,6 +28,11 @@ var MAX_PENDING = 32;
 // a process the command started outside its process group keeps stdout open: it waits for the end of the output after the kill.
 var GRACE_MS = 5000;
 var LATE_MAX_MS = 30000;
+// SamsungTvRootAgent.cs refuses an EXEC timeout under 100 ms or over 300 s, and the exception ends the agent: every root
+// command, for every caller, fails until it is launched again (#234). A caller may ask for 1 to MAX_COMMAND_TIMEOUT_MS: a
+// timeout under the agent's minimum is raised to it, anything else is refused here, before a frame is sent.
+var MIN_COMMAND_TIMEOUT_MS = 100;
+var MAX_COMMAND_TIMEOUT_MS = 120000;
 
 // A refused or lost command carries a fixed code (app/service/exec-error.js CODES), so a diagnostics report says why a section is
 // missing: a timed-out command closes the channel and every command after it fails until the agent is back.
@@ -84,7 +89,8 @@ RootAgentServer.prototype._handle = function (socket) {
     var nonce = crypto.randomBytes(32);
     socket.write(PROTOCOL_VERSION + '\t' + nonce.toString('hex') + '\n');
 
-    var buf = '';
+    var chunks = [];
+    var bufferedBytes = 0;
     var authed = false;
 
     // the agent must AUTH within 10s; a silent peer is dropped (the host tool
@@ -93,62 +99,90 @@ RootAgentServer.prototype._handle = function (socket) {
         if (!authed) socket.destroy();
     }, 10000);
 
-    socket.on('data', function (chunk) {
-        buf += chunk.toString('utf8');
-        var idx;
-        if (buf.length > MAX_FRAME_BYTES && buf.indexOf('\n') === -1) {
-            self.note('frame too large'); drop(socket, 'frame-too-large'); return;
-        }
-        while ((idx = buf.indexOf('\n')) !== -1) {
-            if (idx > MAX_FRAME_BYTES) { self.note('frame too large'); drop(socket, 'frame-too-large'); return; }
-            var line = buf.slice(0, idx);
-            buf = buf.slice(idx + 1);
-            if (!line) continue;
+    function handleLine(line) {
+        if (!line) return true;
 
-            var payload;
-            try { payload = self._verify(line, nonce); }
-            catch (e) { self.note('auth frame rejected: ' + (e.message || e)); drop(socket, 'bad-frame'); return; }
+        var payload;
+        try { payload = self._verify(line, nonce); }
+        catch (e) { self.note('auth frame rejected: ' + (e.message || e)); drop(socket, 'bad-frame'); return false; }
 
-            if (!authed) {
-                // expect AUTH with a full root identity (same require_root as
-                // the host tool: a non-root "agent" must never be accepted)
-                var af = payload.split('\t');
-                if (af.length !== 8 || af[0] !== 'AUTH' || self._conn
-                    || !/^[1-9][0-9]*$/.test(af[1])
-                    || !af.slice(2, 6).every(function (v) { return v === '0'; })) {
-                    self.note('invalid AUTH identity or competing agent');
-                    socket.destroy();
-                    return;
-                }
-                var ident = {
-                    pid: parseInt(af[1], 10),
-                    uid: parseInt(af[2], 10),
-                    euid: parseInt(af[3], 10),
-                    gid: parseInt(af[4], 10),
-                    egid: parseInt(af[5], 10),
-                    cap_eff: af[6],
-                    smack: Buffer.from(af[7] || '', 'base64').toString('utf8')
-                };
-                if (ident.uid !== 0 || ident.euid !== 0 || ident.gid !== 0 || ident.egid !== 0) {
-                    self.note('non-root agent uid=' + ident.uid + ' euid=' + ident.euid);
-                    socket.destroy();
-                    return;
-                }
-                authed = true;
-                clearTimeout(authTimer);
-                self._conn = new RootAgentConnection(socket, self.secret, nonce, ident, self.channel, {graceMs: self.graceMs, lateMaxMs: self.lateMaxMs});
-                if (self.onConnect) self.onConnect(self._conn);
-                continue;
+        if (!authed) {
+            // expect AUTH with a full root identity (same require_root as
+            // the host tool: a non-root "agent" must never be accepted)
+            var af = payload.split('\t');
+            if (af.length !== 8 || af[0] !== 'AUTH' || self._conn
+                || !/^[1-9][0-9]*$/.test(af[1])
+                || !af.slice(2, 6).every(function (v) { return v === '0'; })) {
+                self.note('invalid AUTH identity or competing agent');
+                socket.destroy();
+                return false;
             }
-
-            // after auth, frames are handled by the connection
-            if (self._conn) self._conn._onFrame(payload);
+            var ident = {
+                pid: parseInt(af[1], 10),
+                uid: parseInt(af[2], 10),
+                euid: parseInt(af[3], 10),
+                gid: parseInt(af[4], 10),
+                egid: parseInt(af[5], 10),
+                cap_eff: af[6],
+                smack: Buffer.from(af[7] || '', 'base64').toString('utf8')
+            };
+            if (ident.uid !== 0 || ident.euid !== 0 || ident.gid !== 0 || ident.egid !== 0) {
+                self.note('non-root agent uid=' + ident.uid + ' euid=' + ident.euid);
+                socket.destroy();
+                return false;
+            }
+            authed = true;
+            clearTimeout(authTimer);
+            self._conn = new RootAgentConnection(socket, self.secret, nonce, ident, self.channel, {graceMs: self.graceMs, lateMaxMs: self.lateMaxMs});
+            if (self.onConnect) self.onConnect(self._conn);
+            return !socket.destroyed;
         }
-        if (buf.length > MAX_FRAME_BYTES) { self.note('frame too large'); drop(socket, 'frame-too-large'); }
+
+        // after auth, frames are handled by the connection
+        if (self._conn) self._conn._onFrame(payload);
+        return !socket.destroyed;
+    }
+
+    socket.on('data', function (chunk) {
+        if (socket.destroyed) return;
+        var bufChunk = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8');
+        var start = 0;
+        var nl;
+        while ((nl = bufChunk.indexOf(10, start)) !== -1) {
+            var partLen = nl - start;
+            var frameLen = bufferedBytes + partLen;
+            if (frameLen > MAX_FRAME_BYTES) {
+                chunks = []; bufferedBytes = 0;
+                self.note('frame too large'); drop(socket, 'frame-too-large'); return;
+            }
+            var line;
+            if (chunks.length === 0) {
+                line = bufChunk.toString('utf8', start, nl);
+            } else {
+                if (partLen > 0) chunks.push(bufChunk.slice(start, nl));
+                line = Buffer.concat(chunks, frameLen).toString('utf8');
+                chunks = [];
+                bufferedBytes = 0;
+            }
+            if (line.length > 0 && line.charCodeAt(line.length - 1) === 13) line = line.slice(0, -1);
+            start = nl + 1;
+            if (!handleLine(line)) { chunks = []; bufferedBytes = 0; return; }
+        }
+        if (start < bufChunk.length) {
+            var rem = start === 0 ? bufChunk : bufChunk.slice(start);
+            if (bufferedBytes + rem.length > MAX_FRAME_BYTES) {
+                chunks = []; bufferedBytes = 0;
+                self.note('frame too large'); drop(socket, 'frame-too-large'); return;
+            }
+            chunks.push(rem);
+            bufferedBytes += rem.length;
+        }
     });
 
     socket.on('error', function (e) { self.note('socket error: ' + (e.message || e)); });
     socket.on('close', function () {
+        chunks = [];
+        bufferedBytes = 0;
         clearTimeout(authTimer);
         if (self._conn && self._conn._socket === socket) {
             var stuck = self._conn.stuck;
@@ -297,9 +331,10 @@ RootAgentConnection.prototype.execute = function (command, timeoutMs) {
     if (typeof command !== 'string' || !command.trim() || Buffer.byteLength(command) > 65536) {
         return Promise.reject(new Error('invalid or oversized command'));
     }
-    if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000) {
+    if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_COMMAND_TIMEOUT_MS) {
         return Promise.reject(new Error('invalid command timeout'));
     }
+    if (timeoutMs < MIN_COMMAND_TIMEOUT_MS) timeoutMs = MIN_COMMAND_TIMEOUT_MS;
     if (self._socket.destroyed) return Promise.reject(coded('root agent disconnected', 'no-root-agent'));
     if (self._queue.length + (self._current ? 1 : 0) >= MAX_PENDING) {
         self._channel.busyRefusals++;
@@ -320,4 +355,5 @@ RootAgentConnection.prototype.execute = function (command, timeoutMs) {
     });
 };
 
-module.exports = { RootAgentServer, GRACE_MS: GRACE_MS, LATE_MAX_MS: LATE_MAX_MS };
+module.exports = { RootAgentServer, GRACE_MS: GRACE_MS, LATE_MAX_MS: LATE_MAX_MS,
+    MIN_COMMAND_TIMEOUT_MS: MIN_COMMAND_TIMEOUT_MS, MAX_COMMAND_TIMEOUT_MS: MAX_COMMAND_TIMEOUT_MS };

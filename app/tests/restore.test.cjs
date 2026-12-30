@@ -128,6 +128,7 @@ function tv(start) {
   const erased = await r.eraseData();
   assert.equal(erased.ok, true); assert.equal(t.s.erased, 1); assert.equal(t.s.authRemoved, 0);
   erased.finish(); assert.equal(t.s.authRemoved, 1);
+  assert.ok(/tvlauncher\.homeclaim/.test(ERASE_SCRIPT) && /tvlauncher\.guard/.test(ERASE_SCRIPT), 'the launcher\'s Home markers go too (PR #287)');
   assert.ok(/vetro-auth\.json/.test(ERASE_SCRIPT) && /! -name 'vetro-auth.json'/.test(ERASE_SCRIPT), 'the session file is spared by the script');
 
   // A failing step is reported and the rest still runs; erasing then stays blocked
@@ -153,6 +154,17 @@ function tv(start) {
   assert.equal(res.steps.find(s => s.id === 'hbbtv').status, 'manual');
   assert.ok(!t.s.order.includes('hbbtv'), 'nothing is written for it');
   await r.eraseData();   // a manual item does not block removing the data
+
+  // HbbTV with appDisabled=true is still reported as changed even if menu value was turned back on
+  t = tv(); t.deps.hbbtv.read = () => Promise.resolve({value: 20, off: false, valueOff: false, flag: false, appManaged: true, appDisabled: true, appAbsent: false, canRestore: true});
+  r = new Restore(t.deps);
+  plan = await r.publicPlan();
+  assert.equal(plan.items.find(i => i.id === 'hbbtv').state, 'changed');
+  // a TV without the watchdog plugin reads the app as disabled by definition: nothing to restore
+  t = tv(); t.deps.hbbtv.read = () => Promise.resolve({value: 20, off: false, valueOff: false, flag: false, appManaged: false, appDisabled: true, appAbsent: false, canRestore: true});
+  r = new Restore(t.deps);
+  plan = await r.publicPlan();
+  assert.notEqual(plan.items.find(i => i.id === 'hbbtv').state, 'changed');
 
   // A TV that Vetro never touched has nothing to restore, and nothing is sent
   t = tv({launcher: false, plugins: [{id: 'launcher', bundled: true, enabled: true}], remote: false, mqtt: false,
