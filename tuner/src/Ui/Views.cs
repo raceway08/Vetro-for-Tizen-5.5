@@ -149,10 +149,10 @@ namespace Tuner.Ui
             PlaceNumber();
         }
 
-        public void SetNoProgram()
+        public void SetNoProgram(bool tvPlus = false)
         {
             Texts.Set(_title, "");
-            Surface.SetFitted(_none, "No programme information", X1 - _nameX);
+            Surface.SetFitted(_none, GuideScene.NoProgrammeFor(tvPlus), X1 - _nameX);
             Theme.MoveHalo(_none, _nameX, Theme.TopFor(Theme.Baseline(TitleTop, TitleSize), NoneSize, Theme.HaloPad));   // on the programme's baseline
             Efl.evas_object_show(_none);
             _progress.Clear();
@@ -182,12 +182,25 @@ namespace Tuner.Ui
         }
 
         public bool Visible { get { return _s.Visible; } }
-        public void Hide() { _s.Hide(); }
+        public void Hide() { _s.Hide(); Anim.Cancel(FocusRun); _top = -1; }
+
+        /// <summary>How long the capsule takes to reach the next row when the rows stand still (the Control center cards' 140 ms).</summary>
+        public const double MoveSeconds = 0.14;
+        private const string FocusRun = "list:focus";
+        private int _top = -1, _rows, _inkRow = -1, _focusY;
+
+        /// <summary>The row the capsule at <paramref name="y"/> is over (the one whose texts take the slate ink).</summary>
+        public static int RowUnder(int y) { return (int)Math.Round((y - (Y + Pad + 2)) / (double)RowH); }
 
         /// <param name="logo">The logo file of a channel (null for none); <paramref name="room"/> keeps a column for it in every row.</param>
         public void Draw(ChannelList list, int selected, Func<Channel, string> logo = null, bool room = false)
         {
             int top = Math.Max(0, Math.Min(selected - Rows / 2, list.Count - Rows));
+            // The rows stand still (the list is at its top or its end): the capsule glides to the new row; when they scroll it stays where it is.
+            bool glide = _s.Visible && top == _top && Anim.On;
+            int targetY = Y + Pad + (selected - top) * RowH + 2;
+            _top = top;
+            _rows = Math.Min(Rows, list.Count - top);
             for (int r = 0; r < Rows; r++)
             {
                 int idx = top + r;
@@ -195,11 +208,7 @@ namespace Tuner.Ui
                 Efl.evas_object_show(_num[r]); Efl.evas_object_show(_name[r]);
                 Channel c = list[idx];
                 int y = Y + Pad + r * RowH;
-                bool sel = idx == selected;
-                if (sel) { _focus.SetRect(X + 16, y + 2, W - 32, RowH - 4); _focus.SetRadius((RowH - 4) / 2); _focus.SetTint(Theme.Ice, Theme.FocusAlpha); }
                 Texts.Set(_num[r], c.Major.ToString());
-                if (sel) Theme.TintText(_num[r], Theme.Slate, 255); else Theme.TintText(_num[r], 0xFFFFFF, Theme.TextMuted);
-                if (sel) Theme.TintText(_name[r], Theme.Slate, 255); else Theme.TintText(_name[r], 0xFFFFFF, Theme.TextMain);
                 int nameX = room ? X + 172 : X + 150;
                 Surface.SetFitted(_name[r], c.Name, X + W - 40 - nameX);
                 int ty = Theme.TopForCentre(y, RowH, 32);                         // capitals centred in the row (Evas metrics, not a measured offset)
@@ -208,7 +217,31 @@ namespace Tuner.Ui
                 string file = logo == null ? null : logo(c);
                 if (file != null) _logo[r].Show(file, X + 114, y + (RowH - LogoSize) / 2, LogoSize); else _logo[r].Hide();
             }
+            _focus.SetRadius((RowH - 4) / 2); _focus.SetTint(Theme.Ice, Theme.FocusAlpha);
+            _inkRow = -1;
+            if (glide && targetY != _focusY)
+            {
+                int fromY = _focusY;
+                Anim.Run(FocusRun, MoveSeconds, 0, Motion.Ease, p => FocusAt(Motion.Lerp(fromY, targetY, p)));
+            }
+            else { Anim.Cancel(FocusRun); FocusAt(targetY); }
             _s.Show();
+        }
+
+        /// <summary>The capsule at <paramref name="y"/>; the row under it gets the slate ink, the others their white (only when that row changes).</summary>
+        private void FocusAt(int y)
+        {
+            _focusY = y;
+            _focus.SetRect(X + 16, y, W - 32, RowH - 4);
+            int under = RowUnder(y);
+            if (under == _inkRow) return;
+            _inkRow = under;
+            for (int r = 0; r < _rows; r++)
+            {
+                bool sel = r == under;
+                if (sel) { Theme.TintText(_num[r], Theme.Slate, 255); Theme.TintText(_name[r], Theme.Slate, 255); }
+                else { Theme.TintText(_num[r], 0xFFFFFF, Theme.TextMuted); Theme.TintText(_name[r], 0xFFFFFF, Theme.TextMain); }
+            }
         }
     }
 
@@ -299,23 +332,28 @@ namespace Tuner.Ui
         public const int KeySize = 40, KeyGap = 16, LabelCol = 160, ValueW = 352, Size = 32;
         public const int W = PadX + KeySize + KeyGap + LabelCol + ValueW + PadX, X = Right - W;
         public const int KeyX = X + PadX, LabelX = KeyX + KeySize + KeyGap, ValueX = LabelX + LabelCol;
-        /// <summary>Alphas of the line just changed and of the other one: key, label, value.</summary>
+        /// <summary>Alphas of the focused row and the other one: key, label, value.</summary>
         public const int KeyOn = 217, LabelOn = 194, ValueOn = 255, KeyOff = 102, LabelOff = 140, ValueOff = 178;
         private readonly Surface _s;
-        private readonly IntPtr[] _key = new IntPtr[2], _label = new IntPtr[2], _value = new IntPtr[2];
+        private readonly IntPtr _ok;
+        private readonly IntPtr[] _arrow = new IntPtr[2], _label = new IntPtr[2], _value = new IntPtr[2];
 
         public AudioToastView(Surface s)
         {
             _s = s;
             s.Panel().SetRect(X, Y, W, H, Radius);
-            string[] keys = { "key_left", "key_down" }, labels = { "Audio", "Subtitles" };
+            _ok = s.Picture("key_ok");
+            Efl.evas_object_resize(_ok, KeySize, KeySize);
+            Efl.evas_object_color_set(_ok, KeyOn, KeyOn, KeyOn, KeyOn);
+            Efl.evas_object_show(_ok);
+            string[] keys = { "key_up", "key_down" }, labels = { "Audio", "Subtitles" };
             for (int i = 0; i < 2; i++)
             {
                 int top = Y + PadY + i * RowH;
-                _key[i] = s.Picture(keys[i]);
-                Efl.evas_object_move(_key[i], KeyX, top + (RowH - KeySize) / 2);
-                Efl.evas_object_resize(_key[i], KeySize, KeySize);
-                Efl.evas_object_show(_key[i]);
+                _arrow[i] = s.Picture(keys[i]);
+                Efl.evas_object_move(_arrow[i], KeyX, top + (RowH - KeySize) / 2);
+                Efl.evas_object_resize(_arrow[i], KeySize, KeySize);
+                Efl.evas_object_color_set(_arrow[i], KeyOff, KeyOff, KeyOff, KeyOff);
                 _label[i] = s.Text(Size, LabelOn, Theme.Font500);
                 Texts.Set(_label[i], labels[i]);
                 Efl.evas_object_move(_label[i], LabelX, Theme.TopForCentre(top, RowH, Size));   // capitals centred in the row; the value shares the baseline
@@ -329,19 +367,19 @@ namespace Tuner.Ui
 
         /// <param name="audio">The Audio line's value ("Italian", "English (2)", "Not available").</param>
         /// <param name="subtitles">The Subtitles line's value ("Off", "English", "None on this channel"...; "" while it is being read).</param>
-        /// <param name="subtitlesChanged">Down changed the subtitles: their line is the full-strength one (otherwise the Audio line is).</param>
-        public void Show(string audio, string subtitles, bool subtitlesChanged)
+        /// <param name="subtitlesFocused">The Subtitles row has focus (otherwise Audio does).</param>
+        public void Show(string audio, string subtitles, bool subtitlesFocused)
         {
             Surface.SetFitted(_value[0], audio ?? "", ValueW);
             Surface.SetFitted(_value[1], subtitles ?? "", ValueW);
             for (int i = 0; i < 2; i++)
             {
-                bool on = (i == 1) == subtitlesChanged;
-                int k = on ? KeyOn : KeyOff;
-                Efl.evas_object_color_set(_key[i], k, k, k, k);
+                bool on = (i == 1) == subtitlesFocused;
+                if (on) Efl.evas_object_hide(_arrow[i]); else Efl.evas_object_show(_arrow[i]);
                 Theme.TintText(_label[i], 0xFFFFFF, on ? LabelOn : LabelOff);
                 Theme.TintText(_value[i], 0xFFFFFF, on ? ValueOn : ValueOff);
             }
+            Efl.evas_object_move(_ok, KeyX, Y + PadY + (subtitlesFocused ? RowH : 0) + (RowH - KeySize) / 2);
             _s.Show();
         }
     }

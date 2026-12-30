@@ -142,6 +142,32 @@ h3.start();
     assert.deepEqual(ctxB.config.get(), {}, 'config is per plugin');
     h3.stop();
 
+    // ctx.keys: remote keys through Vetro's routing (plugin-keys.js), lent with exec like execute; always there, so a Shard can tell a
+    // Vetro that has it; a Shard switched off lets a key it holds go.
+    const sent = [], released = [];
+    let ctxK, ctxN;
+    const keys = { names: ['XF86AudioRaiseVolume', 'Up'], send(name, action, id) { sent.push([name, action, id]); return Promise.resolve({ route: 'dock' }); },
+        release(id) { released.push(id); } };
+    const h4 = new PluginHost({ dir: tmp(), execute: () => Promise.resolve({}), keys })
+        .register(def('keys-yes', { permissions: ['exec'], create(c) { ctxK = c; return {}; } }))
+        .register(def('keys-no', { create(c) { ctxN = c; return {}; } }));
+    h4.start();
+    assert.deepEqual(await ctxK.keys.send('XF86AudioRaiseVolume', 'down'), { route: 'dock' });
+    await assert.rejects(ctxN.keys.send('XF86AudioRaiseVolume'), /no exec permission/);
+    assert.deepEqual(sent, [['XF86AudioRaiseVolume', 'down', 'keys-yes']], 'the host says which Shard sent it');
+    assert.deepEqual(ctxK.keys.names, ['XF86AudioRaiseVolume', 'Up']);
+    ctxK.keys.names.push('XF86PowerOff');
+    assert.deepEqual(keys.names, ['XF86AudioRaiseVolume', 'Up'], 'a Shard gets a copy of the list');
+    h4.setEnabled('keys-yes', false);
+    assert.deepEqual(released, ['keys-yes']);
+    h4.stop();
+    let ctxOld;
+    const h5 = new PluginHost({ dir: tmp(), execute: () => Promise.resolve({}) }).register(def('no-keys', { permissions: ['exec'], create(c) { ctxOld = c; return {}; } }));
+    h5.start();
+    assert.deepEqual(ctxOld.keys.names, []);
+    await assert.rejects(ctxOld.keys.send('Up'), /not available/);
+    h5.stop();
+
     // safe mode: two boots in a row that never reached markStable suspend plugins on the next one; one alone does not
     // (the TV turned off in the first minute after an update)
     const sdir = tmp();
@@ -239,6 +265,77 @@ h3.start();
     }
     assert.equal(hr.status('flaky').state, 'failed');
     hr.stop();
+
+    // async stop() serialization: quick disable->enable waits for the previous stop() promise before creating/starting the new instance
+    {
+        let releaseStop = null, starts = 0, stops = 0;
+        const asyncDef = def('async-stop', {
+            defaultEnabled: true,
+            create() {
+                return {
+                    start() { starts++; },
+                    stop() { stops++; return new Promise(r => { releaseStop = r; }); }
+                };
+            }
+        });
+        const ha = new PluginHost({ dir: tmp(), external: false, stableMs: 10 }).register(asyncDef);
+        ha.start();
+        assert.equal(starts, 1);
+        ha.setEnabled('async-stop', false);
+        assert.equal(stops, 1);
+        assert.equal(ha.status('async-stop').state, 'stopped');
+        ha.setEnabled('async-stop', true);
+        assert.equal(starts, 1, 'new start waits while previous async stop() is still settling');
+        assert.equal(ha.status('async-stop').state, 'starting');
+        assert.throws(() => ha.remove('async-stop'), /Switch the plugin off/);
+        assert.throws(() => ha.install(JSON.stringify({
+            format: 'vetro-plugin', version: 1,
+            manifest: { id: 'async-stop', name: 'Async', version: '1.0.1', apiVersion: 1 },
+            files: { 'index.js': 'module.exports = function () { return {}; };' }
+        })), /Switch the plugin off/);
+        releaseStop();
+        await new Promise(r => setImmediate(r));
+        await new Promise(r => setImmediate(r));
+        assert.equal(starts, 2, 'new instance starts once previous stop() resolves');
+        assert.equal(ha.status('async-stop').state, 'running');
+        // disabling again while queued in starting cancels the pending start
+        ha.setEnabled('async-stop', false);
+        ha.setEnabled('async-stop', true);
+        assert.equal(ha.status('async-stop').state, 'starting');
+        ha.setEnabled('async-stop', false);
+        releaseStop();
+        await new Promise(r => setImmediate(r));
+        await new Promise(r => setImmediate(r));
+        assert.equal(starts, 2, 'cancelled queued start never runs after stop resolves');
+        assert.equal(ha.status('async-stop').state, 'stopped');
+        // host.stop() returns a promise that waits for in-flight async stop()
+        ha.setEnabled('async-stop', true);
+        assert.equal(starts, 3);
+        let stopResolved = false;
+        const stopP = ha.stop();
+        assert.ok(stopP && typeof stopP.then === 'function', 'host.stop() returns a promise when a plugin has async stop()');
+        stopP.then(() => { stopResolved = true; });
+        await new Promise(r => setImmediate(r));
+        assert.equal(stopResolved, false);
+        releaseStop();
+        await stopP;
+        assert.equal(stopResolved, true);
+    }
+
+    // notifyAgent(up) notifies running plugins that define onAgent and ignores others safely
+    {
+        const seen = [];
+        const hn = new PluginHost({ dir: tmp(), external: false, stableMs: 10 })
+            .register(def('aware', { create() { return { onAgent(up) { seen.push(up); } }; } }))
+            .register(def('throws-agent', { create() { return { onAgent() { throw new Error('agent hook err'); } }; } }))
+            .register(def('plain', { create() { return {}; } }));
+        hn.start();
+        hn.notifyAgent(true);
+        hn.notifyAgent(false);
+        assert.deepEqual(seen, [true, false]);
+        assert.equal(hn.status('throws-agent').state, 'running', 'one agent hook error does not crash host');
+        hn.stop();
+    }
 
     // wrong field types are refused, not crashed on later
     assert.throws(() => new PluginHost({ dir: tmp() }).register({ id: 'typed', apiVersion: 1, permissions: {}, create: () => ({}) }), /permissions/);

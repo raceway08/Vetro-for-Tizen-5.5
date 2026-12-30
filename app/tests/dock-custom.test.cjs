@@ -47,10 +47,30 @@ function fixture(options) {
     assert.equal(f.dock.readState().customHomeDisabled, false);
     assert.ok(/--home-launch com\.example\.launcher/.test(f.tv.started) && /--kill-on-home com\.samsung\.tv\.csfs,com\.samsung\.tv\.home\.sidebar,com\.samsung\.tv\.home\.media/.test(f.tv.started),
         'the guard that closes Samsung Home after each press is on: ' + f.tv.started);
-    assert.ok(!f.tv.started.includes('--claim-home'), 'no Home claim: the headless launcher has no window to claim it on (#184)');
+    assert.ok(f.tv.started.includes('--claim-home'), 'claims Home at the compositor in custom launcher mode (#184)');
     assert.equal(f.tv.autorun, 0, 'the TV does not power on into Samsung Home');
     assert.equal(f.tv.csfsKilled, true, 'Samsung Home is closed once');
     assert.ok(f.tv.scripts.every(c => !/pkgcmd/.test(c)), 'no package command at all');
+
+    // The volume bar's edge is a start argument of the same dock: with the Vetro launcher off and the bar visible, a custom
+    // launcher's dock is started again too, or the bar stays where it was until the next boot (U8000F with TayroSmart TV, 2026-12-18).
+    assert.equal(f.dock.readState().enabled, false, 'the custom launcher runs with the Vetro launcher off');
+    f.tv.started = null;
+    await f.dock.setVolumePill(true);
+    assert.equal(f.tv.started, null, 'an already current edge does not restart the custom dock when the bar comes on');
+    s = await f.dock.setVolumeEdge('right');
+    assert.equal(s.volumeEdge, 'right');
+    assert.ok(f.tv.started && f.tv.started.includes(' --volume-edge right') && f.tv.started.includes('--home-launch com.example.launcher'),
+        'the custom launcher\'s dock is started again with the new edge: ' + f.tv.started);
+    await f.dock.setVolumePill(false);
+    f.tv.started = null;
+    s = await f.dock.setVolumeEdge('left');
+    assert.equal(s.volumeEdge, 'left');
+    assert.equal(f.tv.started, null, 'with the bar off an edge change saves the choice without an unnecessary restart');
+    s = await f.dock.setVolumePill(true);
+    assert.ok(f.tv.started && f.tv.started.includes(' --volume-edge left'),
+        'turning the bar on applies the edge saved while it was off: ' + f.tv.started);
+    assert.equal(f.dock.readState().appliedVolumeEdge, 'left', 'the successful start records the edge the process actually has');
 
     // Changing the app keeps the mode, does not touch Samsung Home.
     s = await f.dock.enableCustom('com.example.other');

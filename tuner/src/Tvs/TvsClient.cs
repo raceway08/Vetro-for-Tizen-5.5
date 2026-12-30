@@ -22,10 +22,13 @@ namespace Tuner.Tvs
         {
             "/usr/apps/csapi-tv-tizenfx/shared/lib/",
             "/usr/share/dotnet.tizen/framework/",
+            // Last: Game Bar ships its own copies of the client and of Tizen.TV.Security (seen in the Q80A image), the only ones on
+            // an AU7105 (#306). Ahead of the firmware folders they would replace the copies the Q80A loads from csapi-tv-tizenfx.
+            "/usr/apps/com.samsung.tv.gamebar/bin/",
         };
         private static string[] _dirs;
 
-        /// <summary>Where assemblies are looked for: the version folders of the client (newest first), then the two firmware library folders.</summary>
+        /// <summary>Where assemblies are looked for: the version folders of the client (newest first), then the firmware library folders and Game Bar's.</summary>
         private static string[] Dirs
         {
             get
@@ -46,6 +49,8 @@ namespace Tuner.Tvs
         }
 
         private static bool _resolver;
+        private static readonly HashSet<string> Resolving = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly object ResolveGate = new object();
 
         /// <summary>Where Samsung's client was loaded from and its version (for the log: 2021, 2022 and 2024 firmware keep it in different places).</summary>
         public static volatile string LoadedFrom;
@@ -53,19 +58,31 @@ namespace Tuner.Tvs
         public static void InstallResolver()
         {
             if (_resolver) return;
+            // Enumerating a missing directory while already resolving an assembly can
+            // itself trigger assembly resolution on this firmware. Prepare paths first.
+            string[] dirs = Dirs;
             _resolver = true;
             AppDomain.CurrentDomain.AssemblyResolve += (s, e) =>
             {
-                string file = new AssemblyName(e.Name).Name + ".dll";
-                foreach (string d in Dirs)
+                string name = new AssemblyName(e.Name).Name;
+                // Framework assemblies belong to the CLR. Never recursively probe the
+                // TV's framework copies while the CLR is resolving its own dependencies.
+                if (!name.StartsWith("Tizen.", StringComparison.Ordinal)) return null;
+                lock (ResolveGate) { if (!Resolving.Add(name)) return null; }
+                try
                 {
-                    string p = d + file;
-                    if (!System.IO.File.Exists(p)) continue;
-                    Assembly a = Assembly.LoadFrom(p);
-                    if (file == "Tizen.TV.Broadcast.TVService.dll") LoadedFrom = p + " " + a.GetName().Version;
-                    return a;
+                    string file = name + ".dll";
+                    foreach (string d in dirs)
+                    {
+                        string p = d + file;
+                        if (!System.IO.File.Exists(p)) continue;
+                        Assembly a = Assembly.LoadFrom(p);
+                        if (file == "Tizen.TV.Broadcast.TVService.dll") LoadedFrom = p + " " + a.GetName().Version;
+                        return a;
+                    }
+                    return null;
                 }
-                return null;
+                finally { lock (ResolveGate) Resolving.Remove(name); }
             };
         }
 
@@ -99,8 +116,11 @@ namespace Tuner.Tvs
             {
                 var list = new List<ServiceData>();
                 int r = nav.GetServiceList(Columns(), list);
-                foreach (ServiceData d in list) channels.Add(ToChannel(d));
-                status = "list r=" + r + " n=" + list.Count + " ms=" + sw.ElapsedMilliseconds;
+                int plus = 0;
+                foreach (ServiceData d in list) { Channel c = ToChannel(d); if (c.Virtual) plus++; channels.Add(c); }
+                // How many are Samsung TV Plus channels: their programmes are not in the daemon, so a guide of "No information" on a TV with
+                // only TV Plus channels is expected, and a diagnostic report says which case it is.
+                status = "list r=" + r + " n=" + list.Count + " ms=" + sw.ElapsedMilliseconds + " tvplus=" + plus;
             }
             return channels;
         }
@@ -403,13 +423,27 @@ namespace Tuner.Tvs
             }
         }
 
+        /// <summary>Ask the TV service to switch an enabled subtitle track and report what it selected.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public string SelectSubtitleTrack(int index)
+        {
+            using (IDataControl data = TVServiceAPI.Instance().CreateDataControl(Profile.Main, 0))
+            {
+                int result = data.SetCurrentHybridSBT((uint)index);
+                if (result != 1) return "select index=" + index + " r=" + result;
+                LanguageCode language = LanguageCode.Unknown;
+                uint current = 0;
+                int read = data.GetCurrentHybridSBT(ref language, ref current);
+                return "select index=" + index + " r=" + result + " read r=" + read + (read == 1 ? " index=" + current : "");
+            }
+        }
+
         /// <summary>
         /// The subtitle tracks of a service (DVB and teletext alike), in the TV service's own order: the index of a track here is the index the
         /// TV's subtitle setting holds (<see cref="SubtitleSettings"/>). <c>IServiceDataAux.SizeOfHybridSBT</c>, then <c>GetHybridSBT</c> for each
         /// index, 1 = success. The language is the scalar the call fills (three letters packed in an int), or the track object's when that is
         /// unknown; "hard of hearing" only when the object says so. A track that cannot be read keeps its place, with no language. False when the
-        /// number of tracks cannot be read. <paramref name="detail"/> is for the log: each track's raw fields, to check on the TV what the client
-        /// really fills. Not tried on a TV yet.
+        /// number of tracks cannot be read. <paramref name="detail"/> records the fields returned by the firmware for each track.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         public bool ReadSubtitles(ulong serviceId, out List<SubtitleTrack> tracks, out string detail)
@@ -429,8 +463,7 @@ namespace Tuner.Tvs
                     int ri = -1;
                     try { ri = aux.GetHybridSBT(serviceId, (uint)i, ref lc, sbt); }
                     catch (Exception ex) { log.Append(" [" + i + " " + ex.GetType().Name + "]"); tracks.Add(new SubtitleTrack("", false)); continue; }
-                    string lang = ri == 1 ? Subtitles.Unpack((int)lc) : "";
-                    if (ri == 1 && lang.Length == 0) lang = Subtitles.Unpack((int)sbt.language);
+                    string lang = ri == 1 ? Subtitles.TrackLanguage(lc != LanguageCode.Unknown ? (int)lc : 0, (int)sbt.language) : "";
                     bool hoh = ri == 1 && sbt.sbtMode == SBTType.HardOfHearing;
                     tracks.Add(new SubtitleTrack(lang, hoh));
                     log.Append(" [" + i + " r=" + ri + " lang=0x" + ((int)lc).ToString("x") + " obj.lang=0x" + ((int)sbt.language).ToString("x") +

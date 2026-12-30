@@ -12,6 +12,9 @@ internal static partial class Tests
         Check(Languages.Name("ita") == "Italian" && Languages.Name("eng") == "English" && Languages.Name("deu") == "German" && Languages.Name("ger") == "German"
               && Languages.Name("fra") == "French" && Languages.Name("fre") == "French" && Languages.Name("spa") == "Spanish" && Languages.Name("por") == "Portuguese",
               "subtitles: the common languages have English names");
+        Check(Subtitles.TrackLanguage(0x797979, 0x697461) == "ita", "subtitles: a placeholder in the list (yyy, Rai teletext) gives way to the track's own language");
+        Check(Subtitles.TrackLanguage(0x656E67, 0x697461) == "eng" && Subtitles.TrackLanguage(0, 0x697461) == "ita", "subtitles: the list's language wins; none in the list, the track's");
+        Check(Subtitles.TrackLanguage(0x797979, 0x756E64) == "" && Subtitles.TrackLanguage(0x756E64, 0) == "", "subtitles: placeholders only: no language (Track N)");
         Check(Languages.Name("qaa") == "Original", "subtitles: qaa is the original language");
         Check(Languages.Name("fin") == "FIN", "subtitles: another code is shown in capitals");
 
@@ -22,7 +25,7 @@ internal static partial class Tests
         Check(Subtitles.Selected(0, true, 0) == Subtitles.Off, "subtitles: no track: off");
 
         // The cycle: Off -> 1 -> 2 -> ... -> Off.
-        Check(Subtitles.Next(3, Subtitles.Off) == 0 && Subtitles.Next(3, 0) == 1 && Subtitles.Next(3, 1) == 2 && Subtitles.Next(3, 2) == Subtitles.Off, "subtitles: Down walks Off, the tracks in order, Off");
+        Check(Subtitles.Next(3, Subtitles.Off) == 0 && Subtitles.Next(3, 0) == 1 && Subtitles.Next(3, 1) == 2 && Subtitles.Next(3, 2) == Subtitles.Off, "subtitles: OK walks Off, the tracks in order, Off");
         Check(Subtitles.Next(1, Subtitles.Off) == 0 && Subtitles.Next(1, 0) == Subtitles.Off, "subtitles: one track: Off and back");
         Check(Subtitles.Next(0, Subtitles.Off) == Subtitles.Off && Subtitles.Next(0, 2) == Subtitles.Off, "subtitles: no track: it stays off");
         int sel = Subtitles.Off, steps = 0;

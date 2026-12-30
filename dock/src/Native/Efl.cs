@@ -19,8 +19,12 @@ namespace Launcher.Native
         private const string AppControl = "libcapi-appfw-app-control.so.0";
 
         public const int ElmWinNotification = 12;
+        public const int ElmWinKeygrabTopmost = 512;
         public const int EvasCallbackKeyDown = 10;
         public const int EvasCallbackKeyUp = 11;
+        /// <summary>EVAS_CALLBACK_RENDER_FLUSH_POST: a frame has been handed to the display server. 26 in libevas' own table on the
+        /// Tizen 6.0, 6.5, 9 and 10 dumps (the same table gives KEY_DOWN 10 and KEY_UP 11, the values above).</summary>
+        public const int EvasCallbackRenderFlushPost = 26;
         public const int EcoreFdRead = 1;
         public const int EvasLoadErrorNone = 0;
         public const int EvasImageScaleHintDynamic = 1;
@@ -30,8 +34,11 @@ namespace Launcher.Native
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate byte FdCb(IntPtr data, IntPtr handler);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void EvasCb(IntPtr data, IntPtr evas, IntPtr obj, IntPtr eventInfo);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate byte EventCb(IntPtr data, int type, IntPtr ev);
+        /// <summary>Evas_Event_Cb, a callback on the canvas itself (three arguments, no object).</summary>
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void CanvasCb(IntPtr data, IntPtr evas, IntPtr eventInfo);
 
         // --- elementary ---
+        [DllImport(Elm)] public static extern byte elm_config_access_get();
         [DllImport(Elm)] public static extern int elm_init(int argc, IntPtr argv);
         [DllImport(Elm)] public static extern void elm_run();
         [DllImport(Elm)] public static extern void elm_shutdown();
@@ -43,9 +50,11 @@ namespace Launcher.Native
         [DllImport(Elm)] public static extern void elm_win_layer_set(IntPtr win, int layer);
         [DllImport(Elm)] public static extern int elm_win_aux_hint_add(IntPtr win, string hint, string val);
         [DllImport(Elm)] public static extern void elm_win_activate(IntPtr win);
+        [DllImport(Elm)] public static extern void elm_win_raise(IntPtr win);
         // The Home claim (--claim-home). Exported by libelementary on the Q80A (Tizen 6.0) and in the 6.5 (PTMD 1720) and 9 (NKLD 0090)
         // dumps. Evas_Modifier_Mask is an unsigned long long; the mode is an Elm_Win_Keygrab_Mode bit (EXCLUSIVE = 1 << 10).
         [DllImport(Elm)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool elm_win_keygrab_set(IntPtr win, string key, ulong modifiers, ulong notModifiers, int priority, int grabMode);
+        [DllImport(Elm)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool elm_win_keygrab_unset(IntPtr win, string key, ulong modifiers, ulong notModifiers);
         [DllImport(Elm)] public static extern void elm_win_screen_size_get(IntPtr win, out int x, out int y, out int w, out int h);
 
         // --- evas: generic objects ---
@@ -57,8 +66,15 @@ namespace Launcher.Native
         [DllImport(Evas)] public static extern void evas_object_color_set(IntPtr obj, int r, int g, int b, int a);
         [DllImport(Evas)] public static extern void evas_object_clip_set(IntPtr obj, IntPtr clip);
         [DllImport(Evas)] public static extern void evas_object_event_callback_add(IntPtr obj, int type, EvasCb cb, IntPtr data);
+        // Canvas callbacks (exported by libevas 1.25.1 on Tizen 6.0, 6.5, 9 and 10). The same delegate instance is passed to both, so the
+        // native pointer matches.
+        [DllImport(Evas)] public static extern void evas_event_callback_add(IntPtr evas, int type, CanvasCb cb, IntPtr data);
+        [DllImport(Evas)] public static extern IntPtr evas_event_callback_del_full(IntPtr evas, int type, CanvasCb cb, IntPtr data);
         [DllImport(Evas)] public static extern IntPtr evas_object_rectangle_add(IntPtr evas);
         [DllImport(Evas)] public static extern void evas_object_pass_events_set(IntPtr obj, [MarshalAs(UnmanagedType.U1)] bool pass);
+        [DllImport(Evas)] public static extern void evas_object_focus_set(IntPtr obj, [MarshalAs(UnmanagedType.U1)] bool focus);
+        [DllImport(Evas)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool evas_object_key_grab(IntPtr obj, string keyname, ulong modifiers, ulong notModifiers, [MarshalAs(UnmanagedType.U1)] bool exclusive);
+        [DllImport(Evas)] public static extern void evas_object_key_ungrab(IntPtr obj, string keyname, ulong modifiers, ulong notModifiers);
         [DllImport(Evas)] public static extern void evas_object_del(IntPtr obj);
 
         // --- evas: images ---
@@ -124,6 +140,8 @@ namespace Launcher.Native
         [DllImport(AppControl)] public static extern int app_control_add_extra_data(IntPtr ac, string key, string value);
         [DllImport("libvconf.so.0")] public static extern int vconf_get_int(string key, out int value);
         [DllImport("libvconf.so.0")] public static extern int vconf_get_bool(string key, out int value);
+        /// <summary>A string key; the result is malloc'd (Libc.free), IntPtr.Zero when the key cannot be read.</summary>
+        [DllImport("libvconf.so.0")] public static extern IntPtr vconf_get_str(string key);
         /// <summary>Read-only: the app the TV treats as Home for the "main" operation (what the Home key launches).</summary>
         [DllImport("libcapi-appfw-app-operation-tv.so.0")] public static extern int app_operation_get_current_app(string operation, out IntPtr appId);
 

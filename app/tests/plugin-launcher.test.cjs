@@ -17,6 +17,15 @@ const dock = {
     disable: () => { log.push('disable'); enabled = false; return Promise.resolve({ enabled }); },
     refresh: () => { log.push('refresh'); return Promise.resolve({ ok: true }); },
     setNoMotion: on => { log.push('motion:' + on); return Promise.resolve({ noMotion: on }); },
+    setNameLabels: on => { log.push('names:' + on); return Promise.resolve({ nameLabels: on }); },
+    setShowOnWake: on => { log.push('wake:' + on); return Promise.resolve({ showOnWake: on }); },
+    setCustomApi: on => { log.push('customApi:' + on); return Promise.resolve({ customApi: on }); },
+    setSourcesPage: on => { log.push('sources:' + on); return Promise.resolve({ sourcesPage: on }); },
+    setControlCenterHint: on => { log.push('cchint:' + on); return Promise.resolve({ controlCenterHint: on }); },
+    setReceiverVolume: on => { log.push('receiver:' + on); return Promise.resolve({ receiverVolume: on }); },
+    setBluetoothVolume: on => { log.push('bluetooth:' + on); return Promise.resolve({ bluetoothVolume: on }); },
+    setOpticalVolume: on => { log.push('optical:' + on); return Promise.resolve({ opticalVolume: on }); },
+    setClock: mode => { log.push('clock:' + mode); return Promise.resolve({ clock: mode }); },
     setFixTizenTube: on => { log.push('fix:' + on); return Promise.resolve({ fix: on }); },
     iconFile: slug => slug === 'known' ? Buffer.from('PNG') : null,
     supervise: up => { log.push('supervise:' + up); return Promise.resolve(); }
@@ -41,7 +50,7 @@ const post = (body) => { const r = res(); host.dispatch('launcher', { method: 'P
     // status, actions, icon: the answers the old routes gave
     const st = get('status'); await nextTick(1);
     assert.deepEqual(st.body, { enabled: false, preview: true });
-    for (const [body, entry] of [['{"action":"enable"}', 'enable'], ['{"action":"disable"}', 'disable'], ['{"action":"refresh"}', 'refresh'], ['{"action":"fixTizenTube","on":true}', 'fix:true'], ['{"action":"noMotion","on":true}', 'motion:true'], ['{"action":"noMotion","on":false}', 'motion:false']]) {
+    for (const [body, entry] of [['{"action":"enable"}', 'enable'], ['{"action":"disable"}', 'disable'], ['{"action":"refresh"}', 'refresh'], ['{"action":"fixTizenTube","on":true}', 'fix:true'], ['{"action":"noMotion","on":true}', 'motion:true'], ['{"action":"noMotion","on":false}', 'motion:false'], ['{"action":"nameLabels","on":true}', 'names:true'], ['{"action":"showOnWake","on":true}', 'wake:true'], ['{"action":"showOnWake","on":false}', 'wake:false'], ['{"action":"sourcesPage","on":false}', 'sources:false'], ['{"action":"controlCenterHint","on":false}', 'cchint:false'], ['{"action":"receiverVolume","on":true}', 'receiver:true'], ['{"action":"receiverVolume","on":false}', 'receiver:false'], ['{"action":"bluetoothVolume","on":true}', 'bluetooth:true'], ['{"action":"bluetoothVolume","on":false}', 'bluetooth:false'], ['{"action":"opticalVolume","on":true}', 'optical:true'], ['{"action":"opticalVolume","on":false}', 'optical:false'], ['{"action":"customApi","on":true}', 'customApi:true'], ['{"action":"customApi","on":false}', 'customApi:false'], ['{"action":"clock","clock":"24"}', 'clock:24']]) {
         const before = log.length;
         post(body); await nextTick(1);
         assert.equal(log[before], entry);
@@ -76,7 +85,26 @@ const post = (body) => { const r = res(); host.dispatch('launcher', { method: 'P
     assert.equal(log[before], 'refresh'); assert.equal(r.body.cleaned, undefined, 'the rebuild goes on when the sweep fails');
     delete dock.execute;
 
+    // open: 503 when root agent is disconnected so the launcher falls back instead of a silent dead tile; 202 when connected
+    const opened = [];
+    dock.shardEntry = slug => slug === 'youtube' ? { slug: 'youtube', appId: 'com.samsung.tv.cobalt-yt', shard: true } : null;
+    dock.openEntry = slug => { opened.push(slug); return Promise.resolve({ ok: true, via: 'youtube' }); };
+    connected = false;
+    const openDown = res();
+    host.dispatch('launcher', { method: 'POST', url: '/plugins/launcher/api/open?slug=youtube', headers: {} }, openDown, 'open', json);
+    await nextTick(5);
+    assert.equal(openDown.code, 503, 'open refuses with 503 while root agent is disconnected');
+    assert.deepEqual(opened, [], 'open does not dispatch when agent is down');
+    connected = true;
+    const openUp = res();
+    host.dispatch('launcher', { method: 'POST', url: '/plugins/launcher/api/open?slug=youtube', headers: {} }, openUp, 'open', json);
+    await nextTick(5);
+    assert.equal(openUp.code, 202, 'open answers 202 when root agent is connected');
+    assert.deepEqual(opened, ['youtube']);
+
     // supervision: at once when the agent connects, then on the fifth tick
+    connected = false;
+    await nextTick(30);
     log.length = 0;
     connected = true;
     await nextTick(30);

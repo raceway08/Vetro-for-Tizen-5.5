@@ -12,9 +12,9 @@ apps.push({appId:'com.samsung.tv.acr-service-app',packageId:'com.samsung.tv.acr-
 // Quick settings are split in horizontal tabs, one panel each, with the usual tab semantics
 assert.match(html,/<div id="quickTabs" class="tabs" role="tablist" aria-label="Quick settings">/);
 const qtabs=[...html.matchAll(/data-quick-tab="(\w+)" aria-controls="quickPanel-(\w+)" aria-selected="(true|false)" tabindex="(0|-1)"/g)];
-assert.deepEqual(qtabs.map(m=>m[1]),['general','privacy','voice','memory','uninstall','developer'],'Uninstall comes right after Disable');assert.ok(qtabs.every(m=>m[1]===m[2]),'each tab controls its own panel');
-assert.deepEqual(qtabs.map(m=>m[3]),['true','false','false','false','false','false'],'one tab selected at a time');assert.deepEqual(qtabs.map(m=>m[4]),['0','-1','-1','-1','-1','-1'],'roving tabindex');
-['quickTracking','quickVoice','quickMemory','quickKeep','quickStorage','quickControl'].forEach(id=>assert.ok(html.includes('id="'+id+'"'),id+' is still rendered'));
+assert.deepEqual(qtabs.map(m=>m[1]),['general','privacy','voice','memory','uninstall','experimental','developer'],'Uninstall comes right after Disable; Experimental before Developer settings');assert.ok(qtabs.every(m=>m[1]===m[2]),'each tab controls its own panel');
+assert.deepEqual(qtabs.map(m=>m[3]),['true'].concat(Array(qtabs.length-1).fill('false')),'one tab selected at a time');assert.deepEqual(qtabs.map(m=>m[4]),['0'].concat(Array(qtabs.length-1).fill('-1')),'roving tabindex');
+['quickTracking','quickVoice','quickMemory','quickKeep','quickStorage','quickControl','quickExperimental'].forEach(id=>assert.ok(html.includes('id="'+id+'"'),id+' is still rendered'));
 assert.ok(!html.includes('qtab-home')&&!html.includes('quickPanel-home')&&!html.includes('id="quickHome"'),'Quick settings has no Home tab any more');
 let restoreDone=false;
 const restoreState=()=>({ok:true,pending:restoreDone?0:2,notes:['Packages removed from the Task manager cannot be brought back from here.'],items:[
@@ -52,7 +52,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  // Each tab reads what it shows when it opens (General at start); the checks below look at every tab, so they are opened first
  for(const t of ['privacy','memory','developer','general']){sandbox.showQuickTab(t);await tick();await tick();}
  assert.ok(!calls.some(c=>c.url.startsWith('/monitor')),'no live sampling at start');
- assert.equal(el('appVersion').textContent,'Vetro 9.9.9','the sidebar footer shows the version the service reports');assert.ok(!html.includes('id="count"')&&!html.includes('>TV manager<'),'no app count in the footer and no TV manager tagline');assert.equal(el('connection').textContent,'Connected','the corner under the logo says Connected or Not connected');
+ assert.equal(el('appVersion').textContent,'Vetro 9.9.9','the sidebar footer shows the version the service reports');assert.ok(!html.includes('id="count"')&&!html.includes('>TV manager<'),'no app count in the footer and no TV manager tagline');assert.equal(el('connection').textContent,'','nothing under the logo while root is connected');assert.ok(el('connection').hidden,'and the line is hidden');sandbox.setConnection(false,true);assert.equal(el('connection').textContent,'Root not connected','a root install whose agent is down says so');sandbox.setConnection(false,false);assert.ok(el('connection').hidden,'an app-only install never shows a connection line');sandbox.setConnection(false);assert.equal(el('connection').textContent,'Service not reachable','a failed status read says the service is not reachable');sandbox.setConnection(true,true);assert.ok(el('connection').hidden);
  const voice=el('quickVoice').innerHTML;
  assert.match(voice,/Disable Alexa/);assert.match(voice,/Partly done · 3 of 4 components still enabled/);assert.doesNotMatch(voice,/data-quick-toggle="alexa" checked/,'partly done: the switch is not on yet');
  const memory=el('quickMemory').innerHTML;
@@ -61,14 +61,16 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert.match(memory,/<h3>Stop Ambient<\/h3>/);assert.doesNotMatch(memory,/partial block/,'Ambient is no longer sold as a partial block');assert.match(memory,/Stops Ambient now and after every restart/,'the detail says what it does');
  assert.match(memory,/Partly done · Samsung started it again/,'chosen but running again is shown as partly done');assert.doesNotMatch(memory,/data-win-switch="ambient" checked/);
  const tracking=el('quickTracking').innerHTML;
- assert.match(tracking,/<h3>Stop viewing-data collection<\/h3>/);assert.match(tracking,/data-win-switch="telemetry" checked/,'collection services stopped: the switch is on');assert.match(tracking,/Done · data-service may still run/);
+ assert.match(tracking,/<h3>Stop viewing-data collection<\/h3>/);assert.match(tracking,/data-win-switch="telemetry" checked/,'collection services stopped: the switch is on');assert.ok(!/data-service/.test(tracking.split('<details')[0]),'the state chip names no Samsung process');
  assert.match(tracking,/Uploads can resume · turn on Enable DNS blocking/,'the DNS entry is not applied: the state says so');assert.match(tracking,/lcprd1\.samsungcloudsolution\.net/);
  assert.match(tracking,/Disable advertising and tracking services/);assert.match(tracking,/Partly done · 2 of 3 components still enabled/,'the Smart Hub ad agent (role keep) is not a member');
  assert.doesNotMatch(tracking,/coba\.adagent/);
  assert.match(voice,/Disable all voice assistants/);assert.match(voice,/Partly done · 4 of 5 components still enabled/,'the assistant hub is a member of the all-in switch');
  assert.match(el('quickControl').innerHTML,/Block firmware and software updates/);assert.doesNotMatch(el('quickControl').innerHTML,/data-win-switch="firmware" checked/);
  assert.match(html,/Essential settings/);assert.doesNotMatch(html,/Firmware updates<\/h2>/,'the section is now Essential settings');
- assert.match(el('quickControl').innerHTML,/<h3>Quick boot<\/h3>/);assert.match(el('quickControl').innerHTML,/Experimental · may not work on this TV/);assert.match(el('quickControl').innerHTML,/data-win-switch="quickboot"/);
+ assert.match(el('quickExperimental').innerHTML,/<h3>Quick boot<\/h3>/);assert.doesNotMatch(el('quickExperimental').innerHTML,/Experimental · may not work on this TV/,'the tab says it once, not each card');assert.match(el('quickExperimental').innerHTML,/data-win-switch="quickboot"/);
+ assert.match(el('quickExperimental').innerHTML,/<h3>Hide remote key guides<\/h3>/,'the key guides switch sits in Experimental');
+ assert.doesNotMatch(el('quickControl').innerHTML,/Quick boot|Hide remote key guides/,'Essential settings keeps only the update lock and app delivery');
  assert.doesNotMatch(html,/quick wins applied|quickScore/,'no progress counter');
  assert.doesNotMatch(html,/quickPrivacy|Disable viewing-data tracking/,'one Advertising and tracking section: the ACR switch is covered by the all-in switch');
  assert.equal((tracking.match(/data-quick-toggle=/g)||[]).length,1,'a single tracking group switch');
@@ -86,7 +88,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  // The new wins go through their own route, one at a time, and read the state back
  const fw={dataset:{winSwitch:'firmware'},checked:true};await el('quick').onchange({target:fw});await tick();await tick();
  assert.deepEqual(calls.find(c=>c.url==='/wins'&&c.body).body,{id:'firmware',on:true});
- assert.match(sandbox.operationEntries[0].message,/Updates blocked: the firmware, app, app-binary and system updaters are stopped and masked/);assert.equal(sandbox.operationEntries[0].resultLabel,'State read back');
+ assert.match(sandbox.operationEntries[0].message,/Updates blocked: firmware, app and system updates are stopped/);assert.equal(sandbox.operationEntries[0].resultLabel,'Checked on the TV');
  // The Disable tab: AirPlay is a win like the others. Keep removed apps removed is one global switch with its list, in General
  assert.match(html,/id="qtab-memory"[^>]*>Disable</);assert.doesNotMatch(html,/>Free memory</);assert.match(html,/Disable what you don’t use/);
  assert.match(el('quickMemory').innerHTML,/<h3>Disable AirPlay<\/h3>/);assert.match(el('quickMemory').innerHTML,/data-win-switch="airplay"(?! checked)/,'AirPlay running: its switch is off');
@@ -94,12 +96,12 @@ const tick=()=>new Promise(r=>setImmediate(r));
  // Apps you don't use: an app on the TV is drawn with its switch; one that is not on the TV is left out, and with none the group goes
  sandbox.quickGroups.push({id:'test-app-on',label:'Netflix',section:'apps',ids:['org.tizen.netflix-app'],description:''},{id:'test-app-off',label:'Gallery',section:'apps',ids:['com.samsung.tv.gallery-absent'],description:''});
  sandbox.inventory.push({appId:'org.tizen.netflix-app',packageId:'org.tizen.netflix-app',name:'Netflix',disabled:false,area:'other',role:'optional'});sandbox.renderQuick();
- assert.match(el('quickApps').innerHTML,/<h3>Netflix<\/h3>[\s\S]*data-quick-toggle="test-app-on"/,'an app group on the TV is drawn with its switch');assert.equal(el('quickAppsGroup').hidden,false);
+ assert.match(el('quickApps').innerHTML,/<h3>Disable Netflix<\/h3>[\s\S]*data-quick-toggle="test-app-on"/,'an app group on the TV is drawn with its switch');assert.equal(el('quickAppsGroup').hidden,false);
  assert.doesNotMatch(el('quickApps').innerHTML,/test-app-off/,'an app group that is not on the TV is not drawn');
  sandbox.quickGroups.splice(-2,2);sandbox.inventory.pop();sandbox.renderQuick();assert.equal(el('quickAppsGroup').hidden,true,'no app on the TV, no group');
  await sandbox.loadKeep();   // read by the Uninstall tab, which the checks further down open on their own
  assert.doesNotMatch(el('quickMemory').innerHTML,/Keep removed apps removed/,'it sits in the Uninstall tab, not in the Disable tab');assert.match(el('quickKeep').innerHTML,/<h3>Keep removed apps removed<\/h3>/);assert.match(el('quickKeep').innerHTML,/data-keep-switch[^>]*checked/);assert.match(el('quickKeep').innerHTML,/On · 2 apps on the list/);
- assert.match(el('quickKeep').innerHTML,/data-keep-allow="MCmYXNxgcu"/);assert.match(el('quickKeep').innerHTML,/Select Allow again before reinstalling/);
+ assert.match(el('quickKeep').innerHTML,/data-keep-allow="MCmYXNxgcu"/);assert.match(el('quickKeep').innerHTML,/Install one again yourself and Vetro takes it off the list/);
  const kp={dataset:{keepSwitch:''},checked:false};await el('quick').onchange({target:kp});await tick();await tick();
  assert.deepEqual(keepPost,{action:'disable'},'the global switch posts enable or disable');
  assert.match(sandbox.operationEntries[0].message,/Off: the ids Vetro added are taken out of Samsung’s list/);
@@ -198,6 +200,28 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert.match(control,/A firmware file on a USB stick still works for recovery/);
  assert.match(control,/What a firmware update can do[\s\S]*does not stop the background update loop/);
  assert.doesNotMatch(control,/data-win-switch=/,'no other win switch without root either');
+ assert.doesNotMatch(el2('quickExperimental').innerHTML,/data-win-switch=/,'nor in Experimental');
  assert.ok(!calls2.includes('/wins'),'/wins is not asked while the root agent is down');
  console.log('PASS quick UI without root: firmware card says Root required, network checklist, no switch, no /wins');
+})().catch(e=>{console.error(e);process.exitCode=1});
+
+// 1722.x / 1740.x: the firmware refuses the way Vetro gets root. The corner under the logo says so instead of "Root not connected",
+// which would suggest root may still come; a TV whose agent is only down keeps "Root not connected".
+(async()=>{
+ for(const [status,expected] of [
+  [{agent:{connected:false},unsupported:true,rooting:{phase:'unsupported',failure:{stage:'launch-command',code:'vddebugTaskRefused'}},mode:'tv-integration',app:{version:'9.9.9'}},'Root failed on this TV'],
+  [{agent:{connected:false},unsupported:true,rooting:{phase:'unsupported',failure:{stage:'preparation',code:'platformUnsupported'}},mode:'tv-integration',app:{version:'9.9.9'}},'Root not supported on this firmware'],
+  [{agent:{connected:false},rooting:{phase:'retrying',failure:{stage:'sdb-handshake',code:'sdbClosed'}},mode:'tv-integration',app:{version:'9.9.9'}},'Root not connected']]){
+  const nodes3={};const el3=id=>nodes3[id]||(nodes3[id]={id,value:'',hidden:true,textContent:'',innerHTML:'',disabled:false,focus(){}});
+  const sb={document:{getElementById:el3,querySelectorAll:()=>[],querySelector:()=>null,addEventListener(){}},console,setTimeout(fn){return 1},clearTimeout(){},setInterval(){},
+   fetch:async(url)=>{
+    if(url==='/status')return {ok:true,json:async()=>status};
+    if(url==='/wins'||url==='/hbbtv'||url==='/keep-removed'||url.startsWith('/quick')||url==='/leftovers')return {ok:false,status:503,json:async()=>({error:'no root agent'})};
+    if(url.startsWith('/apps'))return {ok:true,json:async()=>({apps:[],summary:{total:0}})};
+    return {ok:true,json:async()=>({})};}};
+  vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],sb);
+  for(let i=0;i<4;i++)await new Promise(r=>setImmediate(r));
+  assert.equal(el3('connection').textContent,expected,JSON.stringify(status.rooting));
+ }
+ console.log('PASS dashboard corner: a root attempt that failed says so on the chip (any failure code, connected to /status); a missing root with no failure stays "Root not connected"');
 })().catch(e=>{console.error(e);process.exitCode=1});

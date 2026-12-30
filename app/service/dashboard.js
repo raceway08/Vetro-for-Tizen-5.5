@@ -8,7 +8,7 @@ var verifiedDisableIds = require('./debloat.js').VERIFIED_GLOBAL_IDS.concat(requ
 var sectionIcons={
  update:'<path d="M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4"/>',
  storage:'<path d="m5 4-3 9v7h20v-7l-3-9H5ZM2 13h20M6 17h.01M10 17h.01"/>',
- firmware:'<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>',
+ firmware:'<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>',experimental:'<path d="M9 3h6M10 3v6l-5.2 9.1A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-2.9L14 9V3"/><path d="M7.4 15h9.2"/>',
  restore:'<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5M3.5 3.8v4.7h4.7M12 7.5V12l3 2"/>',
  remove:'<rect x="6" y="7" width="12" height="14" rx="2"/><path d="M4 7h16M9 7V3h6v4M10 11v6M14 11v6"/>',
  privacy:'<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/><path d="m8 8 8 8"/>',
@@ -19,16 +19,23 @@ memory:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M
  access:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v3"/>',
  tv:'<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>',
  keys:'<rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="8" r="2"/><path d="M10 15h4M10 18h4"/>',
- preview:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 21h10M9 13l2-3 2 2 2-3"/>'
+ preview:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 21h10M9 13l2-3 2 2 2-3"/>',
+ grid:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+ bag:'<path d="M5 8h14l-1 13H6L5 8Z"/><path d="M9 11V6a3 3 0 0 1 6 0v5"/>',
+ bar:'<rect x="2" y="11" width="20" height="9" rx="4.5"/><path d="M7 15.5h.01M12 15.5h.01M17 15.5h.01M15 6h5"/>',
+ sliders:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+ tools:'<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L3.5 17.5l3 3 5.7-5.7a4 4 0 0 0 5.3-5.3L15 12l-2.5-.5L12 9l2.5-2.5Z"/>',
+ icons:'<rect x="3" y="3" width="8" height="8" rx="2.5"/><rect x="13" y="3" width="8" height="8" rx="2.5"/><rect x="3" y="13" width="8" height="8" rx="2.5"/><path d="M17 13.5v7M13.5 17h7"/>'
 };
 // Disable and Uninstall, said the same way in both tabs; the name of the other tab switches to it.
 function quickPair(here){var line=function(id,name,text){return '<p>'+(id===here?'<strong>'+name+'</strong>':'<button type="button" class="link-button" data-quick-goto="'+id+'">'+name+'</button>')+': '+text+'</p>'};return '<div class="tab-pair">'+line('memory','Disable','switched off, still on the TV.')+line('uninstall','Uninstall','deleted from the TV, to free space.')+'</div>'}
 function sectionIcon(name){return '<svg class="section-icon" viewBox="0 0 24 24" aria-hidden="true">'+sectionIcons[name]+'</svg>'}
 // The keys a Remapper shortcut or a Home Assistant rule can send, grouped as on the remote; control.js turns each name into the TV's own key.
-var SEND_KEYS=[['Inputs',[['KEY_TV','TV'],['KEY_HDMI1','HDMI 1'],['KEY_HDMI2','HDMI 2'],['KEY_HDMI3','HDMI 3'],['KEY_HDMI4','HDMI 4']]],
+var SEND_KEYS=[['Inputs',[['KEY_TV','TV'],['KEY_HDMI1','HDMI 1'],['KEY_HDMI2','HDMI 2'],['KEY_HDMI3','HDMI 3'],['KEY_HDMI4','HDMI 4'],['KEY_DISPLAYPORT','DisplayPort (monitors)']]],
  ['Playback',[['KEY_PLAYPAUSE','Play/Pause'],['KEY_PLAY','Play'],['KEY_PAUSE','Pause'],['KEY_STOP','Stop'],['KEY_REWIND','Rewind'],['KEY_FF','Fast forward']]],
- ['Remote',[['KEY_HOME','Home'],['KEY_RETURN','Back'],['KEY_EXIT','Exit'],['KEY_UP','Up'],['KEY_DOWN','Down'],['KEY_LEFT','Left'],['KEY_RIGHT','Right'],['KEY_ENTER','OK'],['KEY_VOLUP','Volume up'],['KEY_VOLDOWN','Volume down'],['KEY_MUTE','Mute']]]];
-function keyOptions(){return SEND_KEYS.map(function(g){return '<optgroup label="'+g[0]+'">'+g[1].map(function(k){return '<option value="'+k[0]+'">'+k[1]+'</option>'}).join('')+'</optgroup>'}).join('')}
+ ['Remote',[['KEY_POWER','Power'],['KEY_HOME','Home'],['KEY_RETURN','Back'],['KEY_EXIT','Exit'],['KEY_UP','Up'],['KEY_DOWN','Down'],['KEY_LEFT','Left'],['KEY_RIGHT','Right'],['KEY_ENTER','OK'],['KEY_VOLUP','Volume up'],['KEY_VOLDOWN','Volume down'],['KEY_MUTE','Mute']]],
+ ['Colour keys',[['KEY_RED','Red (A)'],['KEY_GREEN','Green (B)'],['KEY_YELLOW','Yellow (C)'],['KEY_BLUE','Blue (D)']]]];
+function keyOptions(includeInputs){return SEND_KEYS.filter(function(g){return includeInputs!==false||g[0]!=='Inputs'}).map(function(g){return '<optgroup label="'+g[0]+'">'+g[1].map(function(k){return '<option value="'+k[0]+'">'+k[1]+'</option>'}).join('')+'</optgroup>'}).join('')}
 var sendKeyLabels={};SEND_KEYS.forEach(function(g){g[1].forEach(function(k){sendKeyLabels[k[0]]=k[1]})});
 var aboutPhoto=require('./about-photo.js');
 var tunerPage=require('./tuner-page.js');
@@ -61,6 +68,8 @@ input[type=file]::file-selector-button{min-height:44px;height:auto;margin-right:
 button,input,select,textarea{font:inherit;color:var(--text);border:1px solid var(--vetro-control-border);border-radius:var(--r);background:var(--raised)}
 button,select,input:not([type=checkbox]){min-height:var(--vetro-control-height);height:auto;padding:var(--s2) var(--s4)}
 input:not([type=checkbox]),select,textarea{font-size:var(--fs-m)}
+select:not([multiple]):not([size]){appearance:none;-webkit-appearance:none;padding-right:44px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%23aab8d1' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;background-size:16px 16px}
+select:disabled{opacity:.45;cursor:default}
 button{cursor:pointer;max-width:100%;overflow-wrap:anywhere;scroll-margin-block:var(--scroll-clearance)}
 input,select,textarea{caret-color:var(--accent);scroll-margin-block:var(--scroll-clearance)}
 ::selection{background:var(--accent);color:var(--on-accent)}
@@ -77,7 +86,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .danger:hover:not(:disabled),#uninstallComponent:hover:not(:disabled),#confirmComponentAction:hover:not(:disabled){background:var(--danger-soft);border-color:var(--danger)}
 #detail .primary:disabled{background:var(--raised);color:var(--muted);border-color:var(--border)}
 .switch{display:flex;min-height:44px;width:max-content;max-width:100%;align-items:center;gap:var(--s3);cursor:pointer}
-.switch input{appearance:none;-webkit-appearance:none;width:40px;height:24px;padding:0;border:1px solid var(--vetro-control-border);border-radius:var(--pill);background:var(--raised);position:relative;flex-shrink:0;cursor:pointer;transition:background var(--vetro-duration-fast) var(--vetro-ease)}
+.switch input{appearance:none;-webkit-appearance:none;width:40px;height:24px;margin:0;padding:0;border:1px solid var(--vetro-control-border);border-radius:var(--pill);background:var(--raised);position:relative;flex-shrink:0;cursor:pointer;transition:background var(--vetro-duration-fast) var(--vetro-ease)}
 .switch input:before{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:var(--muted);transition:transform var(--vetro-duration-fast) var(--vetro-ease),background var(--vetro-duration-fast) var(--vetro-ease)}
 .switch input:checked{background:var(--vetro-action);border-color:var(--vetro-link)}
 .switch input:checked:before{transform:translateX(16px);background:var(--vetro-white)}
@@ -88,6 +97,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .field span{font-size:var(--fs-s);color:var(--muted)}
 .field input,.field select{width:100%;min-width:0}
 .row{display:flex;gap:var(--s2);flex-wrap:wrap;align-items:center}
+.row:has(>.field){gap:var(--s3)}
 .row .field,.form-grid .field{margin:0;min-width:0}
 .row .field{flex:1 1 200px}
 .form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s3);margin-top:var(--s3)}
@@ -97,8 +107,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .brand img{width:44px;height:44px;border-radius:22%;flex-shrink:0;display:block}
 .brand span{font-size:var(--fs-xl);font-weight:500;letter-spacing:0;line-height:1.1}
 .brand small{display:block;font-size:var(--fs-s);letter-spacing:0;color:var(--muted);font-weight:400;margin-top:var(--s1)}
-.brand small:before{content:"";display:inline-block;width:6px;height:6px;margin-right:var(--s1);border-radius:50%;background:currentColor;vertical-align:middle;opacity:.55}
-.brand small.is-on{color:var(--ok)}.brand small.is-on:before{opacity:1}
 .nav-label{font-size:var(--fs-s);color:var(--muted);padding:var(--s4) var(--s3) var(--s1)}
 .sidebar nav{display:grid;gap:2px}
 .sidebar [data-tab]{display:flex;align-items:center;gap:var(--s3);height:auto;padding:var(--s2) var(--s3);border:0;background:transparent;color:var(--muted);font-size:var(--fs-s);text-align:left;white-space:normal}
@@ -110,9 +118,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .nav-count{margin-left:auto}
 .side-low{margin-top:auto;padding-top:var(--s5);display:grid;gap:var(--s1)}
 .sidebar .side-low .quiet{font-size:12px;padding:var(--s1) var(--s3);min-height:32px;color:var(--muted);opacity:.9}
-.sidebar .side-low .quiet svg{width:15px;height:15px;opacity:.8}
+.sidebar .side-low .quiet svg{width:15px;height:15px;margin:0 1.5px;opacity:.8}
 .sidebar .side-low .quiet[aria-current=page]{opacity:1}
-.about-btn{display:flex;align-items:center;gap:var(--s3);width:100%;height:auto;padding:var(--s2) var(--s3);border:1px solid var(--border);background:transparent;color:var(--text);font-size:var(--fs-s);text-align:left}
+.about-btn{display:flex;align-items:center;gap:var(--s3);width:100%;height:auto;padding:var(--s2) calc(var(--s3) - 1px);border:1px solid var(--border);background:transparent;color:var(--text);font-size:var(--fs-s);text-align:left}
 .about-btn:hover{background:var(--raised)}
 .sidebar footer{margin-top:var(--s3);padding:var(--s4) var(--s3) 0;border-top:1px solid var(--border);font-size:var(--fs-s);color:var(--muted)}
 #connection{display:block;margin-top:var(--s1)}
@@ -126,9 +134,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 /* Cards */
 .panel,.box,.quick-group,.metric,.operation-log{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-surface);padding:var(--s4) var(--s5)}
 .panel>*+*,.box>*+*{margin-top:var(--s3)}
+.panel>div:empty,.panel>p:empty,.box>div:empty,.box>p:empty{margin-top:0}
 .panel>.section-note,.panel>.notice{margin-bottom:0}
 .panel>h3:not(:first-child){margin-top:var(--s5)}
-.panel+.panel,.panel+.box,.box+.box,#dockBody>*+*,.layout+.box{margin-top:var(--s4)}
+.panel+.panel,.panel+.box,.box+.box,.layout+.box{margin-top:var(--s4)}
 .panel-head{display:flex;justify-content:space-between;align-items:center;gap:var(--s3)}
 .panel-head small{color:var(--muted);font-size:var(--fs-s)}
 .layout,.chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s4)}
@@ -138,12 +147,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .empty{padding:var(--s5);text-align:center;color:var(--muted)}
 /* Dashboard */
 .metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s4);margin-bottom:var(--s4)}
-.metric{padding:var(--s4);min-width:0}
+.metric{padding:var(--s4) var(--s5);min-width:0}
 .metric .label,.metric small{color:var(--muted);font-size:var(--fs-s)}
 .metric .label,.metric small,.metric .value{overflow-wrap:anywhere}
 #dashboard{container-type:inline-size}
 .metric .value{font-size:var(--fs-xl);font-weight:500;letter-spacing:0;line-height:1.3;margin:var(--s1) 0;font-variant-numeric:tabular-nums}
-.metric .value.long{font-size:var(--fs-l);line-height:2}
+.metric .value.long{font-size:var(--fs-l);line-height:calc(var(--fs-xl)*1.3)}
 .metric small{display:block}
 .spark{height:110px;width:100%;display:block;margin-top:var(--s2)}
 .spark .gridline{stroke:var(--border);stroke-width:1}
@@ -205,9 +214,14 @@ pre.small-mono{white-space:pre-wrap;overflow-wrap:anywhere;margin:var(--s2) 0 0}
 .startup-flags{font-size:var(--fs-s)}
 .mobile-role{display:none}
 /* Chips */
-.chip,.tag,.state-chip,.role{display:inline-flex;align-items:center;gap:var(--s1);min-height:24px;padding:2px var(--s2);border:1px solid var(--border);border-radius:var(--pill);font-size:var(--fs-s);line-height:1.35;color:var(--muted);max-width:100%;white-space:normal;overflow-wrap:anywhere;vertical-align:middle}
+.chip,.tag,.state-chip,.role{display:inline-flex;align-items:center;gap:var(--s1);min-height:24px;padding:2px var(--s2);border:1px solid var(--border);border-radius:var(--pill);font-size:var(--fs-s);line-height:18px;color:var(--muted);max-width:100%;white-space:normal;overflow-wrap:anywhere;vertical-align:middle}
 .page-head h1{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3)}
 .page-head h1 .state-chip{font-weight:400}
+.root-note{border-left:3px solid var(--border);padding-left:var(--s3)}
+.root-note.ok{border-left-color:#3c9a5f}
+.root-note.need{border-left-color:#c98a00}
+.root-note h2{margin:0 0 var(--s1)}
+.root-note ol{margin:var(--s2) 0 0;padding-left:var(--s4)}
 .state-chip:before{content:"";flex-shrink:0;width:6px;height:6px;border-radius:50%;background:currentColor}
 .tag.good,.tag.running,.state-chip.on{color:var(--ok);border-color:var(--ok-line);background:var(--ok-soft)}
 .tag.warn,.tag.mixed,.state-chip.partial,.state-chip.warn,.role-tracking{color:var(--warn);border-color:var(--warn-line);background:var(--warn-soft)}
@@ -227,7 +241,7 @@ pre.small-mono{white-space:pre-wrap;overflow-wrap:anywhere;margin:var(--s2) 0 0}
 .debloat-intro{max-width:100ch}
 .debloat-intro span{display:inline-block;margin-right:var(--s2)}
 /* Quick settings and launcher */
-.tabs{display:flex;gap:var(--s1);border-bottom:1px solid var(--border);margin-bottom:var(--s5);overflow:auto hidden;scrollbar-width:none}@media (max-width:620px){.tabs{padding-right:32px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}}
+.tabs{display:flex;gap:var(--s1);border-bottom:1px solid var(--border);margin-bottom:var(--s5);overflow:auto hidden;scrollbar-width:none}@media (max-width:620px){.tabs:not(.subtabs){margin-inline:calc(-1 * var(--s4));padding-inline:var(--s4);scroll-padding-inline:var(--s5);background:linear-gradient(90deg,var(--bg) 40%,transparent) left/var(--s5) 100% no-repeat local,linear-gradient(270deg,var(--bg) 40%,transparent) right/var(--s5) 100% no-repeat local,linear-gradient(90deg,var(--vetro-control-border),transparent) left/10px 100% no-repeat scroll,linear-gradient(270deg,var(--vetro-control-border),transparent) right/10px 100% no-repeat scroll}}
 .tabs button{flex:none;height:auto;padding:var(--s2) var(--s4);border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--muted);white-space:nowrap;margin-bottom:-1px}
 .tabs button:hover{color:var(--text);background:transparent}
 .tabs button[aria-selected=true],.tabs button[aria-selected=true]:hover{color:var(--text);font-weight:500;border-bottom-color:var(--accent)}
@@ -247,6 +261,7 @@ pre.small-mono{white-space:pre-wrap;overflow-wrap:anywhere;margin:var(--s2) 0 0}
 .removal-steps summary{min-height:44px;padding:var(--s2) 0;cursor:pointer;font-weight:500}
 .removal-steps .steps{margin-top:var(--s3)}
 .quick-group>.quick-callout{margin:var(--s2) 0}
+.quick-group>.quick-callout:last-child{margin-bottom:0}
 .fw-steps{margin:var(--s2) 0 0;padding-left:1.4em;display:grid;gap:var(--s1);color:var(--muted);font-size:var(--fs-s);line-height:1.6;max-width:var(--vetro-prose-measure)}
 .quick-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s2) var(--s4);padding:var(--s4) 0}
 .quick-item+.quick-item{border-top:1px solid var(--border)}
@@ -256,10 +271,13 @@ pre.small-mono{white-space:pre-wrap;overflow-wrap:anywhere;margin:var(--s2) 0 0}
 .quick-item .notice{margin-top:var(--s2)}
 .quick-item p{font-size:var(--fs-s);line-height:1.6;color:var(--muted);margin-top:2px;max-width:60ch;text-wrap:pretty}
 .quick-item .switch{margin:0;align-self:start}
+.quick-item>.switch{margin-top:-10px}
 .quick-item .switch span{font-size:var(--fs-s);color:var(--muted);min-width:24px}
 .quick-state{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;margin-top:var(--s2)}
 .quick-state:empty{display:none}
 .quick-item details{margin-top:var(--s2);font-size:var(--fs-s)}
+.perf-keep{display:grid;grid-template-columns:repeat(auto-fill,minmax(12rem,1fr));gap:var(--s1) var(--s3);margin-top:var(--s2)}
+.perf-keep label{display:flex;gap:var(--s1);align-items:center}
 .quick-item summary,.drawer-about summary{cursor:pointer;color:var(--muted);width:max-content;max-width:100%}
 .quick-item summary:hover{color:var(--text)}
 .member-list{list-style:none;margin:var(--s2) 0 0;padding:0;display:grid;gap:var(--s1)}
@@ -280,8 +298,9 @@ pre.small-mono{white-space:pre-wrap;overflow-wrap:anywhere;margin:var(--s2) 0 0}
 /* Rules, remote, actions */
 .rule{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:var(--s3);padding:var(--s3) 0;border-top:1px solid var(--border)}
 .rule button{height:auto}
+.rule>span:first-child{flex:1 1 240px}
 .rule-locked{color:var(--text)}.rule-locked .rkey{vertical-align:middle;margin-right:var(--s1)}.rule-locked .rkey svg{height:1.75rem}.rule-locked .lock-icon{width:16px;height:16px;vertical-align:-3px;margin-right:var(--s1);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:var(--accent)}
-.subtabs{margin-bottom:var(--s4)}.subtabs button{font-size:var(--fs-s)}.ui-lead{margin:0 0 var(--s3);max-width:var(--vetro-prose-measure)}
+.tabs.subtabs{flex-wrap:wrap;margin-inline:0;width:max-content;max-width:100%;overflow:visible;gap:var(--s1);padding:var(--s1);margin-bottom:var(--s4);background:var(--surface);border:1px solid var(--border);border-radius:var(--r)}.tabs.subtabs button{font-size:var(--fs-s);margin:0;padding:var(--s2) var(--s3);border:0;border-radius:calc(var(--r) - 2px)}.tabs.subtabs button:hover{background:var(--raised);color:var(--text)}.tabs.subtabs button[aria-selected=true],.tabs.subtabs button[aria-selected=true]:hover{background:var(--accent-soft);color:var(--accent)}@media(max-width:620px){.tabs.subtabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.tabs.subtabs button{white-space:normal;overflow-wrap:anywhere;min-width:0;padding-inline:var(--s1)}}.tab-draft{display:inline-block;margin-left:var(--s2);padding:0 var(--s2);border-radius:var(--pill);background:var(--warn-soft);color:var(--warn);font-size:.75rem;font-weight:500;line-height:1.6;vertical-align:1px}.tab-draft[hidden]{display:none}.zone-split{grid-column:1/-1;margin:0;padding-top:var(--s4);border-top:1px solid var(--border);color:var(--muted);font-size:var(--fs-s)}.zone-split p{margin:0}.zone-split strong{color:var(--text);font-weight:600}.ui-lead{margin:0 0 var(--s3);max-width:var(--vetro-prose-measure)}
 .ui-rules{margin:var(--s2) 0 0;padding-left:var(--s5);display:grid;gap:var(--s2)}.ui-rules li{font-size:var(--fs-s);line-height:1.55;color:var(--muted);max-width:var(--vetro-prose-measure)}.ui-rules strong{color:var(--text);font-weight:600}
 .quick-callout>p{margin:0}.quick-item .quick-callout p{color:inherit}.quick-callout .quick-actions{margin-top:var(--s2)}
 .quick-item .field+.quick-callout,.quick-item .field+.quick-actions,.quick-item .quick-actions+.quick-callout,.quick-item .quick-callout+.inline-confirm{margin-top:var(--s3)}
@@ -346,7 +365,7 @@ dd{margin:0;overflow-wrap:anywhere}
 @media(max-width:620px){.page-head{flex-wrap:wrap;row-gap:0;margin-bottom:var(--s4)}.page-head .actions{width:100%;justify-content:space-between}.page-head .actions>*{margin-top:var(--s3)}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2)}.form-grid{grid-template-columns:1fr}.metric{padding:var(--s3)}.tabs,.filter-chips{margin-left:calc(var(--s4)*-1);margin-right:calc(var(--s4)*-1);padding-left:var(--s4);padding-right:var(--s4)}.filter-chips{flex-wrap:nowrap;overflow:auto hidden;scrollbar-width:none}.filter-chips button{flex:none}.toolbar input{flex:1 1 100%;max-width:none;min-width:0;width:100%}.toolbar select{flex:1 1 0;min-width:0}.toolbar button{flex:none}.panel,.box{padding:var(--s4)}.quick-group{padding:var(--s4)}#actionToast{left:50%}.drawer{padding:var(--s4)}.settings-table table{white-space:normal}dl{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}.app-table{min-width:0}.app-table th:nth-child(2),.app-table td:nth-child(2),.app-table th:nth-child(4),.app-table td:nth-child(4){display:none}.app-table th:nth-child(3){width:104px}.app-table th,.app-table td{padding:var(--s3) var(--s2)}.app-table .icon{display:none}.app-table .component-row td:first-child{padding-left:var(--s4)}.mobile-role{display:block;margin-top:var(--s2)}}
 @media(max-width:400px){.drawer-actions{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-@media(forced-colors:active){.switch input{appearance:auto;-webkit-appearance:auto}.switch input:before{display:none}}
+@media(forced-colors:active){select:not([multiple]):not([size]){appearance:auto;-webkit-appearance:auto;background-image:none;padding-right:var(--s4)}.switch input{appearance:auto;-webkit-appearance:auto}.switch input:before{display:none}}
 /* Adapt fixed surfaces and touch disclosure without changing the information architecture. */
 .sidebar,.drawer{height:100vh;height:100dvh;overscroll-behavior-y:contain}
 .drawer{padding-top:max(var(--s5),var(--safe-top));padding-right:max(var(--s5),var(--safe-right));padding-bottom:calc(var(--s5) + var(--safe-bottom));padding-left:max(var(--s5),var(--safe-left))}
@@ -394,10 +413,13 @@ button:active:not(:disabled){transform:translateY(1px)}
 .lp-oval{background:none;box-shadow:none}
 .lp-oval img{object-fit:fill}
 .lp-oval.lp-missing{font-size:24px;white-space:nowrap;color:#fff;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.lp-dock{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);display:flex;flex-direction:column;max-width:1808px}.lp-dock .lp-pill{position:relative;left:auto;bottom:auto;transform:none}.lp-band{display:flex;align-items:center;justify-content:space-between;gap:32px;height:46px;margin-top:4px;padding:0 26px;text-shadow:0 2px 6px rgba(0,0,0,.6)}.lp-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:26px;font-weight:600}.lp-hints{display:flex;gap:40px;flex:none;margin-left:auto;font-size:24px;opacity:.9;white-space:nowrap}.lp-hint{display:inline-flex;align-items:center;gap:4px}.lp-hint svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.lp-top{display:flex;align-items:center;justify-content:flex-end;height:46px;margin-bottom:4px;padding:0 26px;text-shadow:0 2px 6px rgba(0,0,0,.6)}.lp-clock{font-size:26px;opacity:.8;white-space:nowrap}.clock-format{margin:var(--s2) 0 0}.row-pos{display:inline-block;min-width:1.6em;color:var(--muted,inherit);font-variant-numeric:tabular-nums}.row-save{justify-content:flex-end;margin-top:var(--s3)}.quick-group.row-edit{grid-template-columns:1fr}
 .lp-stack{display:flex;flex-direction:column;gap:8px}
 .lp-divider{width:2px;height:72px;background:rgba(255,255,255,.3);margin:0 9px}
-.lp-reduced .lp-sel{transform:none}.lp-rise .lp-pill,.lp-rise .lp-hint{animation:lpRise 1.1s cubic-bezier(.2,0,0,1) .3s both}@keyframes lpRise{from{transform:translate(-50%,320px);opacity:0}to{transform:translate(-50%,0);opacity:1}}@media (prefers-reduced-motion:reduce){.lp-rise .lp-pill,.lp-rise .lp-hint{animation:none}}.tshow-slide .lp{max-width:none}.lp-tasks .lp-pill{bottom:86px}.lp-tasks .lp-hint{bottom:240px}.lp-tasks .lp-hint.lp-hint-below{bottom:40px}.dock-left .tuner-shots{margin-top:var(--s4)}.lp-sel{transform:translateY(-4px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),0 0 0 2px #e4f2ff,0 0 26px 6px var(--glow,rgba(226,237,255,.44))}
-.dock-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4);align-items:stretch}.dock-layout>.quick-group{display:grid;align-content:center}#uiOverview .dock-layout>.quick-group,.dock-layout>#tunerBody,#osd .dock-layout>.quick-group{align-content:start}.dock-left{display:grid;gap:var(--s3);align-content:start;align-self:start}.dock-layout>.quick-group>.quick-item:first-child{padding-top:0}.dock-layout>.quick-group>.quick-item:last-child{padding-bottom:0}.dock-left h3{margin:0}.dock-left .section-note{margin:0}.dock-left .lp{max-width:none}.lp-scene{position:absolute;left:0;top:0;width:1920px;height:1080px;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1920 1080' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='s' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23101c3f'/><stop offset='.45' stop-color='%23553b73'/><stop offset='.72' stop-color='%23d9707a'/><stop offset='1' stop-color='%23f6b26b'/></linearGradient><radialGradient id='g' cx='.5' cy='.5' r='.5'><stop offset='0' stop-color='%23fff2cf' stop-opacity='.95'/><stop offset='.35' stop-color='%23ffc58a' stop-opacity='.5'/><stop offset='1' stop-color='%23ffc58a' stop-opacity='0'/></radialGradient><linearGradient id='w' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23f0a26c'/><stop offset='1' stop-color='%231a2547'/></linearGradient></defs><rect width='1920' height='1080' fill='url(%23s)'/><circle cx='1330' cy='640' r='420' fill='url(%23g)'/><circle cx='1330' cy='640' r='64' fill='%23fff0c9'/><path d='M0 690 220 520 420 640 640 470 880 650 1080 560 1290 690 1500 540 1740 660 1920 590V760H0z' fill='%2342375f'/><path d='M0 760 180 640 400 740 640 620 900 760 1160 650 1420 770 1680 670 1920 740V800H0z' fill='%2326274a'/><rect y='780' width='1920' height='300' fill='url(%23w)'/><rect x='1250' y='790' width='160' height='6' rx='3' fill='%23ffe3b3' opacity='.7'/><rect x='1280' y='820' width='100' height='5' rx='2' fill='%23ffe3b3' opacity='.45'/><rect x='1300' y='850' width='60' height='4' rx='2' fill='%23ffe3b3' opacity='.3'/><path d='M0 900 0 1080H1920V920C1700 880 1500 930 1250 900 900 860 600 930 0 900z' fill='%230d1530' opacity='.55'/></svg>") center/cover}.lp-bug{position:absolute;left:64px;top:48px;display:flex;align-items:center;gap:14px;height:56px;padding:0 24px;border-radius:28px;background:rgba(10,14,26,.5);font-size:26px;letter-spacing:.02em;text-shadow:0 2px 6px rgba(0,0,0,.5)}.lp-bug i{width:14px;height:14px;border-radius:50%;background:#ff5a5a}.lp-bug b{font-weight:600}.lp-bug span{opacity:.75}.lp-hint{position:absolute;left:50%;bottom:194px;height:36px;line-height:36px;transform:translateX(-50%);font-size:22px;opacity:.9;text-shadow:0 2px 6px rgba(0,0,0,.6)}.shard-links{display:flex;flex-wrap:wrap;gap:var(--s4)}.shard-links a{display:inline-flex;align-items:center;min-height:var(--vetro-control-height);font-size:var(--fs-s);text-decoration:none}.shard-links a:hover{text-decoration:underline}.shard-notice{margin-top:var(--s1);font-size:var(--fs-s)}.shard-notice>summary{cursor:pointer;color:var(--accent);width:max-content;max-width:100%}.shard-notice>p{margin-top:var(--s2);color:var(--muted);line-height:1.6;max-width:var(--vetro-prose-measure)}.shard-card-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2) var(--s3)}.shard-card-head h2{display:flex;align-items:center;gap:var(--s2)}.panel>.shard-card-head+.section-note{margin-top:var(--s1)}#pluginsBody .panel>.shard-list{margin-top:var(--s3)}.shard-list{display:grid;grid-template-columns:minmax(0,1fr);column-gap:var(--s5)}.shard-list>.quick-item{padding:var(--s3) 0;border-top:1px solid var(--border)}.shard-list>.quick-item:last-child{padding-bottom:0}.shard-list .quick-item p{margin:2px 0 0}.shard-list .quick-item .quick-state{margin-top:var(--s2)}.shard-list h3 small{margin-left:var(--s1);color:var(--muted);font-size:var(--fs-s);font-weight:400}.shard-list .quick-actions,.shard-list>.quick-item>.quick-state{margin-top:0}.shard-control{align-self:start}.link-button{min-height:0;padding:0;border:0;border-radius:0;background:none;color:var(--accent);font:inherit;text-decoration:underline;text-underline-offset:.18em}.link-button:hover:not(:disabled){background:none;color:var(--text)}.tab-pair{display:grid;gap:var(--s1);margin:0 0 var(--s3);color:var(--muted);font-size:var(--fs-s);line-height:1.6}.tab-pair p{margin:0}.tab-pair strong{color:var(--text);font-weight:500}.uninstall-app{display:flex;align-items:flex-start;gap:var(--s3);min-width:0}.uninstall-app>div{min-width:0}.uninstall-app h3 small{margin-left:var(--s1);color:var(--muted);font-size:var(--fs-s);font-weight:400}#quickUninstall .uninstall-list{align-items:start}#quickUninstall .quick-item>button{align-self:start}.uninstall-busy{align-self:center;color:var(--muted);font-size:var(--fs-s)}.shard-row-actions{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--s2);margin-top:var(--s2)}.shard-row-actions>.text-button,.shard-card-head .text-button{margin-block:calc(var(--s3)*-1)}.text-button{min-height:var(--vetro-control-height);padding:0 var(--s2);border:0;background:transparent;color:var(--accent);font-size:var(--fs-s)}.text-button:hover:not(:disabled){background:transparent;text-decoration:underline}#plugins .shard-row-actions>.text-button:first-child{margin-left:calc(var(--s2)*-1)}.shard-card-head .text-button{margin-left:0;margin-right:calc(var(--s2)*-1)}.alert-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2) var(--s4);padding:var(--s2) var(--s2) var(--s2) var(--s4);border:1px solid var(--warn-line);border-radius:var(--r);background:var(--warn-soft);color:var(--warn);font-size:var(--fs-s);line-height:1.6}.alert-row>p{flex:1 1 auto;min-width:0;max-width:var(--vetro-prose-measure);margin:0}.alert-row>button:not(.primary){border-color:var(--warn-line);background:transparent;color:var(--warn)}.alert-row>button:not(.primary):hover:not(:disabled){background:var(--warn-soft)}.quick-item p.row-error{color:var(--warn)}.shard-more>summary{cursor:pointer;width:max-content;max-width:100%;color:var(--muted);font-size:var(--fs-s)}.shard-more>summary:hover{color:var(--text)}.shard-more>.panel{margin-top:var(--s2)}.shard-more .panel>.quick-item:first-child{padding-top:0}.shard-more .file-pick{padding-top:var(--s3);border-top:1px solid var(--border)}@supports(grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr))){.shard-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--vetro-column-min) + var(--vetro-space-12))),1fr))}}
+.lp-reduced .lp-sel{transform:none}.lp-rise .lp-dock{animation:lpRise 1.1s cubic-bezier(.2,0,0,1) .3s both}@keyframes lpRise{from{transform:translate(-50%,320px);opacity:0}to{transform:translate(-50%,0);opacity:1}}@media (prefers-reduced-motion:reduce){.lp-rise .lp-dock{animation:none}}.tshow-slide .lp{max-width:none}.dock-left .tuner-shots{margin-top:var(--s4)}.lp-sel{transform:translateY(-4px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),0 0 0 2px #e4f2ff,0 0 26px 6px var(--glow,rgba(226,237,255,.44))}
+.dock-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4);align-items:stretch}.dock-layout>.quick-group{display:grid;align-content:center}#uiOverview .dock-layout>.quick-group,.dock-layout>#tunerBody,#osd .dock-layout>.quick-group{align-content:start}.dock-left{display:grid;gap:var(--s3);align-content:start;align-self:start}.dock-layout>.quick-group>.quick-item:first-child{padding-top:0}.dock-layout>.quick-group>.quick-item:last-child{padding-bottom:0}.dock-left h3{margin:0}.dock-left .section-note{margin:0}.dock-left .lp{max-width:none}.lp-scene{position:absolute;left:0;top:0;width:1920px;height:1080px;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1920 1080' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='s' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23101c3f'/><stop offset='.45' stop-color='%23553b73'/><stop offset='.72' stop-color='%23d9707a'/><stop offset='1' stop-color='%23f6b26b'/></linearGradient><radialGradient id='g' cx='.5' cy='.5' r='.5'><stop offset='0' stop-color='%23fff2cf' stop-opacity='.95'/><stop offset='.35' stop-color='%23ffc58a' stop-opacity='.5'/><stop offset='1' stop-color='%23ffc58a' stop-opacity='0'/></radialGradient><linearGradient id='w' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23f0a26c'/><stop offset='1' stop-color='%231a2547'/></linearGradient></defs><rect width='1920' height='1080' fill='url(%23s)'/><circle cx='1330' cy='640' r='420' fill='url(%23g)'/><circle cx='1330' cy='640' r='64' fill='%23fff0c9'/><path d='M0 690 220 520 420 640 640 470 880 650 1080 560 1290 690 1500 540 1740 660 1920 590V760H0z' fill='%2342375f'/><path d='M0 760 180 640 400 740 640 620 900 760 1160 650 1420 770 1680 670 1920 740V800H0z' fill='%2326274a'/><rect y='780' width='1920' height='300' fill='url(%23w)'/><rect x='1250' y='790' width='160' height='6' rx='3' fill='%23ffe3b3' opacity='.7'/><rect x='1280' y='820' width='100' height='5' rx='2' fill='%23ffe3b3' opacity='.45'/><rect x='1300' y='850' width='60' height='4' rx='2' fill='%23ffe3b3' opacity='.3'/><path d='M0 900 0 1080H1920V920C1700 880 1500 930 1250 900 900 860 600 930 0 900z' fill='%230d1530' opacity='.55'/></svg>") center/cover}.lp-bug{position:absolute;left:64px;top:48px;display:flex;align-items:center;gap:14px;height:56px;padding:0 24px;border-radius:28px;background:rgba(10,14,26,.5);font-size:26px;letter-spacing:.02em;text-shadow:0 2px 6px rgba(0,0,0,.5)}.lp-bug i{width:14px;height:14px;border-radius:50%;background:#ff5a5a}.lp-bug b{font-weight:600}.lp-bug span{opacity:.75}.shard-links{display:flex;flex-wrap:wrap;gap:var(--s4)}.shard-links a{display:inline-flex;align-items:center;min-height:var(--vetro-control-height);font-size:var(--fs-s);text-decoration:none}.shard-links a:hover{text-decoration:underline}.shard-notice{margin-top:var(--s1);font-size:var(--fs-s)}.shard-notice>summary{cursor:pointer;color:var(--accent);width:max-content;max-width:100%}.shard-notice>p{margin-top:var(--s2);color:var(--muted);line-height:1.6;max-width:var(--vetro-prose-measure)}.shard-card-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2) var(--s3)}.shard-card-head h2{display:flex;align-items:center;gap:var(--s2)}.panel>.shard-card-head+.section-note{margin-top:var(--s1)}#pluginsBody .panel>.shard-list{margin-top:var(--s3)}.shard-list{display:grid;grid-template-columns:minmax(0,1fr);column-gap:var(--s5)}.shard-list>.quick-item{padding:var(--s3) 0;border-top:1px solid var(--border)}.shard-list>.quick-item:last-child{padding-bottom:0}.shard-list .quick-item p{margin:2px 0 0}.shard-list .quick-item .quick-state{margin-top:var(--s2)}.shard-list h3 small{margin-left:var(--s1);color:var(--muted);font-size:var(--fs-s);font-weight:400}.shard-list .quick-actions,.shard-list>.quick-item>.quick-state{margin-top:0}.shard-control{align-self:start}.link-button{min-height:0;padding:0;border:0;border-radius:0;background:none;color:var(--accent);font:inherit;text-decoration:underline;text-underline-offset:.18em}.link-button:hover:not(:disabled){background:none;color:var(--text)}.tab-pair{display:grid;gap:var(--s1);margin:0 0 var(--s3);color:var(--muted);font-size:var(--fs-s);line-height:1.6}.tab-pair p{margin:0}.tab-pair strong{color:var(--text);font-weight:500}.uninstall-app{display:flex;align-items:flex-start;gap:var(--s3);min-width:0}.uninstall-app>div{min-width:0}.uninstall-app h3 small{margin-left:var(--s1);color:var(--muted);font-size:var(--fs-s);font-weight:400}#quickUninstall .uninstall-list{align-items:start}#quickUninstall .quick-item>button{align-self:start}.uninstall-busy{align-self:center;color:var(--muted);font-size:var(--fs-s)}.shard-row-actions{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--s2);margin-top:var(--s2)}.shard-row-actions>.text-button,.shard-card-head .text-button{margin-block:calc(var(--s3)*-1)}.text-button{min-height:var(--vetro-control-height);padding:0 var(--s2);border:0;background:transparent;color:var(--accent);font-size:var(--fs-s)}.text-button:hover:not(:disabled){background:transparent;text-decoration:underline}#plugins .shard-row-actions>.text-button:first-child{margin-left:calc(var(--s2)*-1)}.shard-card-head .text-button{margin-left:0;margin-right:calc(var(--s2)*-1)}.alert-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2) var(--s4);padding:var(--s2) var(--s2) var(--s2) var(--s4);border:1px solid var(--warn-line);border-radius:var(--r);background:var(--warn-soft);color:var(--warn);font-size:var(--fs-s);line-height:1.6}.alert-row>p{flex:1 1 auto;min-width:0;max-width:var(--vetro-prose-measure);margin:0}.alert-row>button:not(.primary){border-color:var(--warn-line);background:transparent;color:var(--warn)}.alert-row>button:not(.primary):hover:not(:disabled){background:var(--warn-soft)}.quick-item p.row-error{color:var(--warn)}.shard-more>summary{cursor:pointer;width:max-content;max-width:100%;color:var(--muted);font-size:var(--fs-s)}.shard-more>summary:hover{color:var(--text)}.shard-more>.panel{margin-top:var(--s2)}.shard-more .panel>.quick-item:first-child{padding-top:0}.shard-more .panel>.quick-actions{padding-top:var(--s3);border-top:1px solid var(--border)}
+/* Launcher > Row: the row as the TV draws it (a dark band, the tiles, the pinned pills), the selected tile's panel beside the bar's settings. */.row-status{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2) var(--s3)}.row-status p{margin:0}.rs{display:grid;grid-template-columns:minmax(0,max-content);justify-content:center;gap:var(--s1);padding:var(--s4);border:1px solid var(--border);border-radius:var(--r);background:var(--bg);color:#f5f8ff;min-width:0}.rs-top{min-height:1.4em;padding:0 18px;text-align:right;font-size:18px;opacity:.9;font-variant-numeric:tabular-nums}.rs-bar{display:flex;align-items:center;gap:12px;width:max-content;max-width:100%;padding:16px 18px;border-radius:28px;background:rgba(36,52,72,.9);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22);overflow-x:auto;scrollbar-width:none;box-sizing:border-box}.rs-bar::-webkit-scrollbar{display:none}.rs-row{display:flex;align-items:center;gap:12px;margin:0;padding:2px;list-style:none}.rs-row li{flex:none}.rs-tile{display:flex;align-items:center;justify-content:center;width:64px;height:64px;min-height:0;padding:0;border-radius:12px;border:2px solid transparent;background:transparent;color:inherit;overflow:hidden}.rs-tile .tile-pic{width:100%;height:100%;border:0;border-radius:10px;font-size:24px}.rs-tile:hover:not(:disabled){background:transparent;border-color:rgba(228,242,255,.45)}.rs-tile.is-sel{border-color:#e4f2ff;box-shadow:0 0 14px rgba(228,242,255,.44)}.rs-row{-webkit-user-select:none;user-select:none}.rs-row li{position:relative}.rs-tile img{pointer-events:none;-webkit-user-drag:none;-webkit-touch-callout:none}.rs-drag{cursor:grab;-webkit-touch-callout:none}.rs-tile.is-grabbed{transform:scale(1.08)}.rs-tile.is-dragging{position:relative;z-index:2;cursor:grabbing;box-shadow:0 10px 28px rgba(0,0,0,.55);opacity:.92}.rs-row li.drop-before::before,.rs-row li.drop-after::after{content:"";position:absolute;top:2px;bottom:2px;width:3px;border-radius:2px;background:#fff}.rs-row li.drop-before::before{left:-7px}.rs-row li.drop-after::after{right:-7px}.rs-sep{flex:none;width:1px;height:50px;margin:0 7px;background:rgba(255,255,255,.3)}.rs-pills{display:grid;gap:6px;flex:none}.rs-pills span{display:flex;align-items:center;justify-content:center;gap:6px;height:33px;padding:0 18px;border:1px solid rgba(255,255,255,.75);border-radius:999px;font-size:15px;font-weight:600;white-space:nowrap}.rs-pills svg,.rs-hints svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rs-band{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 28px;min-height:1.6em;padding:0 18px}.rs-band>span:first-child{min-width:0;font-size:18px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rs-band>span:first-child:not(:empty){flex:1 1 5em}.rs-hints{display:flex;align-items:center;flex-wrap:wrap;gap:4px 28px;margin-left:auto;font-size:15px;opacity:.9;white-space:nowrap}.rs-hints span{display:inline-flex;align-items:center;gap:4px}@media(max-width:620px){.row-editor{padding:var(--s3)}.rs{padding:var(--s2)}.rs-bar{padding:10px 12px;border-radius:22px}.rs-row,.rs-bar{gap:8px}.rs-tile{width:52px;height:52px}.rs-sep{height:40px;margin:0 4px}.rs-top,.rs-band{padding:0 12px}.rs-band,.rs-hints{column-gap:12px}}.row-editor{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s3)}.panel.row-editor>*+*{margin-top:0}.row-tools,.row-feedback,.row-position{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}.row-tools{justify-content:space-between}.row-tools>button{padding:8px}.row-position{font-variant-numeric:tabular-nums;font-size:var(--fs-s)}.row-position span{min-width:4em;text-align:center}.row-position button{width:44px;padding:0;font-size:20px}.row-feedback{min-height:44px}.row-feedback .section-note{margin:0;flex:1;overflow-wrap:anywhere;line-height:1.35}#rowAnnouncement{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.row-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4);align-items:start}@media(min-width:1100px){.row-cols{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}.row-cols-one{grid-template-columns:minmax(0,1fr)}}.tp{display:grid;gap:var(--s2);align-content:start;min-width:0}.panel.tp>*+*,.panel.row-status>*+*{margin-top:0}.tp h4{font-size:var(--fs-s);font-weight:500;color:var(--text)}.panel.tp>h4{margin-top:var(--s4)}.panel.tp>h4+*{margin-top:calc(var(--s1)*-1)}.tp-head h3{font-size:var(--fs-l)}.tp-foot{display:grid;gap:var(--s2);justify-items:start;margin-top:var(--s3);padding-top:var(--s3);border-top:1px solid var(--border)}.row-status-note{color:var(--muted);font-size:var(--fs-s)}.row-editor>[role=status]:empty{margin-top:calc(var(--s3)*-1)}#dock .quick-item>div:only-child{grid-column:1/-1}.ap-item .switch{flex:none}.ap-item .switch>span{min-width:3.5em}.file-button{position:relative}.file-button input[type=file]{position:absolute;inset:0;width:100%;max-width:none;height:100%;opacity:0;cursor:pointer}.file-button span{display:inline-flex;align-items:center;min-height:var(--vetro-control-height);padding:0 var(--s4);border:1px solid var(--vetro-control-border);border-radius:var(--r);background:var(--raised);color:var(--text);font-size:var(--fs-m)}.file-button:hover span{border-color:var(--text)}.file-button:focus-within span{outline:var(--vetro-focus-width) solid var(--vetro-focus);outline-offset:var(--vetro-focus-offset)}.file-button input:disabled+span{opacity:.5;cursor:not-allowed}@media(pointer:fine){.tabs.subtabs button,.ap-tools .segmented button,.tp .segmented button,.clock-format button,.home-choice button{min-height:34px;padding-block:0}}@media(max-width:620px){.home-choice{display:grid;grid-template-columns:minmax(0,1fr);width:100%}}.tp-head{display:flex;align-items:center;gap:var(--s3)}.tp-head>div{flex:1 1 auto;min-width:0}.tp-head h3{margin:0;overflow-wrap:anywhere}.tp-head>button{flex:none;white-space:nowrap}.tp-head .section-note{margin:2px 0 0}.tp-field{flex-wrap:wrap;align-items:center;gap:var(--s2)}.tp-field input{flex:1 1 200px;min-width:0}.ap-tools{flex-wrap:wrap;align-items:center;gap:var(--s2);margin-top:var(--s2)}.ap-tools .segmented,.tp .segmented{margin:0}.ap-search{flex:1 1 200px;min-width:0}.ap-list{display:grid;margin-top:var(--s2)}.ap-item{display:flex;align-items:center;gap:var(--s3);padding:var(--s2) 0;border-top:1px solid var(--border)}.ap-item[hidden]{display:none}.ap-item .tile-pic{flex:none;width:40px;height:40px;font-size:18px}.ap-name{display:grid;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.ap-name small{color:var(--muted);font-size:var(--fs-s)}.ap-item .quick-actions{flex:none;margin:0}.home-choice{margin:var(--s2) 0}
+.tile-item{grid-template-columns:auto minmax(0,1fr)}img.tile-pic{background:var(--raised)}.icon-lib{display:grid;gap:var(--s2);margin:var(--s2) 0;padding:var(--s3);border:1px solid var(--border);border-radius:var(--r);background:var(--raised);max-height:28rem;overflow:auto;overscroll-behavior:contain}.icon-lib-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2)}.icon-lib-head p{margin:0}.icon-lib-packs{align-items:center;gap:var(--s3);flex-wrap:nowrap}.icon-lib-packs>span{font-size:var(--fs-s);color:var(--muted)}.icon-lib-packs select{flex:1 1 auto;min-width:0}.quick-item .icon-lib-packs{margin-top:var(--s3)}.pack-plan{list-style:none;margin:var(--s3) 0 0;padding:0;display:grid;gap:var(--s2)}.pack-plan label{display:flex;align-items:center;gap:var(--s3);padding:var(--s2) var(--s3);border:1px solid var(--border);border-radius:var(--r);background:var(--raised);cursor:pointer}.pack-plan input{flex:none;margin:0}.pack-plan .tile-pic{width:40px;height:40px;font-size:18px;flex:none}.pack-plan img.pack-new{padding:6px;box-sizing:border-box;background:rgba(36,52,72,.92)}.pack-arrow{color:var(--muted);flex:none}.pack-name{display:grid;min-width:0;overflow-wrap:anywhere}.pack-name small{color:var(--muted);font-size:var(--fs-s)}.icon-lib h4{margin:var(--s2) 0 0;font-size:var(--fs-s);color:var(--muted);font-weight:500}.icon-lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:var(--s2)}.icon-lib-pick{display:grid;grid-template-rows:auto 2.6em;justify-items:center;align-content:start;gap:var(--s2);min-height:0;padding:var(--s2);border-color:transparent;background:none;border-radius:var(--r);font-size:var(--fs-s);line-height:1.3;text-align:center}.icon-lib-pick:hover:not(:disabled){border-color:var(--border);background:var(--surface)}.icon-lib-pick img{width:56px;height:56px;padding:8px;box-sizing:content-box;border-radius:16px;background:rgba(36,52,72,.92)}.tile-pic{width:64px;height:64px;border-radius:22%;object-fit:cover;background:var(--raised);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:600;color:var(--muted)}.tile-action{flex-wrap:wrap;align-items:center;gap:var(--s2);margin-top:var(--s2)}.tile-editor h3{margin-top:var(--s4)}.tile-action select,.tile-action input{min-width:0;flex:1 1 180px}@supports(grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr))){.shard-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--vetro-column-min) + var(--vetro-space-12))),1fr))}}
 @supports(grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr))){#quickPanel-general,.dock-layout{grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--vetro-column-min)),1fr))}}
 
 /* Settings and controls: the tab row sits above the section buttons */
@@ -425,9 +447,23 @@ button:active:not(:disabled){transform:translateY(1px)}
 .quick-item{padding:var(--s3) 0}
 .quick-group>.quick-item:first-child{padding-top:0;border-top:0}
 .quick-group>.quick-item:last-child{padding-bottom:0}
+/* A group that ends on settings: every row keeps its 12 px under it and the card adds 4, so a two-column group's last row ends 16 px from the edge in both columns. */
+.quick-group:not(.dock-layout>.quick-group):has(>.quick-item:last-child){padding-bottom:calc(var(--s4) - var(--s3))}
+.quick-group:not(.dock-layout>.quick-group):has(>.quick-item:last-child)>.quick-item:last-child{padding-bottom:var(--s3)}
 .quick-group>.section-title+.section-note,.quick-group>h2+.section-note{margin-top:var(--s1)}
-#dockBody .dock-layout>.quick-group{align-content:start}
+#dockCards .dock-layout>.quick-group{align-content:start}
 #dockCards>*+*{margin-top:var(--s4)}
+.card-order{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));gap:var(--s2);margin-top:var(--s2)}
+.card-slot{display:flex;align-items:center;gap:var(--s2);justify-content:flex-start;min-width:0;padding:var(--s2) var(--s3);text-align:left;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:border-color var(--vetro-duration-fast),background var(--vetro-duration-fast)}
+.card-slot:active:not(:disabled){cursor:grabbing}
+.card-slot b{flex:none;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+.card-slot span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card-slot svg{width:16px;height:16px;flex:none;color:var(--muted)}
+.card-slot[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--text)}
+.card-slot[aria-pressed=true] b,.card-slot[aria-pressed=true] svg{color:var(--accent)}
+.card-slot.is-dragging{opacity:.45}
+.card-slot.is-grabbed{position:relative;z-index:2;pointer-events:none;border-color:var(--accent);background:var(--accent-soft);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.card-slot.is-over{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .ui-side{align-content:start}
 .ui-parts{display:grid;gap:var(--s4);align-content:start}.ui-parts>.quick-group{margin:0}
 .ui-side>.quick-group{margin:0}
@@ -451,16 +487,17 @@ button:active:not(:disabled){transform:translateY(1px)}
 }
 ${tunerPage.css}</style></head><body>
 <header class="topbar"><span class="brand-mini"><img src="/icon.png" alt="" width="32" height="32">vetro</span><button type="button" id="menuBtn" class="menu-btn" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button></header><div class="scrim" id="scrim"></div>
-<aside class="sidebar" id="sidebar"><div class="brand"><img src="/icon.png" alt="" width="44" height="44"><span>vetro<small id="connection">Checking…</small></span></div><button type="button" id="closeMenu" class="menu-close">Close menu ×</button><nav aria-label="Main"><button data-tab="quick" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Quick settings</button><button data-tab="vetroui" aria-current="false" title="Vetro UI · Launcher, live TV, on-screen displays"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><rect x="6.5" y="11.5" width="11" height="2.5" rx="1.25"/><path d="M8 20h8M12 16v4"/></svg>Vetro UI<span class="chip nav-count">Preview</span></button><button data-tab="plugins" aria-current="false" title="Vetro Shards · Plugin system"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h9l-4 7-6-2 1-5ZM16 3h5v15l-9-7 4-8ZM3 12l6 3 8 6H3v-9Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>Vetro Shards</button><button data-tab="remote" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="8" r="2"/><path d="M10 15h4M10 18h4"/></svg>Remapper</button></nav><div class="nav-label">TV</div><nav aria-label="TV"><button data-tab="apps" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Apps and processes</button><button data-tab="dashboard" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 18a8.5 8.5 0 1 1 15 0"/><path d="m12 14 4-5"/><circle cx="12" cy="14" r="1.2"/></svg>Resource monitor</button><button data-tab="tvsettings" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>Settings and controls</button></nav><div class="nav-label">Connections</div><nav aria-label="Connections"><button data-tab="dns" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></svg>DNS blocking</button><button data-tab="mqtt" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M9.5 15.5c1.3-1.6 3.7-1.6 5 0M7.5 13c2.5-2.6 6.5-2.6 9 0"/><circle cx="12" cy="17.6" r=".8"/></svg>Home Assistant</button></nav><div class="side-low"><button type="button" data-tab="actions" class="quiet" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.8v4.7h4.7M12 7.5V12l3 2"/></svg>Session history<span id="actionsCount" class="chip nav-count" hidden></span></button><button type="button" id="aboutBtn" class="about-btn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.01"/></svg>About Vetro</button></div><footer><span id="appVersion"></span></footer></aside>
+<aside class="sidebar" id="sidebar"><div class="brand"><img src="/icon.png" alt="" width="44" height="44"><span>vetro<small id="connection" hidden></small></span></div><button type="button" id="closeMenu" class="menu-close">Close menu ×</button><nav aria-label="Main"><button data-tab="quick" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Quick settings</button><button data-tab="vetroui" aria-current="false" title="Vetro UI · Launcher, live TV, on-screen displays"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><rect x="6.5" y="11.5" width="11" height="2.5" rx="1.25"/><path d="M8 20h8M12 16v4"/></svg>Vetro UI<span class="chip nav-count">Preview</span></button><button data-tab="plugins" aria-current="false" title="Vetro Shards · Plugin system"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h9l-4 7-6-2 1-5ZM16 3h5v15l-9-7 4-8ZM3 12l6 3 8 6H3v-9Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>Vetro Shards</button><button data-tab="remote" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="8" r="2"/><path d="M10 15h4M10 18h4"/></svg>Remapper</button></nav><div class="nav-label">TV</div><nav aria-label="TV"><button data-tab="apps" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Apps and processes</button><button data-tab="dashboard" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 18a8.5 8.5 0 1 1 15 0"/><path d="m12 14 4-5"/><circle cx="12" cy="14" r="1.2"/></svg>Resource monitor</button><button data-tab="tvsettings" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>Settings and controls</button></nav><div class="nav-label">Connections</div><nav aria-label="Connections"><button data-tab="dns" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></svg>DNS blocking</button><button data-tab="mqtt" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M9.5 15.5c1.3-1.6 3.7-1.6 5 0M7.5 13c2.5-2.6 6.5-2.6 9 0"/><circle cx="12" cy="17.6" r=".8"/></svg>Home Assistant</button></nav><div class="side-low"><button type="button" data-tab="actions" class="quiet" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.8v4.7h4.7M12 7.5V12l3 2"/></svg>Session history<span id="actionsCount" class="chip nav-count" hidden></span></button><button type="button" id="aboutBtn" class="about-btn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.01"/></svg>About Vetro</button></div><footer><span id="appVersion"></span></footer></aside>
 <main class="main"><div class="page"><header class="page-head"><div><h1 id="pageHeading" tabindex="-1"><span id="pageTitle">Quick settings</span><span id="pageTag" class="state-chip" hidden>Experimental · some parts may not work on your TV</span></h1><p id="pageSubtitle">Privacy, background services and maintenance.</p><details id="shardNotice" class="shard-notice" data-plugin-warning hidden><summary>Full notice</summary><p id="shardNoticeText"></p></details></div><div class="actions"><span id="shardLinks" class="shard-links" hidden><a href="https://github.com/andrearicci93/vetro-plugins" target="_blank" rel="noopener noreferrer">Repository ↗</a><a href="https://github.com/andrearicci93/vetro/blob/main/app/docs/plugins.md" target="_blank" rel="noopener noreferrer">Guide ↗</a></span><span id="sampleStatus" class="live" hidden>Live updates off</span><button id="liveToggle" hidden>Start live · 2 min</button></div></header>
+<section id="rootNote" class="panel root-note" aria-live="polite" hidden><h2 id="rootNoteTitle"></h2><p id="rootNoteText"></p><div id="rootNoteSteps"></div></section>
 <div id="debloatModes" class="segmented" role="group" aria-label="Apps and processes views" hidden><button data-mode="apps" aria-pressed="true">Apps</button><button data-mode="processes" aria-pressed="false">Processes</button><button data-mode="startup" aria-pressed="false">Startup</button></div>
-<section id="quick"><div id="factoryTestBanner" class="inline-confirm" role="status" hidden></div><div id="quickTabs" class="tabs" role="tablist" aria-label="Quick settings"><button type="button" role="tab" id="qtab-general" data-quick-tab="general" aria-controls="quickPanel-general" aria-selected="true" tabindex="0">General</button><button type="button" role="tab" id="qtab-privacy" data-quick-tab="privacy" aria-controls="quickPanel-privacy" aria-selected="false" tabindex="-1">Privacy and ads</button><button type="button" role="tab" id="qtab-voice" data-quick-tab="voice" aria-controls="quickPanel-voice" aria-selected="false" tabindex="-1">Voice</button><button type="button" role="tab" id="qtab-memory" data-quick-tab="memory" aria-controls="quickPanel-memory" aria-selected="false" tabindex="-1">Disable</button><button type="button" role="tab" id="qtab-uninstall" data-quick-tab="uninstall" aria-controls="quickPanel-uninstall" aria-selected="false" tabindex="-1">Uninstall</button><button type="button" role="tab" id="qtab-developer" data-quick-tab="developer" aria-controls="quickPanel-developer" aria-selected="false" tabindex="-1">Developer settings</button></div>
-<div id="quickPanel-general" class="stack" role="tabpanel" aria-labelledby="qtab-general"><div class="panel"><h2 class="section-title">${sectionIcon('update')}Software update</h2><p id="updateVersion" class="notice">Reading…</p><p class="notice">Signed updates from GitHub. Vetro restores the previous version if an update fails to start.</p><div class="row"><button id="checkUpdate" disabled>Check for update</button><button id="applyUpdate" class="primary" hidden>Update</button><button id="rollbackUpdate" hidden>Go back to the previous version</button></div><p id="updateStatus" class="notice" role="status" aria-live="polite"></p></div><section class="quick-group" aria-labelledby="quickStorageTitle"><h2 class="section-title" id="quickStorageTitle">${sectionIcon('storage')}Storage</h2><div id="quickStorage"><p class="section-note">Reading the TV…</p></div></section><section class="quick-group general-wide" aria-labelledby="quickControlTitle"><h2 class="section-title" id="quickControlTitle">${sectionIcon('firmware')}Essential settings</h2><div id="quickControl"><p class="section-note">Reading the TV…</p></div><div id="quickSdb"></div></section><section class="quick-group general-wide" aria-labelledby="quickRestoreTitle"><h2 class="section-title" id="quickRestoreTitle">${sectionIcon('restore')}Restore the TV</h2><div id="quickRestore"></div></section><section class="quick-group general-wide" aria-labelledby="quickRemoveTitle"><h2 class="section-title" id="quickRemoveTitle">${sectionIcon('remove')}Remove Vetro</h2><div id="quickRemove"></div></section></div>
+<section id="quick"><div id="factoryTestBanner" class="inline-confirm" role="status" hidden></div><div id="quickTabs" class="tabs" role="tablist" aria-label="Quick settings"><button type="button" role="tab" id="qtab-general" data-quick-tab="general" aria-controls="quickPanel-general" aria-selected="true" tabindex="0">General</button><button type="button" role="tab" id="qtab-privacy" data-quick-tab="privacy" aria-controls="quickPanel-privacy" aria-selected="false" tabindex="-1">Privacy and ads</button><button type="button" role="tab" id="qtab-voice" data-quick-tab="voice" aria-controls="quickPanel-voice" aria-selected="false" tabindex="-1">Voice</button><button type="button" role="tab" id="qtab-memory" data-quick-tab="memory" aria-controls="quickPanel-memory" aria-selected="false" tabindex="-1">Disable</button><button type="button" role="tab" id="qtab-uninstall" data-quick-tab="uninstall" aria-controls="quickPanel-uninstall" aria-selected="false" tabindex="-1">Uninstall</button><button type="button" role="tab" id="qtab-experimental" data-quick-tab="experimental" aria-controls="quickPanel-experimental" aria-selected="false" tabindex="-1">Experimental</button><button type="button" role="tab" id="qtab-developer" data-quick-tab="developer" aria-controls="quickPanel-developer" aria-selected="false" tabindex="-1">Developer settings</button></div>
+<div id="quickPanel-general" class="stack" role="tabpanel" aria-labelledby="qtab-general"><div class="panel"><h2 class="section-title">${sectionIcon('update')}Vetro updates</h2><p id="updateVersion" class="notice">Reading…</p><p class="notice">Vetro installs signed updates from GitHub and restores the previous version if startup fails. For Samsung firmware, see Essential settings.</p><p class="notice">Vetro waits up to four minutes for the new version to confirm startup. Keep the TV on while it checks.</p><div class="row"><button id="checkUpdate" disabled>Check for update</button><button id="applyUpdate" class="primary" hidden>Update</button><button id="rollbackUpdate" hidden>Go back to the previous version</button></div><p id="updateStatus" class="notice" role="status" aria-live="polite"></p></div><section class="quick-group" aria-labelledby="quickStorageTitle"><h2 class="section-title" id="quickStorageTitle">${sectionIcon('storage')}Storage</h2><div id="quickStorage"><p class="section-note">Reading the TV…</p></div></section><p class="section-note general-wide">Find Extra performance mode and Quick boot in <button type="button" class="link-button" data-quick-goto="experimental">Experimental</button>.</p><section class="quick-group general-wide" aria-labelledby="quickControlTitle"><h2 class="section-title" id="quickControlTitle">${sectionIcon('firmware')}Essential settings</h2><p class="section-note">Manage Samsung firmware, automatic app delivery and developer access to the TV.</p><div id="quickControl"><p class="section-note">Reading the TV…</p></div><div id="quickSdb"></div><div id="quickReboot"></div></section><section class="quick-group general-wide" aria-labelledby="quickBackupTitle"><h2 class="section-title" id="quickBackupTitle">${sectionIcon('storage')}Settings file</h2><div id="quickBackup"></div></section><div class="zone-split general-wide"><p><strong>Recovery</strong> · put back what Vetro changed, or remove Vetro.</p></div><section class="quick-group general-wide" aria-labelledby="quickRestoreTitle"><h2 class="section-title" id="quickRestoreTitle">${sectionIcon('restore')}Restore the TV</h2><div id="quickRestore"></div></section><section class="quick-group general-wide" aria-labelledby="quickRemoveTitle"><h2 class="section-title" id="quickRemoveTitle">${sectionIcon('remove')}Remove Vetro</h2><div id="quickRemove"></div></section></div>
 <div id="quickPanel-privacy" class="stack" role="tabpanel" aria-labelledby="qtab-privacy" hidden><section class="quick-group" aria-labelledby="quickTrackingTitle"><h2 class="section-title" id="quickTrackingTitle">${sectionIcon('privacy')}Advertising and tracking</h2><div id="quickTracking"></div></section></div>
 <div id="quickPanel-voice" class="stack" role="tabpanel" aria-labelledby="qtab-voice" hidden><section class="quick-group" aria-labelledby="quickVoiceTitle"><h2 class="section-title" id="quickVoiceTitle">${sectionIcon('voice')}Voice assistants</h2><p class="quick-callout">Disabling one also turns off the remote’s microphone button and voice control.</p><div id="quickVoice"></div></section></div>
 <div id="quickPanel-memory" class="stack" role="tabpanel" aria-labelledby="qtab-memory" hidden><section class="quick-group" aria-labelledby="quickMemoryTitle"><h2 class="section-title" id="quickMemoryTitle">${sectionIcon('disable')}Disable what you don’t use</h2><p class="section-note">Each switch stops something that starts by itself.</p><div id="quickMemory"><p class="section-note">Reading the TV…</p></div></section><section id="quickAppsGroup" class="quick-group" aria-labelledby="quickAppsTitle" hidden><h2 class="section-title" id="quickAppsTitle">${sectionIcon('disable')}Apps you don’t use</h2><p class="section-note">A disabled app cannot start, from its tile or its button on the remote.</p>${quickPair('memory')}<div id="quickApps"></div></section></div>
 <div id="quickPanel-uninstall" class="stack" role="tabpanel" aria-labelledby="qtab-uninstall" hidden><section class="quick-group" aria-labelledby="quickUninstallTitle"><h2 class="section-title" id="quickUninstallTitle">${sectionIcon('remove')}Uninstall apps that came with the TV</h2><p class="section-note">Deletes the app and frees its space. To get it back, install it again from Samsung’s Apps, where it is offered.</p>${quickPair('uninstall')}<div id="quickUninstall"><p class="section-note">Reading the TV…</p></div></section><section class="quick-group" aria-labelledby="quickKeepTitle"><h2 class="section-title" id="quickKeepTitle">${sectionIcon('disable')}Removed apps</h2><div id="quickKeep"><p class="section-note">Reading the TV…</p></div></section></div>
-<div id="quickPanel-developer" class="stack" role="tabpanel" aria-labelledby="qtab-developer" hidden><section class="quick-group" aria-labelledby="quickPairingTitle"><h2 class="section-title" id="quickPairingTitle">${sectionIcon('access')}Pairing</h2><div id="quickPairing"></div></section><section class="quick-group" aria-labelledby="quickNoticeTitle"><h2 class="section-title" id="quickNoticeTitle">${sectionIcon('update')}Update notices</h2><p class="notice">This browser checks GitHub for Vetro and Shard updates on opening and every six hours. You install updates manually.</p><label class="switch"><input type="checkbox" role="switch" id="autoUpdateCheck"><span>Look for updates when this page opens</span></label><p id="autoUpdateNote" class="notice" role="status" aria-live="polite"></p></section><section class="quick-group" aria-labelledby="quickDiagTitle"><h2 class="section-title" id="quickDiagTitle">${sectionIcon('update')}Diagnostic report</h2><div class="diag-body"><p class="notice">A JSON file with the TV model, firmware, packages, startup flags, processes and resource use.</p><p class="notice">No passwords, network addresses, device ids, MQTT messages, raw logs or viewing history. App names are in it: review it before sharing.</p><label class="switch"><input type="checkbox" role="switch" id="diagComponents"><span>Include unrecognised components</span></label><p class="notice">Adds their description, permissions and startup details, without paths, addresses or file contents. Up to a minute on a slow TV.</p><div class="row"><button id="downloadDiagnostics" class="primary">Download report</button></div><p id="diagnosticStatus" class="notice" role="status" aria-live="polite">Nothing is uploaded.</p></div></section></div></section>
+<div id="quickPanel-experimental" class="stack" role="tabpanel" aria-labelledby="qtab-experimental" hidden><section class="quick-group" aria-labelledby="quickExperimentalTitle"><h2 class="section-title" id="quickExperimentalTitle">${sectionIcon('experimental')}Experimental</h2><p class="section-note">New settings, and settings that may not work on every TV. Each one turns off here.</p><div id="quickExperimental"><p class="section-note">Reading the TV…</p></div></section></div><div id="quickPanel-developer" class="stack" role="tabpanel" aria-labelledby="qtab-developer" hidden><section class="quick-group" aria-labelledby="quickPairingTitle"><h2 class="section-title" id="quickPairingTitle">${sectionIcon('access')}Pairing</h2><div id="quickPairing"></div></section><section class="quick-group" aria-labelledby="quickNoticeTitle"><h2 class="section-title" id="quickNoticeTitle">${sectionIcon('update')}Update notices</h2><p class="notice">This browser checks GitHub for Vetro and Shard updates on opening and every six hours. You install updates manually.</p><label class="switch"><input type="checkbox" role="switch" id="autoUpdateCheck"><span>Look for updates when this page opens</span></label><p id="autoUpdateNote" class="notice" role="status" aria-live="polite"></p></section><section class="quick-group" aria-labelledby="quickDiagTitle"><h2 class="section-title" id="quickDiagTitle">${sectionIcon('update')}Diagnostic report</h2><div class="diag-body"><p class="notice">The standard report lists the TV model, firmware, apps, startup flags and resource use. It skips the firmware key read and filters personal details. Review it before sharing.</p><label class="switch"><input type="checkbox" role="switch" id="diagComponents"><span>Include unrecognised components</span></label><p class="notice">Adds their description, permissions and startup details, without paths, addresses or file contents. Up to a minute on a slow TV.</p><p class="notice">For private support only. These three options reset after each download attempt.</p><label class="switch"><input type="checkbox" role="switch" autocomplete="off" id="diagKeyHash"><span>Include firmware key hash</span></label><p class="notice">Reads the firmware key to add a fingerprint that can link reports. The fingerprint is visible in the standard JSON file.</p><label class="switch"><input type="checkbox" role="switch" autocomplete="off" id="diagKeyRaw"><span>Include the raw firmware key</span></label><p class="notice">Adds sensitive key data to a file encrypted on the TV for the developer. Keep this file private.</p><label class="switch"><input type="checkbox" role="switch" autocomplete="off" id="diagFull"><span>Full report</span></label><p class="notice">May include raw logs, serial numbers and network addresses. Typed keys stay masked. The TV encrypts this file for the developer. Firmware key data requires a separate selection above.</p><div class="row"><button id="downloadDiagnostics" class="primary">Download report</button></div><p id="diagnosticStatus" class="notice" role="status" aria-live="polite">Nothing is uploaded.</p></div></section></div></section>
 <section id="dashboard" hidden><div class="metric-grid">
 <div class="metric"><div class="label">CPU</div><div id="cpuValue" class="value">—</div><small id="cpuMeta">Start live updates to sample the TV</small></div>
 <div class="metric"><div class="label">Available RAM</div><div id="ramValue" class="value">—</div><small id="ramMeta">—</small></div>
@@ -472,16 +509,16 @@ ${tunerPage.css}</style></head><body>
 <section id="processes" hidden><div class="toolbar"><input id="processSearch" type="search" aria-label="Search processes" placeholder="Search process or PID…"><select id="processKind" aria-label="Process type"><option value="all">All processes</option><option value="user">User space</option><option value="kernel">Kernel threads</option></select><select id="processSort" aria-label="Sort processes"><option value="cpu">CPU ↓</option><option value="memory">Memory ↓</option><option value="pid">PID ↑</option><option value="name">Name A–Z</option></select></div><div class="table-wrap"><table><thead><tr><th>Process</th><th class="numeric">PID</th><th class="numeric">CPU</th><th class="numeric">RSS memory</th><th>State</th><th class="numeric">Threads</th></tr></thead><tbody id="processRows"></tbody></table></div><div class="table-note"><span id="processCount">—</span><span>Select a process for details · 100% CPU = one core · RSS includes shared RAM</span></div></section>
 <section id="apps" hidden><p class="section-note debloat-intro"><span><strong>Tracking</strong> collects viewing or ad data.</span> <span><strong>Optional</strong> is a feature you may not use.</span> <span><strong>Keep</strong> is needed by the TV.</span> <span>Disabling keeps the app installed. Uninstalling requires a reinstall to restore it.</span></p><div id="roleFilters" class="filter-chips" role="group" aria-label="Filter by role"></div><p id="impactResult" class="section-note" aria-live="polite"></p><div class="toolbar"><input id="search" type="search" placeholder="Search apps" aria-label="Search apps"><select id="category" aria-label="Area"><option value="all">All areas</option><option value="tracking">Advertising and tracking</option><option value="voice">Voice assistants</option><option value="tv">TV and channels</option><option value="home">Home and menus</option><option value="media">Apps and media</option><option value="ambient">Ambient and art</option><option value="sharing">Multi View and mirroring</option><option value="devices">Bluetooth and devices</option><option value="samsung">Samsung account and SmartThings</option><option value="support">Diagnostics and support</option><option value="commercial">Hotel, shop and factory</option><option value="system">System services</option></select><select id="appStatus" aria-label="App state"><option value="all">All states</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option><option value="running">Running</option><option value="stopped">Not running</option><option value="visible">Menu-visible</option><option value="unknown">Unknown app state</option></select><button id="refresh">Refresh</button></div><div class="table-wrap"><table id="appTable" class="app-table no-sample"><thead><tr><th>App</th><th>Role</th><th>State</th><th>Startup</th><th class="numeric proc-col">CPU</th><th class="numeric proc-col">RAM</th></tr></thead><tbody id="appGrid"></tbody></table><p id="empty" hidden class="empty">No matching apps.</p></div><div class="table-note"><span id="inventorySource">—</span><span id="appCount">—</span></div></section>
 <section id="startup" hidden><div class="segmented" role="group" aria-label="Startup views"><button data-startup="apps" aria-pressed="true">App flags</button><button data-startup="services" aria-pressed="false">System services</button></div><div class="toolbar"><input id="startupSearch" type="search" placeholder="Search app or service…" aria-label="Search startup entries"><select id="startupFilter" aria-label="Filter startup entries"><option value="flagged">Can start: flag set, app enabled</option><option value="flags">Flag set, including disabled apps</option><option value="all">All</option></select><button id="refreshStartup">Refresh</button></div><div id="startupApps"><p class="section-note">Disabled apps keep their startup settings. Other components can start enabled apps even with both settings off.</p><div class="table-wrap"><table><thead><tr><th>App</th><th>On boot</th><th>Auto restart</th><th>App state</th></tr></thead><tbody id="startupRows"></tbody></table></div><p class="section-note">Select an app to change its flags.</p></div><div id="startupServices" hidden><div class="table-wrap"><table><thead><tr><th>Service</th><th>Startup</th><th>Current state</th><th>Substate</th></tr></thead><tbody id="serviceRows"></tbody></table></div><p id="serviceNote" class="section-note">System services · read-only</p></div></section>
-<section id="mqtt" hidden><div class="panel"><h2>Home Assistant connection</h2><p class="notice">Use a broker such as Mosquitto. The TV shows up in Home Assistant with its sensors and controls.</p><label class="switch"><input id="mqttEnabled" type="checkbox" role="switch"><span>Connect to Home Assistant (MQTT)</span></label><div class="form-grid"><label class="field"><span>Broker host / IP</span><input id="mqttHost" autocomplete="off" placeholder="MQTT broker address"></label><label class="field"><span>Port</span><input id="mqttPort" type="number" min="1" max="65535" value="1883"></label><label class="field"><span>Username</span><input id="mqttUser" autocomplete="off"></label><label class="field"><span>Password</span><input id="mqttPassword" type="password" autocomplete="new-password" placeholder="Blank keeps the saved one"></label></div><label class="switch"><input id="mqttClearPassword" type="checkbox" role="switch"><span>Remove saved password</span></label><label class="switch"><input id="mqttTls" type="checkbox" role="switch"><span>TLS · verify the broker certificate</span></label><label id="mqttCaField" class="field" hidden><span>Custom CA certificate (optional, PEM)</span><textarea id="mqttCa" rows="3"></textarea></label><div class="row"><label class="field"><span>Topic prefix</span><input id="mqttPrefix" value="vetro"></label><label class="field"><span>Device name</span><input id="mqttDevice" value="Vetro"></label></div><div class="row"><button id="saveMqtt" class="primary">Save configuration</button></div><p id="mqttCredential" class="notice"></p></div><div class="panel"><h2>Connection</h2><p id="mqttState" aria-live="polite">Reading state…</p><p id="mqttStats" class="notice"></p><div id="mqttSubscriptions"></div><div id="mqttLog" class="notice"></div><p class="notice">Counts show messages sent. The log excludes message contents and passwords.</p></div><div class="panel"><h2>Rules</h2><p class="notice">A trigger opens an app, sends a key or publishes a message. Topics match exactly. Retained messages cannot trigger rules. Rules cannot publish to trigger topics.</p><div class="row"><label class="field"><span>Trigger type</span><select id="mqttTriggerType"><option value="mqtt">MQTT message</option><option value="physical">Physical key</option><option value="http">HTTP trigger</option></select></label><label class="field"><span>Trigger topic / key code / HTTP name</span><input id="mqttTrigger" placeholder="vetro/command/open"></label><label class="field"><span>Required payload (MQTT only; blank = any)</span><input id="mqttMatch"></label></div><div class="row"><label class="field"><span>Action</span><select id="mqttActionType"><option value="launch">Open app</option><option value="key">Send key</option><option value="mqtt">Publish MQTT message</option></select></label><label class="field" id="mqttAppField"><span>App</span><select id="mqttTarget"></select></label><label class="field" id="mqttKeyField" hidden><span>Key</span><select id="mqttKey">${keyOptions()}</select></label><label class="field" id="mqttPublishFields" hidden><span>Destination topic</span><input id="mqttOutput"></label><label class="field" id="mqttPayloadField" hidden><span>Message</span><input id="mqttPayload" maxlength="256"></label></div><div class="row"><button id="saveMqttRule">Add rule</button></div><div id="mqttRules"></div></div></section>
+<section id="mqtt" hidden><div class="panel"><h2>Home Assistant connection</h2><p class="notice">Use a broker such as Mosquitto. The TV shows up in Home Assistant with its sensors and controls.</p><label class="switch"><input id="mqttEnabled" type="checkbox" role="switch"><span>Connect to Home Assistant (MQTT)</span></label><div class="form-grid"><label class="field"><span>Broker host / IP</span><input id="mqttHost" autocomplete="off" placeholder="MQTT broker address"></label><label class="field"><span>Port</span><input id="mqttPort" type="number" min="1" max="65535" value="1883"></label><label class="field"><span>Username</span><input id="mqttUser" autocomplete="off"></label><label class="field"><span>Password</span><input id="mqttPassword" type="password" autocomplete="new-password" placeholder="Blank keeps the saved one"></label></div><label class="switch"><input id="mqttClearPassword" type="checkbox" role="switch"><span>Remove saved password</span></label><label class="switch"><input id="mqttTls" type="checkbox" role="switch"><span>TLS · verify the broker certificate</span></label><label id="mqttCaField" class="field" hidden><span>Custom CA certificate (optional, PEM)</span><textarea id="mqttCa" rows="3"></textarea></label><div class="row"><label class="field"><span>Topic prefix</span><input id="mqttPrefix" value="vetro"></label><label class="field"><span>Device name</span><input id="mqttDevice" value="Vetro"></label></div><div class="row"><label class="field"><span>Send remote key presses</span><select id="mqttKeyMode"><option value="off">Off</option><option value="selected">Only these keys</option><option value="all">All keys</option></select></label><label class="field" id="mqttKeysField" hidden><span>Key codes, comma-separated (the Remapper's Listen shows them)</span><input id="mqttKeys" autocomplete="off" placeholder="103, 108, 28"></label></div><p class="notice">Each press of the physical remote goes to <code>&lt;prefix&gt;/&lt;device&gt;/key</code> as JSON (key, code, source), not retained. Anyone who can read that topic on the broker sees what is pressed: choose only the keys your automations need. Needs root; keys from the phone, the dashboard or Home Assistant are not sent.</p><div class="row"><button id="saveMqtt" class="primary">Save configuration</button></div><p id="mqttCredential" class="notice"></p></div><div class="panel"><h2>Connection</h2><p id="mqttState" aria-live="polite">Reading state…</p><p id="mqttStats" class="notice"></p><div id="mqttSubscriptions"></div><div id="mqttLog" class="notice"></div><p class="notice">Counts show messages sent. The log excludes message contents and passwords.</p></div><div class="panel"><h2>Rules</h2><p class="notice">A trigger opens an app, sends a key or publishes a message. Topics match exactly. Retained messages cannot trigger rules. Rules cannot publish to trigger topics.</p><div class="row"><label class="field"><span>Trigger type</span><select id="mqttTriggerType"><option value="mqtt">MQTT message</option><option value="physical">Physical key</option><option value="http">HTTP trigger</option></select></label><label class="field"><span>Trigger topic / key code / HTTP name</span><input id="mqttTrigger" placeholder="vetro/command/open"></label><label class="field"><span>Required payload (MQTT only; blank = any)</span><input id="mqttMatch"></label></div><div class="row"><label class="field"><span>Action</span><select id="mqttActionType"><option value="launch">Open app</option><option value="key">Send key</option><option value="mqtt">Publish MQTT message</option></select></label><label class="field" id="mqttAppField"><span>App</span><select id="mqttTarget"></select></label><label class="field" id="mqttKeyField" hidden><span>Key</span><select id="mqttKey">${keyOptions()}</select></label><label class="field" id="mqttPublishFields" hidden><span>Destination topic</span><input id="mqttOutput"></label><label class="field" id="mqttPayloadField" hidden><span>Message</span><input id="mqttPayload" maxlength="256"></label><label class="field"><span>Only when the screen is</span><select id="mqttWhen"><option value="">Always</option><option value="on">On</option><option value="off">Off (Picture Off)</option></select></label></div><div class="row"><button id="saveMqttRule">Add rule</button></div><div id="mqttRules"></div></div></section>
 <section id="actions" hidden><div id="operationLog" class="panel operation-log"><h2 id="operationSummary" tabindex="-1">History · this session</h2><p id="operationEmpty" class="empty">No changes in this session.</p><div id="operationItems" role="status" aria-live="polite" aria-atomic="true"></div><p class="notice">Shows up to 10 changes until you reload.</p></div></section>
 
 <section id="tvsettings" hidden><div id="settingsGroups" class="tabs" role="tablist" aria-label="Settings and controls"><button type="button" role="tab" data-settings-group="sound" aria-selected="true" tabindex="0">Picture and sound</button><button type="button" role="tab" data-settings-group="network" aria-selected="false" tabindex="-1">Network and inputs</button><button type="button" role="tab" data-settings-group="privacy" aria-selected="false" tabindex="-1">Privacy</button><button type="button" role="tab" data-settings-group="device" aria-selected="false" tabindex="-1">Device</button><button type="button" role="tab" data-settings-group="keys" aria-selected="false" tabindex="-1">Remote keys</button></div><div id="settingsBody"><div class="segmented" id="settingsModes" role="group" aria-label="Settings sections"><button data-settings-mode="picture" aria-pressed="true">Picture</button><button data-settings-mode="audio" aria-pressed="false">Audio</button><button data-settings-mode="network" aria-pressed="false" hidden>Network</button><button data-settings-mode="sources" aria-pressed="false" hidden>Inputs</button><button data-settings-mode="privacy" aria-pressed="false" hidden>Privacy and HbbTV</button><button data-settings-mode="device" aria-pressed="false" hidden>Information</button><button data-settings-mode="advanced" aria-pressed="false" hidden>Advanced</button><button data-settings-mode="catalog" aria-pressed="false" hidden>TV catalog</button></div><div class="toolbar"><input id="settingSearch" type="search" aria-label="Search settings" placeholder="Search settings…"><button id="refreshSettings">Refresh values</button></div><p id="settingStatus" class="section-note" aria-live="polite">Reading from TV…</p><div id="settingGroups"></div></div><div id="settingsKeys" role="tabpanel" hidden><div class="box"><h2>Remote keys</h2><p class="notice">Send remote keys to the TV.</p><div class="row"><button onclick="k('XF86Home')">Home</button><button onclick="k('XF86Back')">Back</button><button onclick="k('XF86AudioRaiseVolume')">Volume +</button><button onclick="k('XF86AudioLowerVolume')">Volume −</button><button onclick="k('XF86AudioMute')">Mute</button><button aria-label="Send Up key" onclick="k('Up')">↑</button><button aria-label="Send Down key" onclick="k('Down')">↓</button><button aria-label="Send Left key" onclick="k('Left')">←</button><button aria-label="Send Right key" onclick="k('Right')">→</button><button onclick="k('Return')">OK</button><button onclick="k('XF86PowerOff')">Power</button></div></div></div></section>
 <section id="dns" hidden><div class="panel"><p id="dnsStatus" class="notice">Reading state…</p><p id="dnsResolvers" class="notice"></p><label class="switch"><input id="dnsEnabled" type="checkbox" role="switch"><span>Block the saved domains on the TV</span></label><p class="notice">One domain per line. Add subdomains separately. Some apps can bypass blocking.</p><textarea id="dnsDomains" rows="8" aria-label="Domains to block"></textarea><div class="row"><button id="saveDns" class="primary">Save domains</button><button id="observeDns">Observe requests · 6 seconds</button></div><h3>Observed requests</h3><div id="dnsObserved" class="notice">Use an app while observing, then add the domains you want.</div><h3>Candidate domains</h3><div id="dnsCandidates" class="notice"></div><p class="notice">Candidates start unselected. The TV’s internet-check and clock domains cannot be added. Blocking resumes when Vetro starts.</p></div></section>
 
 <section id="plugins" hidden><div id="pluginTabs" class="tabs" role="tablist" aria-label="Vetro Shards" hidden></div><div id="pluginsBody" class="stack" role="tabpanel" aria-labelledby="ptab-manage"><div class="panel"><p class="notice">Reading…</p></div></div><div id="pluginPage" role="tabpanel" hidden><iframe id="pluginFrame" class="plugin-frame" title="Vetro Shard page" sandbox="allow-scripts"></iframe></div></section>
-<section id="vetroui" hidden>${tunerPage.defs}<div id="uiTabs" class="tabs" role="tablist" aria-label="Vetro UI"><button type="button" role="tab" id="utab-overview" data-ui-tab="overview" aria-controls="uiPanel-overview" aria-selected="true" tabindex="0">Overview</button><button type="button" role="tab" id="utab-launcher" data-ui-tab="launcher" aria-controls="uiPanel-launcher" aria-selected="false" tabindex="-1">Launcher</button><button type="button" role="tab" id="utab-tuner" data-ui-tab="tuner" aria-controls="uiPanel-tuner" aria-selected="false" tabindex="-1">Live TV</button><button type="button" role="tab" id="utab-osd" data-ui-tab="osd" aria-controls="uiPanel-osd" aria-selected="false" tabindex="-1">On-screen displays</button></div><div id="uiPanel-overview" role="tabpanel" aria-labelledby="utab-overview"><div id="uiOverview" class="stack"><div class="panel"><p class="notice">Reading…</p></div></div></div><div id="uiPanel-launcher" role="tabpanel" aria-labelledby="utab-launcher" hidden><div id="dock"><div id="dockTabs" class="tabs subtabs" role="tablist" aria-label="Launcher"><button type="button" role="tab" id="dtab-vetro" data-dock-tab="vetro" aria-controls="dockBody" aria-selected="true" tabindex="0">Vetro launcher</button><button type="button" role="tab" id="dtab-cards" data-dock-tab="cards" aria-controls="dockCards" aria-selected="false" tabindex="-1">Control center</button><button type="button" role="tab" id="dtab-custom" data-dock-tab="custom" aria-controls="dockCustom" aria-selected="false" tabindex="-1">Custom launcher</button></div><div id="dockBody" role="tabpanel" aria-labelledby="dtab-vetro"><div class="panel"><p class="notice">Reading…</p></div></div><div id="dockCards" role="tabpanel" aria-labelledby="dtab-cards" hidden><div class="panel"><p class="notice">Reading…</p></div></div><div id="dockCustom" role="tabpanel" aria-labelledby="dtab-custom" hidden><div class="panel"><p class="notice">Reading…</p></div></div></div></div><div id="uiPanel-tuner" role="tabpanel" aria-labelledby="utab-tuner" hidden><div id="tuner" class="stack"><div class="dock-layout"><div class="dock-left panel"><h3>Preview</h3><p class="section-note">Sample channels.</p><div id="tunerShow"></div></div><div class="stack ui-side"><div id="tunerBody" class="quick-group"><p class="notice">Reading…</p></div><section class="quick-group tuner-static" aria-labelledby="tunerKeysTitle"><h2 class="section-title" id="tunerKeysTitle">${sectionIcon('keys')}Remote buttons</h2>${tunerPage.keysMarkup()}</section></div></div></div></div><div id="uiPanel-osd" role="tabpanel" aria-labelledby="utab-osd" hidden><div id="osd" class="stack"><div class="panel"><p class="notice">Reading…</p></div></div></div></section>
+<section id="vetroui" hidden>${tunerPage.defs}<div id="uiTabs" class="tabs" role="tablist" aria-label="Vetro UI"><button type="button" role="tab" id="utab-overview" data-ui-tab="overview" aria-controls="uiPanel-overview" aria-selected="true" tabindex="0">Overview</button><button type="button" role="tab" id="utab-launcher" data-ui-tab="launcher" aria-controls="uiPanel-launcher" aria-selected="false" tabindex="-1">Launcher</button><button type="button" role="tab" id="utab-tuner" data-ui-tab="tuner" aria-controls="uiPanel-tuner" aria-selected="false" tabindex="-1">Live TV</button><button type="button" role="tab" id="utab-osd" data-ui-tab="osd" aria-controls="uiPanel-osd" aria-selected="false" tabindex="-1">On-screen displays</button></div><div id="uiPanel-overview" role="tabpanel" aria-labelledby="utab-overview"><div id="uiOverview" class="stack"><div class="panel"><p class="notice">Reading…</p></div></div></div><div id="uiPanel-launcher" role="tabpanel" aria-labelledby="utab-launcher" hidden><div id="dock"><div id="dockTabs" class="tabs subtabs" role="tablist" aria-label="Launcher"><button type="button" role="tab" id="dtab-row" data-dock-tab="row" aria-controls="dockRow" aria-selected="true" tabindex="0">Row<span id="dtab-row-draft" class="tab-draft" hidden>Unsaved</span></button><button type="button" role="tab" id="dtab-apps" data-dock-tab="apps" aria-controls="dockApps" aria-selected="false" tabindex="-1">All apps</button><button type="button" role="tab" id="dtab-cards" data-dock-tab="cards" aria-controls="dockCards" aria-selected="false" tabindex="-1">Control center<span id="dtab-cards-draft" class="tab-draft" hidden>Unsaved</span></button><button type="button" role="tab" id="dtab-settings" data-dock-tab="settings" aria-controls="dockSettings" aria-selected="false" tabindex="-1">Home and sources</button></div><span id="rowAnnouncement" role="status"></span><div id="dockRow" role="tabpanel" aria-labelledby="dtab-row"><div class="panel"><p class="notice">Reading…</p></div></div><div id="dockApps" role="tabpanel" aria-labelledby="dtab-apps" hidden><div class="panel"><p class="notice">Reading…</p></div></div><div id="dockCards" role="tabpanel" aria-labelledby="dtab-cards" hidden><div class="panel"><p class="notice">Reading…</p></div></div><div id="dockSettings" role="tabpanel" aria-labelledby="dtab-settings" hidden><div class="panel"><p class="notice">Reading…</p></div></div></div></div><div id="uiPanel-tuner" role="tabpanel" aria-labelledby="utab-tuner" hidden><div id="tuner" class="stack"><div class="dock-layout"><div class="dock-left panel"><h3>Preview</h3><p class="section-note">Sample channels.</p><div id="tunerShow"></div></div><div class="stack ui-side"><div id="tunerBody" class="quick-group"><p class="notice">Reading…</p></div><section class="quick-group tuner-static" aria-labelledby="tunerKeysTitle"><h2 class="section-title" id="tunerKeysTitle">${sectionIcon('keys')}Remote buttons</h2>${tunerPage.keysMarkup()}</section></div></div></div></div><div id="uiPanel-osd" role="tabpanel" aria-labelledby="utab-osd" hidden><div id="osd" class="stack"><div class="panel"><p class="notice">Reading…</p></div></div></div></section>
 <section id="remote" hidden><div class="layout"><div class="box"><h2>Step 1 · Listen to the remote</h2><p class="notice">Select a device, start listening and press a key. Keys keep working normally. Listening stops after 2 minutes.</p><label class="field"><span>Physical device</span><select id="device"><option value="">Loading…</option></select></label><div class="row"><button id="observe" class="primary">Start listening</button></div><div id="keyEvent" role="status" aria-live="polite">No key captured</div><p id="inputStatus" class="muted" aria-live="polite">Interception off</p></div>
-<div class="box"><h2>Step 2 · Create a shortcut</h2><label class="field"><span>Captured key code</span><input id="inputCode" type="number" min="0" max="767" placeholder="Press a key while listening"></label><label class="field"><span>Action</span><select id="ruleAction"><option value="launch">Open app</option><option value="key">Send key</option></select></label><label class="field" id="targetAppField"><span>App to open</span><select id="targetApp"><option value="">Select an app…</option></select></label><label class="field" id="targetKeyField" hidden><span>Key to send</span><select id="targetKey"><option value="">Select a key…</option>${keyOptions()}</select></label><div class="row"><button id="saveRule" class="primary">Save shortcut</button></div><label class="switch"><input id="filter" type="checkbox" role="switch"><span>Remote interception</span></label><p class="notice">Saved on the TV and restored when Vetro starts. Listening pauses interception.</p></div></div><div class="box"><h2>Shortcuts</h2><div id="rules">No shortcuts yet. Capture a key and choose what it does.</div></div></section></div></main><div id="overlay" class="overlay" hidden></div><aside id="detail" class="drawer" role="dialog" aria-modal="true" aria-label="Details" hidden></aside><div id="feedback" role="status" hidden></div><div id="actionToast" aria-hidden="true" hidden></div><dialog id="aboutDialog" class="about" aria-labelledby="aboutTitle"><div class="about-body">
+<div class="box"><h2>Step 2 · Create a shortcut</h2><label class="field"><span>Captured key code</span><input id="inputCode" type="number" min="0" max="767" placeholder="Press a key while listening"></label><label class="field" id="pressField" hidden><span>Press</span><select id="rulePress"><option value="physical">Single press</option><option value="double">Double press</option><option value="hold">Hold</option></select></label><p id="pressNote" class="notice" aria-live="polite" hidden></p><label class="field"><span>Action</span><select id="ruleAction"><option value="launch">Open app</option><option value="key">Send key</option><option value="screenoff">Turn off screen (keep sound)</option><option value="none" id="ruleActionNone">Do nothing (switch the key off)</option></select></label><label class="field" id="targetAppField"><span>App to open</span><select id="targetApp"><option value="">Select an app…</option></select></label><label class="switch" id="hiddenAppsField"><input type="checkbox" role="switch" id="showHiddenApps"><span>Show hidden apps (advanced)</span></label><label class="field" id="targetKeyField" hidden><span>Key to send</span><select id="targetKey"><option value="">Select a key…</option>${keyOptions()}</select></label><p id="screenOffNote" class="notice" hidden>The picture goes off and the sound plays on. Press any key to bring the picture back (Volume and Power do not). Shortcuts need the remote interception on.</p><p id="blockNote" class="notice" hidden>The key stops doing anything: Vetro holds it back and runs nothing. Like every shortcut it needs the remote interception on, and the key works as before while Listen is on or before Vetro starts. Delete the shortcut to get the key back.</p><label class="field" id="ruleWhenField"><span>Only when the screen is</span><select id="ruleWhen"><option value="">Always</option><option value="on">On</option><option value="off">Off (Picture Off)</option></select></label><p id="ruleWhenNote" class="notice" hidden>With the picture off, only Power (and Volume and Mute, when Vetro’s Volume bar is off) reach a shortcut: any other key brings the picture back and does nothing else. If Vetro cannot read the TV’s picture state, a shortcut with this choice does not run.</p><p id="sourceChoicesStatus" class="notice">Open the Remapper to read this display’s inputs.</p><div class="row"><button id="saveRule" class="primary">Save shortcut</button></div><label class="switch"><input id="filter" type="checkbox" role="switch"><span>Remote interception</span></label><p class="notice">Saved on the TV and restored when Vetro starts. Interception covers every physical remote; listening pauses interception.</p></div></div><div class="box"><h2>Shortcuts</h2><div id="rules">No shortcuts yet. Capture a key and choose what it does.</div></div></section></div></main><div id="overlay" class="overlay" hidden></div><aside id="detail" class="drawer" role="dialog" aria-modal="true" aria-label="Details" hidden></aside><div id="feedback" role="status" hidden></div><div id="actionToast" aria-hidden="true" hidden></div><dialog id="aboutDialog" class="about" aria-labelledby="aboutTitle"><div class="about-body">
 <div class="about-top"><div class="about-brand"><img src="/icon.png" alt="" width="44" height="44"><div><h2 id="aboutTitle">About Vetro</h2><small id="aboutVersion"></small></div></div><button type="button" id="aboutClose" aria-label="Close About Vetro">Close</button></div>
 <p class="about-lead"><strong>A TV manager for Samsung Tizen.</strong></p>
 <div class="about-maker"><img class="about-photo" alt="Andrea Ricci" width="88" height="88"><div><h3>Made by Andrea Ricci</h3><p>Free and open source (MIT). Questions and reports from your TV go to Discord or GitHub.</p></div></div>
@@ -505,15 +542,26 @@ function say(s){$('feedback').textContent=s;$('feedback').hidden=false;clearTime
 // The slowest honest answer is a package install or a quick win, a minute or so.
 var API_TIMEOUT_MS=120000;
 function api(url,body){var ac=typeof AbortController==='function'?new AbortController():null,timer=ac?setTimeout(function(){ac.abort()},API_TIMEOUT_MS):null,opts=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};if(ac)opts.signal=ac.signal;
+ if(url==='/update')opts.cache='no-store';
  function done(){if(timer)clearTimeout(timer)}
  return fetch(url,opts).then(function(r){return r.json().then(function(d){if(!r.ok||d.ok===false){var e=Error(d.error||'Action failed');e.data=d;throw e}return d})}).then(function(d){done();return d},function(e){done();if(e&&e.name==='AbortError')throw Error('The TV did not answer in time');throw e})}
 function bytes(n){return n==null?'Unavailable':n<1048576?Math.round(n/1024)+' KB':(n/1048576).toFixed(1)+' MB'}
-function icon(a){var initial=(a.name||a.appId||'').trim().slice(0,1).toUpperCase(),fallback=a.show?'<span>'+esc(initial)+'</span>':'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m12 3 8 4v10l-8 4-8-4V7Z M4 7l8 4 8-4 M12 11v10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';return '<span class="icon">'+fallback+(a.iconPath?'<img alt="" loading="lazy" src="/apps/icon?appId='+encodeURIComponent(a.appId)+'" onerror="this.remove()">':'')+'</span>';}
+function icon(a){var initial=(a.name||a.appId||'').trim().slice(0,1).toUpperCase(),fallback=a.show?'<span>'+esc(initial)+'</span>':'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m12 3 8 4v10l-8 4-8-4V7Z M4 7l8 4 8-4 M12 11v10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';return '<span class="icon">'+fallback+(a.iconPath&&!iconSkipped(a.appId)?'<img alt="" loading="lazy" src="/apps/icon?appId='+encodeURIComponent(a.appId)+'" data-icon="'+esc(a.appId)+'" onerror="iconGone(this)">':'')+'</span>';}
+// An icon the service cannot give (it answers 404, which the browser does not keep) is not asked for again each time a
+// table is drawn: a live sample redraws the app rows. It is tried again after ICON_RETRY_MS, or as soon as the app list is
+// read again (loadApps), so a failure that passes does not stay. Only a picture still on the page counts: one dropped by a
+// redraw while loading is not missing. A full map stops recording, which only means asking again.
+var iconMissing=new Map(),ICON_RETRY_MS=300000;
+function iconSkipped(id){var t=iconMissing.get(id);if(t==null)return false;if(Date.now()-t<ICON_RETRY_MS)return true;iconMissing.delete(id);return false}
+function iconGone(img){var id=img.getAttribute('data-icon');if(id&&img.isConnected!==false&&iconMissing.size<1000)iconMissing.set(id,Date.now());img.remove()}
 
 
 // The app list and the process sample do not depend on each other: ask for both at once, then draw the monitor after the list as before.
 function refreshAppsAndMonitor(){return Promise.all([loadApps(true,true),api('/monitor')]).then(function(r){return drawMonitor(r[1])})}
-function loadApps(refresh,strict){appsState={state:'loading',error:null};clearTimeout(appsSlowTimer);appsSlowTimer=setTimeout(function(){if(appsState.state==='loading'){appsState={state:'slow',error:null};renderQuick();}},30000);if(!inventory.length)renderQuick();return api('/apps'+(refresh?'?refresh=1':'')).then(function(d){clearTimeout(appsSlowTimer);appsState=d.apps&&d.apps.length?{state:'ok',error:null}:{state:'empty',error:d.registryError||null};if(strict&&d.registryError)throw Error('TV registry unavailable: '+d.registryError);inventory=d.apps;if(currentPanel==='vetroui')renderDock();$('inventorySource').textContent=d.registryError?'Probe data; registry details unavailable':d.source==='package registry + public probe'?'App information from the TV · expand a row for components':'Probe data';render();var pickable=inventory.filter(function(a){return a.show&&!a.disabled&&!a.launchRisk&&a.appId!==NOT_LAUNCHABLE&&String(a.appId).indexOf(NOT_LAUNCHABLE+'.')!==0}).sort(function(a,b){return(a.name||a.appId).localeCompare(b.name||b.appId)||a.appId.localeCompare(b.appId)});appNameCount={};pickable.forEach(function(a){var n=a.name||a.appId;appNameCount[n]=(appNameCount[n]||0)+1});$('targetApp').innerHTML='<option value="">Select an app…</option>'+pickable.map(function(a){return '<option value="'+esc(a.appId)+'">'+esc(appLabel(a))+'</option>'}).join('');var previous=$('mqttTarget').value;$('mqttTarget').innerHTML=$('targetApp').innerHTML;$('mqttTarget').value=previous;if(bootData){bootData.apps=inventory;renderStartup()}renderQuick();return d;}).catch(function(e){clearTimeout(appsSlowTimer);if(appsState.state!=='empty')appsState={state:'error',error:e.message};renderQuick();if(strict)throw e;$('appGrid').textContent='Inventory unavailable. '+e.message;say(e.message)})}
+// The apps a shortcut can open: the ones with an icon, and on request the hidden ones (no icon, nodisplay in the manifest: Samsung's screensaver launcher, for example).
+// Factory, hotel and shop apps and disabled ones are never offered. The Home Assistant rule list has the same apps.
+function fillAppPickers(){var ok=function(a){return !a.disabled&&!a.launchRisk&&a.appId!==NOT_LAUNCHABLE&&String(a.appId).indexOf(NOT_LAUNCHABLE+'.')!==0},by=function(a,b){return(a.name||a.appId).localeCompare(b.name||b.appId)||a.appId.localeCompare(b.appId)};var shown=inventory.filter(function(a){return a.show&&ok(a)}).sort(by),box=$('showHiddenApps'),hidden=box&&box.checked?inventory.filter(function(a){return !a.show&&ok(a)}).sort(by):[];appNameCount={};shown.concat(hidden).forEach(function(a){var n=a.name||a.appId;appNameCount[n]=(appNameCount[n]||0)+1});var opt=function(a){return '<option value="'+esc(a.appId)+'">'+esc(appLabel(a))+'</option>'};var html='<option value="">Select an app…</option>'+shown.map(opt).join('')+(hidden.length?'<optgroup label="Hidden apps (advanced)">'+hidden.map(opt).join('')+'</optgroup>':'');var pa=$('targetApp').value,pm=$('mqttTarget').value;$('targetApp').innerHTML=html;$('mqttTarget').innerHTML=html;$('targetApp').value=pa;$('mqttTarget').value=pm}
+function loadApps(refresh,strict){appsState={state:'loading',error:null};clearTimeout(appsSlowTimer);appsSlowTimer=setTimeout(function(){if(appsState.state==='loading'){appsState={state:'slow',error:null};renderQuick();}},30000);if(!inventory.length)renderQuick();return api('/apps'+(refresh?'?refresh=1':'')).then(function(d){clearTimeout(appsSlowTimer);iconMissing.clear();appsState=d.apps&&d.apps.length?{state:'ok',error:null}:{state:'empty',error:d.registryError||null};if(strict&&d.registryError)throw Error('TV registry unavailable: '+d.registryError);inventory=d.apps;if(currentPanel==='vetroui')renderDock();$('inventorySource').textContent=d.registryError?'Basic list from the Vetro app on the TV · details need root access':d.source==='package registry + public probe'?'App information from the TV · expand a row for components':'Basic list from the Vetro app on the TV';if(currentPanel==='apps')render();fillAppPickers();if(bootData){bootData.apps=inventory;renderStartup()}renderQuick();return d;}).catch(function(e){clearTimeout(appsSlowTimer);if(appsState.state!=='empty')appsState={state:'error',error:e.message};renderQuick();if(strict)throw e;$('appGrid').textContent='Inventory unavailable. '+e.message;say(e.message)})}
 function appsChip(){var s=appsState.state,retry=' <button data-apps-retry>Retry</button>',why=String(appsState.error||'').slice(0,120);
  if(s==='loading')return chip('Reading apps…');
  if(s==='slow')return chip('Still reading the app list…','partial')+retry;
@@ -521,6 +569,33 @@ function appsChip(){var s=appsState.state,retry=' <button data-apps-retry>Retry<
  return chip(why?'App list unavailable · '+why:'No apps found','partial')+retry;}
 var NOT_LAUNCHABLE=${JSON.stringify(require('./remap.js').NOT_LAUNCHABLE_PREFIX)};
 var SEND_KEY_LABELS=${JSON.stringify(sendKeyLabels)};
+// Double press and Hold: the app keys they work on and their times, from remap-gestures.js.
+var PRESS=${JSON.stringify(require('./remap-gestures.js').client())},PRESS_NAMES={physical:'Single press',double:'Double press',hold:'Hold'};
+var BASE_KEY_OPTIONS=${JSON.stringify(keyOptions(false))}, inputChoices={items:[],currentSourceType:null,error:null}, inputChoicesPending=null, inputSelectionBusy=false, inputChoicesGeneration=0;
+function inputKeyLabel(key){return (SEND_KEY_LABELS[key]||key)+(key.indexOf('KEY_INPUT_')===0?' input':' key')}
+function updateInputKeyChoices(){
+ var items=(inputChoices.items||[]).filter(function(x){return !!x.key}),html='<option value="">Select a key…</option>'+(items.length?'<optgroup label="Inputs">'+items.map(function(x){SEND_KEY_LABELS[x.key]=x.label;return '<option value="'+esc(x.key)+'">'+esc(x.label)+'</option>'}).join('')+'</optgroup>':'')+BASE_KEY_OPTIONS;
+ ['targetKey','mqttKey'].forEach(function(id){var node=$(id),value=node.value;node.innerHTML=html;if(value)node.value=value});
+ if($('sourceChoicesStatus'))$('sourceChoicesStatus').textContent=inputChoices.error?'Could not read inputs: '+inputChoices.error:inputChoices.warning|| (items.length?'Input choices match this display.':'No inputs reported by this display.');
+ showRules();
+}
+function loadInputChoices(fresh){
+ if(inputChoicesPending)return fresh?inputChoicesPending.then(function(){return loadInputChoices()}):inputChoicesPending;
+ var generation=inputChoicesGeneration;
+ inputChoicesPending=api('/inputs').then(function(d){if(!Array.isArray(d.items))throw Error('Input list unreadable');if(generation!==inputChoicesGeneration)return d;inputChoices=d;inputChoices.error=null;updateInputKeyChoices();if(tvSettingsData)renderTVSettings();return d;}).catch(function(e){if(generation!==inputChoicesGeneration)return null;inputChoices={items:[],currentSourceType:null,error:e.message};updateInputKeyChoices();if(tvSettingsData)renderTVSettings();return null;}).finally(function(){inputChoicesPending=null});
+ return inputChoicesPending;
+}
+function renderInputChoices(){
+ var d=inputChoices,items=d.items||[],current=items.filter(function(x){return x.sourceType===d.currentSourceType})[0];
+ var body=d.error?'<p class="notice">Could not read inputs: '+esc(d.error)+'</p>':!items.length?'<p class="notice">No inputs reported yet.</p>':'<p class="notice">Current input: '+esc(current?current.label:'Unknown')+'</p><div class="row">'+items.map(function(x){return '<button data-input-source="'+x.sourceType+'" aria-pressed="'+(x.sourceType===d.currentSourceType?'true':'false')+'" '+(inputSelectionBusy?'disabled':'')+'>'+esc(x.label)+'</button>'}).join('')+'</div>';
+ return '<div class="panel"><h2>Inputs</h2>'+body+'<div class="row"><button data-refresh-inputs '+(inputSelectionBusy?'disabled':'')+'>Refresh inputs</button></div></div>';
+}
+function selectInputChoice(type,button){
+ if(inputSelectionBusy)return Promise.resolve(false);
+ var item=(inputChoices.items||[]).filter(function(x){return x.sourceType===type})[0];if(!item){say('That input is no longer available. Refresh inputs.');return Promise.resolve(false)}
+ inputSelectionBusy=true;inputChoicesGeneration++;
+ return runUiOperation('settings','Switch input',item.label,button,function(mark){renderTVSettings();return api('/inputs',{sourceType:type}).then(function(d){if(d.currentSourceType!==type)throw Error('Selected input was not confirmed');inputChoices.currentSourceType=type;var message=item.label+' selected.';mark(message,'Checked on the TV');return {resultLabel:'Checked on the TV',message:message}});}).finally(function(){inputSelectionBusy=false;return loadInputChoices(true)});
+}
 var componentAvailability=${componentAvailability.toString()},verifiedDisableIds=${JSON.stringify(verifiedDisableIds)};
 function depList(list){return !list?'Unknown':!list.length?'None declared':list.map(function(d){return '<div class="deps">'+esc(d.packageId)+'<small>'+esc(d.type)+(d.version?' · version '+esc(d.version):'')+'</small></div>'}).join('')}
 function commandButton(id,label,reason,primary){return '<div class="drawer-command"><button id="'+id+'"'+(primary?' class="primary"':'')+(reason?' disabled':'')+' aria-describedby="'+id+'Reason"'+'>'+label+'</button>'+'<p id="'+id+'Reason" class="muted"'+(reason?'':' hidden')+'>'+esc(reason||'')+'</p>'+'</div>';}
@@ -528,7 +603,7 @@ function detailMarkup(a){
  var cap=componentAvailability(a,inventory,verifiedDisableIds),u=usage([a]);
  var stopReason=cap.flags.reason||(!u.known?'Process state is unavailable. Refresh state to check it.':!u.count?'No linked processes in the latest sample.':'');
  return '<button id="closeDetail">Close ×</button>'+icon(a)+'<h2>'+esc(a.name||a.appId)+'</h2><code>'+esc(a.appId)+'</code>'+'<div class="drawer-about">'+(a.purpose?'<p>'+esc(a.purpose)+'</p>':'')+'<div class="row">'+roleChip(a.role)+'<span class="muted">'+esc(areaLabels[a.area]||'')+'</span></div>'+((a.startsOn||[]).length?'<p class="notice">The firmware starts it on '+esc(a.startsOn.join(' and '))+'s. Disable it to block those launches.</p>':'')+((a.access||[]).length?'<p class="notice">May use: '+esc(a.access.join(', '))+'.</p>':'')+(Array.isArray(a.referencedBy)?(a.referencedBy.length?'<details><summary>Mentioned by '+a.referencedBy.length+' other package'+(a.referencedBy.length===1?'':'s')+'</summary><p class="notice">These packages mention this one. Dependencies are listed separately.</p><ul class="member-list">'+a.referencedBy.map(function(r){return '<li><span class="small-mono">'+esc(r)+'</span></li>'}).join('')+'</ul></details>':'<p class="notice">No other package in this firmware names it.</p>'):'')+'</div>'+
- '<div class="drawer-state"><span>App state <strong id="componentAppState">'+groupTag({members:[a]})+'</strong></span><span>Processes <span id="componentRuntime">'+runtimeTag([a])+'</span></span></div>'+
+ '<div class="drawer-state"><span>App state <strong id="componentAppState">'+groupTag({members:[a]})+'</strong></span><span>Processes <span id="componentRuntime">'+runtimeTag(u)+'</span></span></div>'+
  '<div class="component-tools"><h3>Actions</h3><div class="drawer-actions">'+commandButton('launchApp','Open app',cap.launch.reason,true)+commandButton('toggleApp',a.disabled?'Enable':'Disable',cap.toggle.reason)+commandButton('stopComponent','Stop now',stopReason)+commandButton('uninstallComponent','Uninstall package',cap.uninstall.reason)+'</div>'+
  '<div id="componentConfirmation" class="component-confirmation" hidden></div><p id="componentProgress" class="notice" role="status" aria-live="polite"></p><p id="componentUsage" class="notice">'+(u.known?u.count+' linked processes':'Process state unknown')+' · CPU '+number(u.cpu)+(u.cpu==null?'':'%')+' · RSS '+memory(u.rss)+'. RSS includes shared RAM.</p>'+
  '<h3>Startup</h3><label class="switch"><input type="checkbox" role="switch" id="bootFlag" '+(a.onboot?'checked':'')+' '+(!cap.flags.allowed||a.onboot==null?'disabled':'')+'><span>Start at boot'+(a.onboot==null?' · Unknown':'')+'</span></label><label class="switch"><input type="checkbox" role="switch" id="restartFlag" '+(a.autorestart?'checked':'')+' '+(!cap.flags.allowed||a.autorestart==null?'disabled':'')+'><span>Restart automatically'+(a.autorestart==null?' · Unknown':'')+'</span></label><p class="muted">'+esc(cap.flags.reason||'Startup settings are saved separately. Other components can start the app.')+'</p>'+quickNote(a)+'<button id="refreshDetail">Refresh state</button></div>'+
@@ -559,56 +634,203 @@ function syncOverlayBackground(){
 function closeDetail(){
  $('detail').hidden=true;$('overlay').hidden=true;syncOverlayBackground();
  if(closeFocus&&closeFocus.isConnected)closeFocus.focus();else $('pageHeading').focus();
+ closeFocus=null;
 }
 $('overlay').onclick=closeDetail;document.addEventListener('keydown',function(e){if($('detail').hidden)return;if(e.key==='Escape'){e.preventDefault();closeDetail();return}containFocus($('detail'),e)});
-$('appGrid').onclick=function(e){var b=e.target.closest('[data-app]');if(b)detail(b.dataset.app)};$('search').oninput=render;$('category').onchange=render;$('refresh').onclick=function(){loadApps(true)};
+$('search').oninput=render;$('category').onchange=render;$('refresh').onclick=function(){loadApps(true)};
 function showRules(){renderMqttRules();
  var lock='<svg class="lock-icon" viewBox="0 0 24 24" role="img" aria-label="Locked"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg>';
  var held=reservedKeys.map(function(k){return '<div class="rule rule-locked" data-held="'+esc(k.code)+'"><div>'+lock+' '+(k.icon?remoteKey(k.icon,k.label)+' ':'')+'Key <code>'+esc(k.code)+'</code> ('+esc(k.label)+') → '+esc(k.name)+' <span class="muted">Vetro UI'+(k.live?'':' · waits for a launcher')+'</span></div><button data-open-ui="osd">Open Vetro UI</button></div>'}).join('');
- var mine=rules.map(function(r){var a=r.actions[0],name=a.type==='launch'?appLabel(inventory.find(function(x){return x.appId===a.appId})||{appId:a.appId}):a.type==='key'?(SEND_KEY_LABELS[a.key]||a.key)+' key':a.type;var over=r.enabled&&r.trigger.type==='physical'&&reservedKeys.some(function(k){return k.live&&k.code===String(r.trigger.value)});var tk=!over&&remapTuner&&r.enabled&&r.trigger.type==='physical'?UI_TUNER_KEYS.filter(function(k){return k.code===String(r.trigger.value)})[0]:null;return '<div class="rule"><div>'+(r.trigger.type==='physical'?'Key <code>'+esc(r.trigger.value)+'</code>':'<code>'+esc(r.trigger.type)+' / '+esc(r.trigger.value)+'</code>')+' → '+esc(name)+' <span class="muted">'+(r.enabled?'':'(off)')+'</span>'+(over?' <span class="tag">Overridden by Vetro UI</span>':'')+(tk?' <span class="tag">Live TV does not get '+esc(tk.label)+'</span>':'')+'</div><button class="danger" data-delete="'+esc(r.id)+'">Delete shortcut</button></div>'}).join('');
- $('rules').innerHTML=held||mine?held+mine:'No shortcuts yet. Capture a key and choose what it does.'}
+ var mine=pressOrder(rules).map(function(r){var a=r.actions[0],name=a.type==='launch'?appLabel(inventory.find(function(x){return x.appId===a.appId})||{appId:a.appId}):a.type==='key'?inputKeyLabel(a.key):a.type==='screenoff'?'Turn off screen':a.type==='none'?'Nothing (key off)':a.type;var over=r.enabled&&r.trigger.type==='physical'&&reservedKeys.some(function(k){return k.live&&k.code===String(r.trigger.value)});var tk=!over&&remapTuner&&r.enabled&&r.trigger.type==='physical'?UI_TUNER_KEYS.filter(function(k){return k.code===String(r.trigger.value)})[0]:null;var gest=PRESS_NAMES[r.trigger.type]&&r.trigger.type!=='physical';return '<div class="rule"><div>'+(r.trigger.type==='physical'||gest?'Key <code>'+esc(r.trigger.value)+'</code>'+pressLabel(r):'<code>'+esc(r.trigger.type)+' / '+esc(r.trigger.value)+'</code>')+' → '+esc(name)+whenTag(r)+pressTags(r)+' <span class="muted">'+(r.enabled?'':'(off)')+'</span>'+(over?' <span class="tag">Overridden by Vetro UI</span>':'')+(tk?' <span class="tag">Live TV does not get '+esc(tk.label)+'</span>':'')+'</div><button class="danger" data-delete="'+esc(r.id)+'"'+(gest?' aria-label="Delete shortcut: '+esc(PRESS_NAMES[r.trigger.type])+' of key '+esc(r.trigger.value)+'"':'')+'>Delete shortcut</button></div>'}).join('');
+ $('rules').innerHTML=held||mine?held+mine:'No shortcuts yet. Capture a key and choose what it does.';syncPress()}
 function loadRules(){return api('/remap').then(function(d){if(!Array.isArray(d.rules))throw Error('Shortcut list unreadable');rules=d.rules;reservedKeys=Array.isArray(d.reserved)?d.reserved:[];remapTuner=!!(d.tuner&&d.tuner.enabled);showRules()}).catch(function(e){$('rules').textContent='Could not read the saved shortcuts: '+e.message})}
-$('rules').onclick=function(e){if(e.target.dataset.openUi!=null)return switchPanel(e.target.dataset.openUi);var id=e.target.dataset.delete;if(!id)return;return saveRuleSet(rules.filter(function(r){return r.id!==id}),'Delete shortcut',e.target)};
-$('ruleAction').onchange=function(){$('targetAppField').hidden=this.value!=='launch';$('targetKeyField').hidden=this.value!=='key'};
-$('saveRule').onclick=function(){var code=$('inputCode').value,sends=$('ruleAction').value==='key',id=sends?$('targetKey').value:$('targetApp').value;if(!KEY_CODE_RE.test(code)||+code>767||!id){say('Enter a key code from 0 to 767 and select '+(sends?'a key to send.':'an app.'));return}code=String(+code);var held=reservedKeys.filter(function(k){return k.code===code})[0];if(held&&!confirm('Key '+code+' ('+held.label+') is used by Vetro UI ('+held.name+'). Vetro UI comes first: this shortcut will not run while the '+held.name.toLowerCase()+' is on. Save it anyway?'))return;var tkey=remapTuner?UI_TUNER_KEYS.filter(function(k){return k.code===code})[0]:null;if(tkey&&!confirm('Key '+code+' is '+tkey.label+' for Vetro’s live TV. With this shortcut the key '+(sends?'sends '+SEND_KEY_LABELS[id]:'opens the app')+' and never reaches the tuner. Save it anyway?'))return;var next=rules.filter(function(r){return !(r.trigger.type==='physical'&&r.trigger.value===code)});next.push({id:'physical_'+code,enabled:true,trigger:{type:'physical',value:code},actions:[sends?{type:'key',key:id}:{type:'launch',appId:id}]});return saveRuleSet(next,'Save shortcut',this)};
-function policy(mode,device){return runUiOperation('rules',mode==='off'?'Stop interception':mode==='observe'?'Listen to remote':'Remote interception','Physical remote',mode==='observe'?$('observe'):$('filter'),function(mark){return api('/input',{device:device||$('device').value,mode:mode}).then(function(d){var p=d.status&&d.status.policy;if(!p||p.mode!==mode)throw Error('Remote mode not confirmed');lastSeq=0;pollInput();return {state:mode!=='off'&&!p.connected?'warning':'success',resultLabel:'State read',message:mode==='off'?'Interception stopped. Remote keys work normally.':!p.connected?'Mode requested. Check the device connection before testing keys.':mode==='observe'?'Listening. Keys work normally. Press a remote key to test.':'Interception on. Test a saved shortcut. This setting survives a restart.'}})})}
+$('rules').onclick=function(e){if(e.target.dataset.openUi!=null)return switchPanel(e.target.dataset.openUi);var id=e.target.dataset.delete;if(!id)return;var gone=rules.filter(function(r){return r.id===id})[0],next=rules.filter(function(r){return r.id!==id});
+ // A Double press or a Hold needs its key's Single press: deleting the last one asks first and deletes them with it, never one without telling.
+ if(gone&&gone.trigger.type==='physical'&&!next.some(function(r){return r.trigger.type==='physical'&&r.trigger.value===gone.trigger.value})){var with_=pressesOf(gone.trigger.value);if(with_.length){if(!confirm('Key '+gone.trigger.value+' also has '+with_.map(function(r){return 'a '+PRESS_NAMES[r.trigger.type]}).join(' and ')+'. '+(with_.length===1?'It works':'They work')+' only with the Single press, so '+(with_.length===1?'it is':'they are')+' deleted too. Delete '+(with_.length===1?'both':'all of them')+'?'))return;next=next.filter(function(r){return with_.indexOf(r)<0})}}
+ return saveRuleSet(next,'Delete shortcut',e.target)};
+// The Double press and Hold rules of a key, and the list with each one right after its key's Single press.
+function pressesOf(code,list){
+ var matches=(list||rules).filter(function(rule){return (rule.trigger.type==='double'||rule.trigger.type==='hold')&&rule.trigger.value===code});
+ return matches.sort(function(left,right){return (left.trigger.type==='hold')-(right.trigger.type==='hold')})}
+function pressOrder(list){var out=[];list.forEach(function(r){var g=r.trigger.type==='double'||r.trigger.type==='hold';if(g&&list.some(function(p){return p.trigger.type==='physical'&&p.trigger.value===r.trigger.value}))return;out.push(r);if(r.trigger.type==='physical'&&out.filter(function(p){return p.trigger.type==='physical'&&p.trigger.value===r.trigger.value}).length===1)pressesOf(r.trigger.value,list).forEach(function(gesture){out.push(gesture)})});return out}
+function pressLabel(r){return r.trigger.type!=='physical'||pressesOf(r.trigger.value).length?' · '+esc(PRESS_NAMES[r.trigger.type]):''}
+// Where the wait shows: on a Single press that now runs later because its key has a Double press (on) or a Hold (on).
+function pressTags(rule){if(rule.trigger.type!=='physical'||!rule.enabled)return '';var active=pressesOf(rule.trigger.value).filter(function(gesture){return gesture.enabled});if(!active.length)return '';return active.some(function(gesture){return gesture.trigger.type==='double'})?' <span class="tag">Waits '+PRESS.doubleMs/1000+' s for a second press</span>':' <span class="tag">Runs when you let go</span>'}
+function pressKey(code){return PRESS.keys.filter(function(k){return k.code===String(+code)})[0]||null}
+function pressChoice(){return $('pressField').hidden?'physical':$('rulePress').value}
+// The Press choice shows only for the app keys; what it says depends on the choice and on the key's saved shortcuts.
+// Another key starts again from Single press; Do nothing is offered for a Single press only.
+var pressCode=null;
+function syncPress(){var code=$('inputCode').value,key=KEY_CODE_RE.test(code)?pressKey(code):null;$('pressField').hidden=!key;if(!key||key.code!==pressCode)$('rulePress').value='physical';pressCode=key&&key.code;var p=pressChoice(),note='';
+ $('ruleActionNone').disabled=p!=='physical';if(p!=='physical'&&$('ruleAction').value==='none'){$('ruleAction').value='launch';$('ruleAction').onchange.call($('ruleAction'))}
+ if(key){code=key.code;var hasSingle=rules.some(function(r){return r.trigger.type==='physical'&&r.trigger.value===code&&r.enabled}),first=hasSingle?'':' Save a Single press shortcut on this key first: a Double press or a Hold adds to it.';
+  if(p==='double')note='Press '+key.label+' twice quickly. While a Double press is saved, a single press of the key runs '+PRESS.doubleMs/1000+' s after you let go, to see if a second press follows.'+first;
+  else if(p==='hold')note='Hold '+key.label+' for '+PRESS.holdMs/1000+' s. Requires a remote that reports when you release the key.'+first;
+  else if(pressesOf(code).some(function(r){return r.enabled&&r.trigger.type==='double'}))note='This key has a Double press, so its single press runs '+PRESS.doubleMs/1000+' s after you let go.'}
+ $('pressNote').textContent=note;$('pressNote').hidden=!note}
+$('inputCode').oninput=syncPress;$('rulePress').onchange=syncPress;
+function saveGesture(code,press,kind,id,button){
+ if(kind==='none'){say('Do nothing is only for a Single press.');return}
+ if(!rules.some(function(r){return r.trigger.type==='physical'&&r.trigger.value===code&&r.enabled})){say('Save a Single press shortcut on key '+code+' first: a '+PRESS_NAMES[press]+' adds to it.');return}
+ var next=rules.filter(function(r){return !(r.trigger.type===press&&r.trigger.value===code)});
+ next.push({id:press+'_'+code,enabled:true,trigger:{type:press,value:code},actions:[kind==='screenoff'?{type:'screenoff'}:kind==='key'?{type:'key',key:id}:{type:'launch',appId:id}].concat($('ruleWhen').value?[{type:'when',screen:$('ruleWhen').value}]:[])});
+ return saveRuleSet(next,'Save '+PRESS_NAMES[press],button).then(function(ok){if(ok){$('rulePress').value='physical';syncPress()}return ok})}
+function ruleGuard(r){var g=(r.actions||[]).filter(function(a){return a.type==='when'})[0];return g?g.screen:null}
+function whenTag(r){var g=ruleGuard(r);return g?' <span class="tag">Only when the screen is '+esc(g)+'</span>':''}
+$('ruleWhen').onchange=function(){$('ruleWhenNote').hidden=this.value!=='off'};
+$('showHiddenApps').onchange=fillAppPickers;
+$('ruleAction').onchange=function(){$('targetAppField').hidden=$('hiddenAppsField').hidden=this.value!=='launch';$('targetKeyField').hidden=this.value!=='key';$('screenOffNote').hidden=this.value!=='screenoff';$('blockNote').hidden=this.value!=='none';$('ruleWhenField').hidden=this.value==='none';if(this.value==='none')$('ruleWhen').value=''};
+$('saveRule').onclick=function(){var code=$('inputCode').value,kind=$('ruleAction').value,sends=kind==='key',off=kind==='screenoff',none=kind==='none',id=none?'none':off?'screenoff':sends?$('targetKey').value:$('targetApp').value;if(!KEY_CODE_RE.test(code)||+code>767||!id){say('Enter a key code from 0 to 767 and select '+(sends?'a key to send.':'an app.'));return}code=String(+code);var press=pressChoice();if(press!=='physical')return saveGesture(code,press,kind,id,this);var held=reservedKeys.filter(function(k){return k.code===code})[0];if(held&&!confirm('Key '+code+' ('+held.label+') is used by Vetro UI ('+held.name+'). Vetro UI comes first: this shortcut will not run while the '+held.name.toLowerCase()+' is on. Save it anyway?'))return;var tkey=remapTuner?UI_TUNER_KEYS.filter(function(k){return k.code===code})[0]:null;if(tkey&&!confirm('Key '+code+' is '+tkey.label+' for Vetro’s live TV. With this shortcut the key '+(none?'does nothing':off?'turns the screen off':sends?'sends '+SEND_KEY_LABELS[id]:'opens the app')+' and never reaches the tuner. Save it anyway?'))return;var next=rules.filter(function(r){return !(r.trigger.type==='physical'&&r.trigger.value===code)});next.push({id:'physical_'+code,enabled:true,trigger:{type:'physical',value:code},actions:[none?{type:'none'}:off?{type:'screenoff'}:sends?{type:'key',key:id}:{type:'launch',appId:id}].concat(!none&&$('ruleWhen').value?[{type:'when',screen:$('ruleWhen').value}]:[])});return saveRuleSet(next,'Save shortcut',this)};
+function policy(mode,device){return runUiOperation('rules',mode==='off'?'Stop interception':mode==='observe'?'Listen to remote':'Remote interception','Physical remote',mode==='observe'?$('observe'):$('filter'),function(mark){return api('/input',{device:device||$('device').value,mode:mode}).then(function(d){var p=d.status&&d.status.policy;if(!p||p.mode!==mode)throw Error('Remote mode not confirmed');lastSeq=0;pollInput();return {state:mode!=='off'&&(!p.connected||d.status.error)?'warning':'success',resultLabel:'Checked on the TV',message:mode==='off'?'Interception stopped. Remote keys work normally.':!p.connected?'Mode requested. Check the device connection before testing keys.':d.status.error?'Connected, but some remotes failed: '+d.status.error:mode==='observe'?'Listening. Keys work normally. Press a remote key to test.':'Interception on. Test a saved shortcut. This setting survives a restart.'}})})}
 // Stopping capture returns to the saved choice: mode off would also save interception as off.
 function listenStopBody(){var pref=inputPreferenceState;return pref&&pref.enabled&&(pref.node||pref.device)?{device:pref.node||pref.device,mode:'filter'}:{device:$('device').value,mode:'off'}}
 $('observe').onclick=function(){if(!inputListening)return policy('observe');var b=listenStopBody();return policy(b.mode,b.device)};$('filter').onchange=function(){if(!this.checked&&reservedKeys.some(function(k){return k.live})&&!confirm('The volume bar or the 123 pad of Vetro UI use the remote interception. Without it Vol, Mute and 123 go back to Samsung’s own bar and pad. Turn it off anyway?')){this.checked=true;return}return policy(this.checked?'filter':'off').then(function(){return pollInput()})};
 // Listening pauses the remote interception (and with it Vetro UI's Volume bar and 123 pad): it ends by itself after LIVE_MS, and when the page goes away.
-var polling=false,inputListening=false,inputPreferenceState=null,listenSince=0;function pollInput(){if(polling)return;polling=true;return api('/input').then(function(d){var value=$('device').value, options=d.devices.filter(function(x){return x.selectable});if(options.map(function(x){return x.node}).join('|')!==lastDevice){lastDevice=options.map(function(x){return x.node}).join('|');$('device').innerHTML=options.length?'<option value="auto">Detect automatically (listen only)</option>'+options.map(function(x){return '<option value="'+esc(x.node)+'">'+esc(x.name)+' · '+esc(x.node)+'</option>'}).join(''):'<option value="">No compatible device</option>';if(options.some(function(x){return x.node===value}))$('device').value=value}var p=d.status.policy;inputListening=p.mode==='observe';listenSince=inputListening?listenSince||Date.now():0;inputPreferenceState=d.status.preference||null;$('observe').textContent=inputListening?'Stop listening':'Start listening';if(!uiOperationBusy.rules)$('filter').checked=d.status.preference?d.status.preference.enabled:p.mode==='filter';if(p.node&&options.some(function(x){return x.node===p.node}))$('device').value=p.node;$('inputStatus').textContent=d.error||d.status.error|| (p.mode==='off'?(d.status.preference&&d.status.preference.enabled?'Interception enabled · waiting for remote':'Interception off'):(p.mode==='observe'?'Listening':'Interception')+' · '+p.device+(p.connected?' · connected':' · connecting…'));var down=d.status.events.filter(function(e){return e.action==='down'}), event=down[down.length-1];if(event&&event.node+':'+event.sequence!==lastSeq){lastSeq=event.node+':'+event.sequence;$('device').value=event.node;$('keyEvent').textContent=(event.key||'Key')+' · '+event.code;$('keyEvent').className='has-key';$('inputCode').value=event.code}}).catch(function(e){$('inputStatus').textContent=e.message}).finally(function(){polling=false})}
+var polling=false,inputListening=false,inputPreferenceState=null,listenSince=0;function pollInput(){if(polling)return;polling=true;return api('/input').then(function(d){var value=$('device').value, options=d.devices.filter(function(x){return x.selectable});if(options.map(function(x){return x.node}).join('|')!==lastDevice){lastDevice=options.map(function(x){return x.node}).join('|');$('device').innerHTML=options.length?'<option value="auto">Detect automatically (listen only)</option>'+options.map(function(x){return '<option value="'+esc(x.node)+'">'+esc(x.name)+' · '+esc(x.node)+'</option>'}).join(''):'<option value="">No compatible device</option>';if(options.some(function(x){return x.node===value}))$('device').value=value}var p=d.status.policy;inputListening=p.mode==='observe';listenSince=inputListening?listenSince||Date.now():0;inputPreferenceState=d.status.preference||null;$('observe').textContent=inputListening?'Stop listening':'Start listening';if(!uiOperationBusy.rules)$('filter').checked=d.status.preference?d.status.preference.enabled:p.mode==='filter';if(p.node&&options.some(function(x){return x.node===p.node}))$('device').value=p.node;$('inputStatus').textContent=d.error||d.status.error|| (p.mode==='off'?(d.status.preference&&d.status.preference.enabled?'Interception enabled · waiting for remote':'Interception off'):(p.mode==='observe'?'Listening':'Interception')+' · '+(p.device==='all'?'all remotes'+(p.nodes&&p.nodes.length?' ('+p.nodes.length+(p.nodes.length===1?' input)':' inputs)'):''):p.device)+(p.connected?' · connected':' · connecting…'));var down=d.status.events.filter(function(e){return e.action==='down'}), event=down[down.length-1];if(event&&event.node+':'+event.sequence!==lastSeq){lastSeq=event.node+':'+event.sequence;$('device').value=event.node;$('keyEvent').textContent=(event.key||'Key')+' · '+event.code;$('keyEvent').className='has-key';$('inputCode').value=event.code;syncPress()}}).catch(function(e){$('inputStatus').textContent=e.message}).finally(function(){polling=false})}
 function k(key){api('/control',{key:key}).catch(function(e){say(e.message)})}
-function setConnection(on){var c=$('connection');c.textContent=on?'Connected':'Not connected';c.className=on?'is-on':''}
-var statusRead=api('/status').then(function(d){if(d.app&&d.app.version)$('appVersion').textContent='Vetro '+d.app.version;setConnection(!!(d.agent&&d.agent.connected));
+// The sidebar says something only when something is wrong: nothing while root is connected or on an app-only install.
+// blocked: the TV's firmware refuses the way Vetro gets root (1722.x, 1740.x), so "Root not connected" would suggest it may still come.
+// blocked is 'unsupported' when the firmware has no route at all, 'failed' when a route was tried and lost.
+function setConnection(on,rootExpected,blocked){var c=$('connection');c.textContent=on||rootExpected===false?'':blocked==='unsupported'?'Root not supported on this firmware':blocked==='failed'?'Root failed on this TV':rootExpected?'Root not connected':'Service not reachable';c.hidden=!c.textContent}
+// Whether this TV needs the companion TPK at all, and what to do about it: the chip says only that root is off, which leaves
+// the one question the reports keep asking (does this firmware need the package?) to a guess. The prose is set as text, so a
+// firmware string cannot become markup; the steps are fixed HTML that never holds a TV value.
+function renderRootNote(d){
+ var note=$('rootNote'),title=$('rootNoteTitle'),body=$('rootNoteText'),steps=$('rootNoteSteps');
+ if(!note||!title||!body||!steps)return;
+ var connected=!!(d&&d.agent&&d.agent.connected),root=(d&&d.rooting)||{},det=(d&&d.rootBackendDetection)||{},companion=(d&&d.companion)||{};
+ var installed=companion.installed===true?true:companion.installed===false?false:null;
+ var backend=root.backend||null,code=root.failure&&root.failure.code?String(root.failure.code):null,declined=det.declined||null,tizen=det.platformVersion?String(det.platformVersion):null;
+ function show(cls,heading,text,list){
+  note.className='panel root-note '+cls;title.textContent=heading;body.textContent=text;
+  steps.innerHTML=list&&list.length?'<ol>'+list.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ol>':'';note.hidden=false;
+ }
+ var open=['Open <strong>Vetro Root Companion</strong> on the TV and leave it open: its screen says what happened, and it serves one file with everything in it.',
+  'Only if its screen says COLD REBOOT REQUIRED: unplug the TV from the wall for 10 seconds. A normal restart is not enough.',
+  'Open Vetro and wait a minute. If this card is still yellow, send the report: About, then Add your TV.'];
+ var install=['Open Apps2Samsung, search for <strong>Vetro Root Companion</strong> and download and install it from the catalog. Apps2Samsung handles the certificate, signing and installation.'].concat(open);
+ var installOrOpen=['If it is not installed, open Apps2Samsung, search for <strong>Vetro Root Companion</strong> and download and install it from the catalog. If it is already installed, skip this step. Apps2Samsung handles the certificate, signing and installation.'].concat(open);
+ var failure=['Open <strong>Vetro Root Companion</strong> on the TV and read the line under NEXT: it names the step that stopped.',
+  'Download the file from that same screen, while it is open: it is called <code>bundle.zip</code>, and the <code>[!!]</code> line carries the reason.',
+  'Send it to Vetro: About, then Add your TV (or the Discord link there). The file also carries the firmware, the mapping attempts and the firmware key.'];
+ var routeSteps=['Turn Developer Mode on (Apps &gt; 12345) and set Host PC IP to the address of this dashboard.','Open Vetro and wait for Root: connected.','If it stays off, download the diagnostics and send them: About, then Add your TV. The Platform section names the stage that failed.'];
+ var companionName=companion.label?String(companion.label):(companion.variant==='restore'?'Vetro Root Companion Restore':'Vetro Root Companion');
+ var seen=companion.stale?'The last TV inventory saw '+companionName+' installed':companionName+' is installed';
+ var noReinstall=companion.stale?'If it is still installed, do not install it again.':'Do not install it again.';
+ if(d&&d.mode==='app-only'){note.hidden=true;return}
+ if(backend==='physmap'){
+  if(connected&&companion.variant==='restore')return show('ok','Root: connected; Restore is not the install Companion','Root is connected. '+(companion.stale?'The last app inventory identified':'The TV app inventory identifies')+' '+companionName+', not the install Companion. No further install is needed while root is connected.');
+  if(connected&&installed===true)return show('ok','Root: active through the companion TPK','The companion route has a connected uid 0 agent. This TV needs no further install.');
+  if(connected)return show('ok','Root: active through the companion route','The companion route has a connected uid 0 agent. The package variant is not confirmed; no further install is needed while root is connected.');
+  if(installed===true){
+   if(code)return show('need',companion.stale?'Root: Companion root is not connected':'Root: Companion is installed, but root is not connected',seen+'. '+noReinstall+' Last failure: '+code+'. Its own screen says which step stopped; the report is what we need.',failure);
+   return show('need',companion.stale?'Root: waiting for Vetro Root Companion':'Root: Companion is installed, waiting for it',seen+', but its agent is not connected yet. '+noReinstall+' Open it and follow NEXT; a cold reboot is needed only when that screen explicitly asks for it.',open);
+  }
+  if(code)return show('need','Root: the companion route did not connect',
+   'Vetro selected Vetro Root Companion, but '+(companion.variant==='restore'?'the TV app inventory identifies '+companionName+', not the install Companion':'the current package inventory has not confirmed it is installed')+'. If you already installed the install Companion, open it and read NEXT; otherwise use Apps2Samsung. Last failure: '+code+'.',
+   ['If it is not installed, open Apps2Samsung, search for <strong>Vetro Root Companion</strong> and download and install it from the catalog. If it is already installed, skip this step.'].concat(failure));
+  if(installed===false)return show('need','Root: this TV needs Vetro Root Companion',
+   'This firmware has no SDB route, so root comes from Vetro Root Companion'+(tizen?' (Tizen '+tizen+')':'')+'. '+(companion.variant==='restore'?'The TV app inventory identifies '+companionName+', not the install Companion.':'The current package inventory does not show it.')+' The service can only wait for it.',install);
+  return show('need','Root: this TV needs Vetro Root Companion',
+   'This firmware has no SDB route, so root comes from Vetro Root Companion'+(tizen?' (Tizen '+tizen+')':'')+'. '+(companion.variant==='restore'?'The last app inventory identified '+companionName+', not the install Companion. If the install Companion is absent, install it from Apps2Samsung; do not use Restore for root.':'If it is already installed, open it; otherwise install it from Apps2Samsung.')+' The service is waiting for its agent.',installOrOpen);
+ }
+ if(backend==='vddebugmenu'||backend==='sdb-archive'){
+  var debug=backend==='vddebugmenu',route=debug?'debug menu':'SDB';
+  if(installed===true){
+   // This route never reads the companion package: root comes from SDB or the debug menu, and the package changes nothing
+   // here. So an install of it is not a step to take and not evidence to read: the card ignores it and says to remove it,
+   // which is the instruction it was missing. The removal is the TV's own: the package is not removed from inside Vetro.
+   // The steps name the app in prose only, so no TV value reaches the fixed markup.
+   var removeSteps=['On the TV, open <strong>Apps</strong>, go to the settings icon of the Apps screen, select the Companion app and choose <strong>Delete</strong>. Menu names vary by model and year.',
+    'If that menu does not offer Delete, use <strong>Apps2Samsung</strong>: its desktop and Android apps list the installed apps and can remove them from there.',
+    'Open Vetro again. The Companion plays no part in this route, so root works the same with it gone.'],
+    removal=companion.stale?'If it is still on the TV, it can be removed':'It can be removed';
+   if(connected)return show('ok','Root: connected; Companion is not needed','Root is connected through the '+route+' route, which does not use Vetro Root Companion. '+seen+'. '+removal+' from the TV’s Apps screen, and root stays as it is.');
+   return show('need','Root: Companion is not needed on the '+route+' route',
+    (companion.stale?'The last TV inventory saw '+companionName+' installed':'The app inventory shows '+companionName+' installed')+', but this TV does not need it: root on this TV comes from the '+route+' route, which ignores the package.'+(code?' Last failure: '+code+'.':'')+(companion.stale?' If it is still on the TV, remove it with the steps below, then fix the route.':' Remove it with the steps below, then fix the route.'),
+    removeSteps.concat(routeSteps));
+  }
+  if(connected)return show('ok','Root: active through the '+route,debug?'No TPK on this firmware: the debug menu started the agent.':'No TPK on this firmware: the agent was started over SDB.');
+  var why=debug?(declined==='platform-unknown'?'The Tizen version could not be read, and Vetro does not try that menu on a guess.'
+   :declined==='platform-outside-window'?'The Tizen version is outside 6 to 9, the range where that menu exists.'
+   :declined==='not-archive'?'The debug menu is not the fallback of the backend in use.'
+   :declined==='already-tried'?'The debug menu was tried once already in this session.':'This firmware uses the debug-menu route, so there is no package to install.')
+   :'This firmware uses the SDB route, so there is no package to install.';
+  return show('need','Root: no TPK on this firmware, '+route+' is used here',why+(code?' Last failure: '+code+'.':''),routeSteps);
+ }
+ if(installed===true){
+  if(connected)return show('ok','Root: connected; no Companion install needed','Root is connected. '+seen+'. No further install is needed; the route used for this connection is not identified.');
+  return show('need',companion.stale?'Root: route unknown; Companion was previously seen':'Root: route unknown; Companion is already installed',seen+'. Vetro cannot yet identify the root route. '+(companion.stale?'If it is still installed, do not reinstall Companion while it checks.':'Do not reinstall Companion while it checks.')+' Download the diagnostics and send them: About, then Add your TV.',['Open Vetro and wait for the root route to be identified.','Download the diagnostics and send them: About, then Add your TV.']);
+ }
+ note.hidden=true;
+}
+// The status read and the slow refresh of this note share one path, so the card cannot disagree with the chip.
+function applyStatus(d){setConnection(!!(d&&d.agent&&d.agent.connected),!!d&&d.mode!=='app-only',!!d&&(d.rooting&&d.rooting.failure&&d.rooting.failure.code?(String(d.rooting.failure.code)==='platformUnsupported'?'unsupported':(String(d.rooting.phase||'')==='retrying'?null:'failed')):null));if(d&&d.app&&d.app.version)$('appVersion').textContent='Vetro '+d.app.version;renderRootNote(d)}
+var statusRead=api('/status').then(function(d){applyStatus(d);
  // Whether the root agent is up: the Quick settings wins need it (without it /wins answers 503), and the firmware card then says what still works.
  quickData.root=!!(d.agent&&d.agent.connected);if(!quickData.root)renderQuick()}).catch(function(){setConnection(false)});
+// Keep reading while the card is visible: a green card can become yellow when an agent disconnects.
+setInterval(function(){var n=$('rootNote');if(document.hidden||!n||n.hidden)return;api('/status').then(applyStatus).catch(function(){})},20000);
 
 var categories={user:'User apps',media:'Media',ads:'Advertising / viewing recognition',privacy:'Privacy',voice:'Voice assistants',connectivity:'Connectivity',hotel:'Hotel / retail',system:'System',protected:'Protected',other:'Other'};
 var origins={installed:'Installed',preinstalled:'Preinstalled',system:'System',unknown:'Unknown'};
 var areaLabels=${JSON.stringify(require('./app-catalog.js').AREAS)},roleLabels=${JSON.stringify(Object.assign({},require('./app-catalog.js').ROLES,{unused:''}))},roleFilter='all';
-var processData=null,processAt=0,sampleFetching=false,sampleFailedAt=0;var inventoryNeedsRefresh=false;var currentPanel='quick',liveUntil=0,liveData=null,histCpu=[],histRam=[],monitorBusy=false,bootData=null,bootMode='apps';
+var processesByApp=new Map(),processData=null,processAt=0,sampleFetching=false,sampleFailedAt=0;var inventoryNeedsRefresh=false;var currentPanel='quick',liveUntil=0,liveData=null,histCpu=[],histRam=[],monitorBusy=false,bootData=null,bootMode='apps';
 var titles={vetroui:['Vetro UI','The launcher, live TV and on-screen displays that Vetro draws on the TV.'],plugins:['Vetro Shards','Plugins written by other people. They run on your TV with Vetro’s own access.'],quick:['Quick settings','Privacy, background services and maintenance.'],actions:['Session history','Changes made in this session.'],mqtt:['Home Assistant','The TV in Home Assistant, through an MQTT broker.'],tvsettings:['Settings and controls','Picture, sound, network and privacy values, device information and remote keys.'],dns:['DNS blocking','Blocks domains without changing DNS servers.'],dashboard:['Resource monitor','Resource usage. Live updates run for 2 minutes.'],processes:['Processes','Refreshed every 10 seconds during live updates.'],apps:['Apps and processes','Apps, running processes and what starts with the TV.'],startup:['Startup','Startup flags and system services.'],remote:['Remapper','Make a remote button open an app or press another key.']};
-function number(n,d){return n==null||!isFinite(n)?'—':n.toLocaleString('en-GB',{maximumFractionDigits:d==null?1:d})}
+var numberFormats=[];
+function number(n,d){
+ if(n==null||!isFinite(n))return '—';
+ var digits=d==null?1:d;
+ if(typeof n!=='number'||typeof Intl==='undefined'||!Intl.NumberFormat)return n.toLocaleString('en-GB',{maximumFractionDigits:digits});
+ if(!numberFormats[digits])numberFormats[digits]=new Intl.NumberFormat('en-GB',{maximumFractionDigits:digits});
+ return numberFormats[digits].format(n);
+}
 function memory(n){return n==null?'—':n>=1073741824?number(n/1073741824,2)+' GiB':number(n/1048576,0)+' MiB'}
 function rate(n){return n==null?'—':n>=1048576?number(n/1048576,1)+' MiB/s':number(n/1024,0)+' KiB/s'}
 function tag(s,good){return '<span class="tag '+(good?'good':'')+'">'+esc(s)+'</span>'}
 var groupApps=${groupApps.toString()},expandedApps={},expandedBoot={};
-function usage(members){var known=!!processData&&Date.now()-processAt<30000,ids=members.map(function(a){return a.appId}),p=known?(processData.processes||[]).filter(function(p){return ids.indexOf(p.appId)>=0}):[];return {known:known,count:p.length,cpu:known&&p.some(function(x){return x.cpuPercent!=null})?p.reduce(function(n,x){return n+(x.cpuPercent||0)},0):null,rss:known?p.reduce(function(n,x){return n+(x.rssBytes||0)},0):null};}
-function useCells(members){var u=usage(members);return '<td class="numeric proc-col">'+(u.count&&u.cpu!=null?number(u.cpu)+'%':'—')+'</td><td class="numeric proc-col">'+(u.count?memory(u.rss):'—')+'</td>';}
+function setProcessSample(sample){
+ processData=sample;processAt=Date.now();processesByApp.clear();
+ sample.processes.forEach(function(proc,index){
+  var id=proc.appId;
+  if(!processesByApp.has(id))processesByApp.set(id,[]);
+  processesByApp.get(id).push(index);
+ });
+}
+function usage(members){
+ if(!processData||Date.now()-processAt>=30000)return {known:false,count:0,cpu:null,rss:null};
+ var matches=[];
+ if(members.length===1)matches=processesByApp.get(members[0].appId)||[];
+ else {
+  new Set(members.map(function(app){return app.appId})).forEach(function(id){
+   var indices=processesByApp.get(id);
+   if(indices)indices.forEach(function(index){matches.push(index)});
+  });
+  matches.sort(function(left,right){return left-right});
+ }
+ var cpu=null,rss=0;
+ matches.forEach(function(index){
+  var proc=processData.processes[index];
+  if(proc.cpuPercent!=null)cpu=(cpu||0)+proc.cpuPercent;
+  rss+=proc.rssBytes||0;
+ });
+ return {known:true,count:matches.length,cpu:cpu,rss:rss};
+}
+function useCells(stats){return '<td class="numeric proc-col">'+(stats.count&&stats.cpu!=null?number(stats.cpu)+'%':'—')+'</td><td class="numeric proc-col">'+(stats.count?memory(stats.rss):'—')+'</td>';}
 function flagState(members,field){var on=members.filter(function(a){return a[field]===true}).length,off=members.filter(function(a){return a[field]===false}).length;return on===members.length?'On':off===members.length?'Off':on+off<members.length?'Unknown':'Mixed';}
 function groupTag(g){var state=flagState(g.members,'disabled');return state==='On'?'Disabled':state==='Off'?'Enabled':state;}
 function mixedCount(members,field){if(flagState(members,field)!=='Mixed')return '';var on=members.filter(function(a){return a[field]===true}).length;return '<small class="running-note"> '+on+' of '+members.length+' on</small>'}
 function stateTag(text,kind){var title=MIXED_RE.test(text)?'Components have different states. Expand the row to inspect each one.':UNKNOWN_RE.test(text)?'Not available in the latest verified data.':'';return '<span class="tag '+kind+'"'+(title?' title="'+title+'"':'')+'>'+esc(text)+'</span>';}
-function runtimeTag(members){var u=usage(members);return stateTag(!u.known?'Unknown':u.count?'Running · '+u.count:'Not running',u.known&&u.count?'running':'off');}
+function runtimeTag(stats){return stateTag(!stats.known?'Unknown':stats.count?'Running · '+stats.count:'Not running',stats.known&&stats.count?'running':'off');}
 function startupText(members){var parts=[];[['onboot','Boot'],['autorestart','Restart']].forEach(function(f){var s=flagState(members,f[0]);if(s==='On')parts.push(f[1]);else if(s==='Mixed')parts.push(f[1]+' (some)');else if(s==='Unknown')parts.push('<span class="muted" title="Not available in the latest verified data.">'+f[1]+' ?</span>');});return parts.length?'<span class="startup-flags">'+parts.join(' · ')+'</span>':'<span class="muted" title="No startup settings are on. Firmware or dependencies can still start the app.">—</span>';}
 function roleOf(members){var order=['tracking','optional','keep'],roles=members.map(function(a){return a.role}).filter(Boolean);for(var i=0;i<order.length;i++)if(roles.indexOf(order[i])>=0)return order[i];return null;}
 function roleChip(role){return role&&role!=='unused'?'<span class="role role-'+role+'">'+esc(roleLabels[role])+'</span>':'<span class="muted">—</span>';}
-function appStateCells(g){var enabled=groupTag(g),u=usage(g.members);return '<td>'+roleChip(roleOf(g.members))+'</td><td>'+stateTag(enabled,enabled==='Mixed'?'mixed':enabled==='Enabled'?'good':'off')+(u.known?'<small class="running-note'+(u.count?'':' off')+'">'+(u.count?'Running · '+u.count:'Not running')+'</small>':'')+'</td><td>'+startupText(g.members)+'</td>';}
+function appStateCells(g){var enabled=groupTag(g),u=usage(g.members);return '<td>'+roleChip(roleOf(g.members))+'</td><td>'+stateTag(enabled,enabled==='Mixed'?'mixed':enabled==='Enabled'?'good':'off')+(u.known?'<small class="running-note'+(u.count?'':' off')+'">'+(u.count?'Running · '+u.count:'Not running')+'</small>':'')+'</td><td>'+startupText(g.members)+'</td>'+useCells(u);}
 function uniqueText(g,field,labels){var out=[];g.members.forEach(function(a){var v=labels?(labels[a[field]]||'Unknown'):a[field]||'—';if(out.indexOf(v)<0)out.push(v)});if(field==='category'&&out.length>1)out=out.filter(function(v){return v!==categories.other});return out.join(' / ');}
 function groupName(g,expanded,duplicate){var more=g.members.length>1,purpose=(g.members.filter(function(a){return a.purpose})[0]||{}).purpose;return '<div class="app-name">'+icon(g.primary)+'<button '+(more?'data-group="'+esc(g.key)+'" aria-expanded="'+!!expanded+'"':'data-app="'+esc(g.primary.appId)+'"')+'>'+(more?'<span class="caret" aria-hidden="true">'+(expanded?'▾':'▸')+'</span>':'')+esc(g.name)+(duplicate?' <span class="muted">· '+esc(g.packages[0])+'</span>':'')+(purpose?'<span class="purpose">'+esc(purpose)+'</span>':'')+'<span class="mobile-role">'+roleChip(roleOf(g.members))+'</span>'+'<small>'+esc(g.packages.length===1?g.packages[0]:g.packages.length+' packages')+(more?' · '+g.members.length+' components':'')+' · '+esc(uniqueText(g,'area',areaLabels))+'</small></button></div>';}
 // Tells, in the Startup section, that a Quick settings switch covers this component and what it does to the two flags.
 function quickNote(a){var g=quickGroups.filter(function(x){var s=quickState(x,inventory);return s.installed.indexOf(a.appId)>=0&&(s.status==='off'||s.status==='partial'||s.disabled.indexOf(a.appId)>=0)});if(!g.length)return '';var names=g.map(function(x){return groupTitles[x.id]||x.label}).filter(function(n,i,all){return all.indexOf(n)===i});return '<p class="notice">Covered by Quick settings: '+esc(names.join(', '))+'. Turning on a switch disables this component and clears Start at boot and Restart automatically. Turning it off restores both settings.'+(a.disabled&&(a.onboot||a.autorestart)?' This component is disabled but still has a startup flag, so the switch is partly done.':'')+'</p>';}
-function componentRow(a,boot){return '<tr class="component-row '+(a.disabled===true?'disabled-row':'')+'"><td><button data-app="'+esc(a.appId)+'">'+esc(a.name||a.appId)+'<small>'+esc(a.appId)+'</small><small>'+esc(areaLabels[a.area]||'Other')+' · '+esc(origins[a.origin]||'Unknown')+' · '+esc(a.version)+'</small></button></td>'+(boot?'<td>'+stateTag(flagState([a],'onboot'),a.onboot===true?'good':'off')+'</td><td>'+stateTag(flagState([a],'autorestart'),a.autorestart===true?'good':'off')+'</td><td>'+stateTag(groupTag({members:[a]}),a.disabled===false?'good':'off')+'</td>':appStateCells({members:[a]})+useCells([a]))+'</tr>';}
+function componentRow(a,boot){return '<tr class="component-row '+(a.disabled===true?'disabled-row':'')+'"><td><button data-app="'+esc(a.appId)+'">'+esc(a.name||a.appId)+'<small>'+esc(a.appId)+'</small><small>'+esc(areaLabels[a.area]||'Other')+' · '+esc(origins[a.origin]||'Unknown')+' · '+esc(a.version)+'</small></button></td>'+(boot?'<td>'+stateTag(flagState([a],'onboot'),a.onboot===true?'good':'off')+'</td><td>'+stateTag(flagState([a],'autorestart'),a.autorestart===true?'good':'off')+'</td><td>'+stateTag(groupTag({members:[a]}),a.disabled===false?'good':'off')+'</td>':appStateCells({members:[a]}))+'</tr>';}
 // A section is written only when its markup differs from what was last written there, so a background read that changes
 // nothing keeps focus, open <details> and the pictures as they are. The comparison is with the string written, not with
 // box.innerHTML (the browser rewrites that, and reading it serialises the whole section). Another write (textContent, a
@@ -619,29 +841,131 @@ function paint(box,html){
  if(box.vetroHtml===html&&box.vetroFirst===box.firstChild)return false;
  box.innerHTML=html;box.vetroHtml=html;box.vetroFirst=box.firstChild;return true;
 }
+function releaseRows(box){
+ if(!box||!box.vetroFirst)return;
+ if(box.firstChild===box.vetroFirst){
+  if(box.replaceChildren)box.replaceChildren();else box.innerHTML='';
+ }
+ box.vetroFirst=box.vetroHtml=box.vetroParts=null;
+}
 function unpaint(e){
  var t=e.target;if(!t||e.type==='click'&&!(t.closest&&t.closest('button,input,select,textarea,label,a')))return;   // opening a <details> is not a change
  for(var n=t;n;n=n.parentNode)if(n.vetroHtml!=null)n.vetroHtml=null;
 }
 ['click','change','input'].forEach(function(type){document.addEventListener(type,unpaint,true)});
-function replaceControls(box,html,attributes){
+function replaceControls(box,html,attributes,write){
  var active=document.activeElement,key=null,attribute=null;
  if(active&&box.contains&&box.contains(active))attributes.some(function(a){var v=active.getAttribute(a);if(v===null)return false;attribute=a;key=v;return true});
- paint(box,html);
+ var changed=(write||paint)(box,html);
  if(attribute&&document.activeElement!==active){
   var replacement=[].slice.call(box.querySelectorAll('['+attribute+']')).filter(function(n){return n.getAttribute(attribute)===key})[0];
   if(box.hidden)$('pageHeading').focus();
   else (replacement||box.querySelector('[aria-selected="true"],[aria-pressed="true"]')||$('pageHeading')).focus({preventScroll:true});
  }
+ return changed;
+}
+// The app table, one entry per row. A live sample changes the CPU and memory of a few rows: only those rows are written
+// again, so the others keep their nodes and pictures. The whole table is written as before when the rows are not the
+// ones last written one for one (another count, a group opened, a write from elsewhere, a control the user touched) or
+// when most of them changed. The rows are kept instead of the joined markup (vetroHtml only marks the table as written),
+// so the table's text is held once.
+function paintRows(box,parts,attributes){
+ var old=box.vetroParts,rows=box.rows;
+ return replaceControls(box,null,attributes,function(){
+  var intact=!!old&&box.vetroHtml!=null&&box.vetroFirst===box.firstChild&&old.length===parts.length,diff=[],i,done=false;
+  if(intact){for(i=0;i<parts.length;i++)if(parts[i]!==old[i])diff.push(i);if(!diff.length)return false}
+  if(intact&&rows&&rows.length===parts.length&&diff.length*2<=parts.length&&box.ownerDocument){
+   var made=box.ownerDocument.createElement('tbody'),stale=diff.map(function(n){return rows[n]}),fresh;
+   made.innerHTML=diff.map(function(n){return parts[n]}).join('');   // one parse for every changed row
+   fresh=[].slice.call(made.rows);
+   if(fresh.length===diff.length){stale.forEach(function(row,k){box.replaceChild(fresh[k],row)});done=true}
+  }
+  if(!done)box.innerHTML=parts.join('');
+  box.vetroHtml='rows';box.vetroFirst=box.firstChild;box.vetroParts=parts;return true;
+ });
 }
 // 'Running' and 'Not running' need a process sample. Without live updates there is none, so one is read now.
 function ensureSample(){if(sampleFetching||monitorBusy||Date.now()-sampleFailedAt<15000)return;sampleFetching=true;$('impactResult').textContent='Reading which apps are running…';api('/monitor').then(function(d){sampleFetching=false;$('impactResult').textContent='';drawMonitor(d)}).catch(function(e){sampleFetching=false;sampleFailedAt=Date.now();$('impactResult').textContent='Could not read the running apps: '+e.message})}
-function render(){var q=$('search').value.toLowerCase(),area=$('category').value||'all',status=$('appStatus').value||'all';var all=groupApps(inventory),sampled=!!processData&&Date.now()-processAt<30000;if((status==='running'||status==='stopped')&&!sampled)ensureSample();function match(g,a,ignoreRole){return ((g.name||'')+' '+(a.name||'')+' '+a.appId+' '+a.packageId+' '+(a.purpose||'')).toLowerCase().indexOf(q)>=0&&(area==='all'||a.area===area)&&(ignoreRole||roleFilter==='all'||a.role===roleFilter)&&(status==='all'||status==='running'&&usage([a]).count||status==='visible'&&a.show||status==='disabled'&&a.disabled===true||status==='enabled'&&a.disabled===false||status==='stopped'&&usage([a]).known&&!usage([a]).count||status==='unknown'&&a.disabled==null)}var counts={all:0};all.forEach(function(g){var hit=g.members.filter(function(a){return match(g,a,true)});if(!hit.length)return;counts.all++;var r=roleOf(hit);if(r)counts[r]=(counts[r]||0)+1;});replaceControls($('roleFilters'),['all','tracking','optional','keep'].map(function(r){return '<button data-role="'+r+'" aria-pressed="'+(roleFilter===r)+'">'+(r==='all'?'All':esc(roleLabels[r]))+' <span>'+(counts[r]||0)+'</span></button>'}).join(''),['data-role']);var rows=all.filter(function(g){return g.members.some(function(a){return match(g,a,false)})}),names={};rows.forEach(function(g){names[g.name]=(names[g.name]||0)+1});$('appTable').className='app-table'+(sampled?'':' no-sample');replaceControls($('appGrid'),rows.map(function(g){return '<tr class="'+(g.members.every(function(a){return a.disabled})?'disabled-row':'')+'"><td>'+groupName(g,expandedApps[g.key],names[g.name]>1)+'</td>'+appStateCells(g)+useCells(g.members)+'</tr>'+(expandedApps[g.key]&&g.members.length>1?g.members.map(function(a){return componentRow(a,false)}).join(''):'')}).join(''),['data-group','data-app']);$('empty').hidden=rows.length!==0;$('appCount').textContent=rows.length+' / '+all.length+' entries · '+inventory.length+' components';if(bootData){bootData.apps=inventory;renderStartup();}}
+function render(){
+ var query=$('search').value.toLowerCase(),area=$('category').value||'all',status=$('appStatus').value||'all';
+ var all=groupApps(inventory),sampled=!!processData&&Date.now()-processAt<30000;
+ if((status==='running'||status==='stopped')&&!sampled)ensureSample();
+ var counts={all:0},names=Object.create(null);
+ var rows=all.filter(function(group){
+  var matches=group.members.filter(function(app){
+   if(area!=='all'&&app.area!==area)return false;
+   if(query&&((group.name||'')+' '+(app.name||'')+' '+app.appId+' '+app.packageId+' '+(app.purpose||'')).toLowerCase().indexOf(query)<0)return false;
+   if(status==='running'||status==='stopped')return sampled&&processesByApp.has(app.appId)===(status==='running');
+   return status==='all'||status==='visible'&&app.show||status==='disabled'&&app.disabled===true||status==='enabled'&&app.disabled===false||status==='unknown'&&app.disabled==null;
+  });
+  if(!matches.length)return false;
+  counts.all++;
+  var role=roleOf(matches);
+  if(role)counts[role]=(counts[role]||0)+1;
+  if(roleFilter!=='all'&&!matches.some(function(app){return app.role===roleFilter}))return false;
+  names[group.name]=(names[group.name]||0)+1;
+  return true;
+ });
+ replaceControls($('roleFilters'),['all','tracking','optional','keep'].map(function(r){return '<button data-role="'+r+'" aria-pressed="'+(roleFilter===r)+'">'+(r==='all'?'All':esc(roleLabels[r]))+' <span>'+(counts[r]||0)+'</span></button>'}).join(''),['data-role']);
+ $('appTable').className='app-table'+(sampled?'':' no-sample');
+ paintRows($('appGrid'),rows.map(function(g){return '<tr class="'+(g.members.every(function(a){return a.disabled})?'disabled-row':'')+'"><td>'+groupName(g,expandedApps[g.key],names[g.name]>1)+'</td>'+appStateCells(g)+'</tr>'+(expandedApps[g.key]&&g.members.length>1?g.members.map(function(a){return componentRow(a,false)}).join(''):'')}),['data-group','data-app']);
+ $('empty').hidden=rows.length!==0;$('appCount').textContent=rows.length+' / '+all.length+' entries · '+inventory.length+' components';
+}
 $('appGrid').onclick=function(e){var g=e.target.closest('[data-group]'),a=e.target.closest('[data-app]');if(g){expandedApps[g.dataset.group]=!expandedApps[g.dataset.group];render()}else if(a)detail(a.dataset.app)};
 
 $('roleFilters').onclick=function(e){var b=e.target.closest('[data-role]');if(!b)return;roleFilter=b.dataset.role;render();};$('appStatus').onchange=render;
-function switchPanel(name){if(name==='dock'||name==='tuner'||name==='osd'){var sub=name==='dock'?'launcher':name;switchPanel('vetroui');return showUiTab(sub)}var previousFocus=document.activeElement;if(currentPanel==='remote'&&name!=='remote'&&inputListening&&!uiOperationBusy.rules)$('observe').onclick();if(currentPanel==='plugins'&&name!=='plugins'&&pluginView)showPluginTab(null);currentPanel=name;document.querySelectorAll('[data-tab]').forEach(function(b){b.setAttribute('aria-current',b.dataset.tab===(['apps','processes','startup'].indexOf(name)>=0?'apps':name)?'page':'false')});Object.keys(titles).forEach(function(k){$(k).hidden=k!==name});var debloatPanel=['apps','processes','startup'].indexOf(name)>=0;$('debloatModes').hidden=!debloatPanel;document.querySelectorAll('[data-mode]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.mode===name?'true':'false')});$('pageTitle').textContent=debloatPanel?'Apps and processes':titles[name][0];$('pageSubtitle').textContent=titles[name][1];$('pageTag').hidden=name!=='vetroui';$('shardLinks').hidden=name!=='plugins';$('shardNotice').hidden=name!=='plugins'||!!pluginView;$('liveToggle').hidden=name!=='dashboard'&&name!=='processes'&&name!=='apps';$('sampleStatus').hidden=name!=='dashboard'&&name!=='processes'&&name!=='apps';if(name==='startup')loadStartup();if(name==='dns')loadDns();if(name==='remote'){pollInput();loadRules();}if(name==='quick')loadQuick();if(name==='vetroui')loadVetroUi();if(name==='plugins')loadPlugins().then(function(){if(!registryChecked){registryChecked=true;loadRegistry()}});if(name==='tvsettings')loadTVSettings();if(name==='mqtt'){loadMqtt();loadRules();$('mqttTarget').innerHTML=$('targetApp').innerHTML;}if(name==='dashboard'||name==='processes'||name==='apps')pollMonitor();if(name==='plugins'&&pluginView){var pp=pluginPages().filter(function(q){return q.id===pluginView})[0];if(pp)$('pageSubtitle').textContent=pp.name+' · Shard (plugin)'}if(previousFocus&&previousFocus.closest('section[hidden]'))$('pageHeading').focus()}
-$('downloadDiagnostics').onclick=function(){var button=this;button.disabled=true;var more=$('diagComponents').checked;$('diagnosticStatus').textContent=more?'Collecting report and component details (up to a minute)…':'Collecting report data (up to 20 seconds)…';fetch('/diagnostics/download'+(more?'?components=1':''),{cache:'no-store'}).then(function(r){if(!r.ok)throw Error('Download failed. Try again when the TV is connected.');return r.json();}).then(function(d){if(d.format!=='vetro-diagnostics'||d.schemaVersion!==1||!d.sections)throw Error('Unexpected diagnostic response.');var content=JSON.stringify(d,null,2)+'\\n',url=URL.createObjectURL(new Blob([content],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='vetro-diagnostics.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},60000);var names=Object.keys(d.sections).filter(function(k){return d.sections[k].reason!=='not-requested'}),ok=names.filter(function(k){return d.sections[k].status==='ok'}).length;$('diagnosticStatus').textContent='Report ready: '+ok+' / '+names.length+' sections.'+(ok<names.length?' Missing sections are marked in the file.':'')+' Nothing was uploaded.';}).catch(function(e){$('diagnosticStatus').textContent=e.message;}).finally(function(){button.disabled=false;});};
+function switchPanel(name){if(name==='dock'||name==='tuner'||name==='osd'){var sub=name==='dock'?'launcher':name;switchPanel('vetroui');return showUiTab(sub)}var previousFocus=document.activeElement;if(currentPanel==='remote'&&name!=='remote'&&inputListening&&!uiOperationBusy.rules)$('observe').onclick();if(currentPanel==='plugins'&&name!=='plugins'&&pluginView)showPluginTab(null);currentPanel=name;document.querySelectorAll('[data-tab]').forEach(function(b){b.setAttribute('aria-current',b.dataset.tab===(['apps','processes','startup'].indexOf(name)>=0?'apps':name)?'page':'false')});Object.keys(titles).forEach(function(k){$(k).hidden=k!==name});var debloatPanel=['apps','processes','startup'].indexOf(name)>=0;$('debloatModes').hidden=!debloatPanel;document.querySelectorAll('[data-mode]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.mode===name?'true':'false')});$('pageTitle').textContent=debloatPanel?'Apps and processes':titles[name][0];$('pageSubtitle').textContent=titles[name][1];$('pageTag').hidden=name!=='vetroui';$('shardLinks').hidden=name!=='plugins';$('shardNotice').hidden=name!=='plugins'||!!pluginView;$('liveToggle').hidden=name!=='dashboard'&&name!=='processes'&&name!=='apps';$('sampleStatus').hidden=name!=='dashboard'&&name!=='processes'&&name!=='apps';if(name==='processes')renderProcesses();if(name==='startup')loadStartup();if(name==='dns')loadDns();if(name==='remote'){pollInput();loadRules();loadInputChoices();}if(name==='quick')loadQuick();if(name==='vetroui')loadVetroUi();if(name==='plugins')loadPlugins().then(function(){if(!registryChecked){registryChecked=true;loadRegistry()}});if(name==='tvsettings')loadTVSettings();if(name==='mqtt'){loadMqtt();loadRules();loadInputChoices();$('mqttTarget').innerHTML=$('targetApp').innerHTML;}if(name==='dashboard'||name==='processes'||name==='apps')pollMonitor();if(name==='apps'&&appsState.state!=='error')render();if(name==='plugins'&&pluginView){var pp=pluginPages().filter(function(q){return q.id===pluginView})[0];if(pp)$('pageSubtitle').textContent=pp.name+' · Shard (plugin)'}if(previousFocus&&previousFocus.closest('section[hidden]'))$('pageHeading').focus()
+ if(!debloatPanel){releaseRows($('appGrid'));releaseRows($('processRows'))}
+}
+$('downloadDiagnostics').onclick=function(){
+ var button=this;
+ if(button.disabled)return;
+ button.disabled=true;
+ var kh=$('diagKeyHash').checked,kr=$('diagKeyRaw').checked,kf=$('diagFull').checked,more=$('diagComponents').checked,q=[];
+ var sensitive=kr||kf,status=$('diagnosticStatus');
+ if(more)q.push('components=1');
+ if(kh)q.push('keyhash=1');
+ if(kr)q.push('keyraw=1');
+ if(kf)q.push('full=1');
+ status.textContent='Collecting report data (up to two minutes)…';
+ function save(data,name){
+  var url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+'\\n'],{type:'application/json'})),a=document.createElement('a');
+  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url)},60000);
+ }
+ // Check the base64 structure and byte counts without decoding a second copy of the report.
+ // Only the offline reader can authenticate it.
+ function bytes(s){
+  if(typeof s!=='string'||!s.length||s.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(s))return 0;
+  return s.length/4*3-(s.slice(-2)==='=='?2:s.slice(-1)==='='?1:0);
+ }
+ function unexpected(){throw Error('Unexpected diagnostic response. No file was saved.')}
+ fetch('/diagnostics/download'+(q.length?'?'+q.join('&'):''),{cache:'no-store',credentials:'same-origin'}).then(function(r){
+  if(!r.ok)throw Error('Download failed. No file was saved.');
+  return r.json();
+ }).then(function(d){
+  if(!d||typeof d!=='object')unexpected();
+  if(sensitive){
+   var size=bytes(d.data);
+   if(d.v!==2||typeof d.alg!=='string'||!/^RSA-OAEP-(SHA1|SHA256)\\+AES-256-CBC\\+HMAC-SHA256$/.test(d.alg)||
+      bytes(d.k)!==512||bytes(d.iv)!==16||bytes(d.mac)!==32||!size||size%16)unexpected();
+   save({v:2,alg:d.alg,k:d.k,iv:d.iv,data:d.data,mac:d.mac},'vetro-diagnostics.enc.json');
+   status.textContent='Report ready, encrypted for the developer only. Nothing was uploaded.';
+   return;
+  }
+  if(d.v!==undefined||d.format!=='vetro-diagnostics'||d.schemaVersion!==1||!d.sections||
+     typeof d.sections!=='object'||Array.isArray(d.sections)||(d.privacy&&d.privacy.policy!=='allowlist-v1'))unexpected();
+  var section=d.sections.firmwareKey,key=section&&section.data;
+  if(key&&(!kh||key.hex!==undefined||key.keyHex!==undefined||key.keyHexMd5!==undefined))unexpected();
+  var names=Object.keys(d.sections).filter(function(k){return d.sections[k].reason!=='not-requested'});
+  var ok=names.filter(function(k){return d.sections[k].status==='ok'}).length;
+  save(d,'vetro-diagnostics.json');
+  status.textContent='Report ready: '+ok+' / '+names.length+' sections.'+(ok<names.length?' Missing sections are marked in the file.':'')+' Nothing was uploaded.';
+ }).catch(function(){status.textContent='Download failed. No file was saved.'}).finally(function(){
+  $('diagKeyHash').checked=false;$('diagKeyRaw').checked=false;$('diagFull').checked=false;
+  button.disabled=false;
+ });
+};
 function compactNavigation(){return typeof matchMedia==='function'?matchMedia('(max-width:620px), (max-width:1000px) and (max-height:500px) and (pointer:coarse)').matches:innerWidth<=620}
 function navOpen(){return document.body.classList.contains('nav-open')}
 function setNav(open){
@@ -665,12 +989,12 @@ function updateComponentRuntime(u){
  $('componentRuntime').innerHTML=stateTag(!u.known?'Unknown':u.count?'Running · '+u.count:'Not running',u.known&&u.count?'running':'off');
  $('stopComponent').disabled=componentBusy||!!reason;$('stopComponentReason').textContent=reason;$('stopComponentReason').hidden=!reason;
 }
-function drawMonitor(d){if(liveData&&liveData.ts&&d.ts&&d.ts<liveData.ts)return;liveData=d;if(Array.isArray(d.processes)){processData=d;processAt=Date.now()}setConnection(true);if(inventoryNeedsRefresh){inventoryNeedsRefresh=false;loadApps(true);}var t=d.telemetry||{},m=d.memory||{},cpu=d.cpu||{};histCpu.push(cpu.percent);histRam.push(m.availableBytes==null?null:m.availableBytes/1048576);if(histCpu.length>100){histCpu.shift();histRam.shift();}$('cpuValue').textContent=number(cpu.percent,0)+(cpu.percent==null?'':'%');$('cpuMeta').textContent=(cpu.cores||[]).length+' cores · '+(t.cpu_freq_khz?number(t.cpu_freq_khz/1000,0)+' MHz':'frequency unavailable');$('ramValue').textContent=memory(m.availableBytes);$('ramMeta').textContent='Total '+memory(m.totalBytes);$('diskValue').textContent=memory(d.storage&&d.storage.availableBytes);$('diskMeta').textContent=d.storage?number(d.storage.usedPercent,0)+'% used · '+d.storage.mount:'Unavailable';var rx=null,tx=null;(d.network||[]).forEach(function(n){if(n.rxPerSecond!=null){rx=(rx||0)+n.rxPerSecond;tx=(tx||0)+n.txPerSecond;}});$('networkValue').textContent=rate(rx)+' / '+rate(tx);$('networkMeta').textContent=(d.network||[]).map(function(n){return n.name}).join(' · ');$('cpuChart').innerHTML=spark(histCpu,100);$('ramChart').innerHTML=spark(histRam,m.totalBytes/1048576);$('cores').innerHTML=(cpu.cores||[]).map(function(c){return '<div class="core"><span>'+esc(c.name.toUpperCase())+'</span><div class="bar"><i style="width:'+(c.percent||0)+'%"></i></div><span class="numeric">'+number(c.percent,0)+(c.percent==null?'':'%')+'</span></div>'}).join('');$('uptime').textContent=d.uptimeSeconds==null?'—':'Uptime: '+number(d.uptimeSeconds/3600,1)+' h';$('loadValue').textContent='Load 1 / 5 / 15 min: '+(t.loadavg||'—').split(' ').slice(0,3).join(' / ');$('temperature').textContent=t.soctemp_c==null?'Temperature unavailable':'Temperature: '+number(t.soctemp_c)+' °C';$('zramLogical').textContent=memory(d.zram&&d.zram.logicalBytes);$('zramPhysical').textContent=memory(d.zram&&d.zram.physicalBytes);$('swapFree').textContent=memory(m.swapFreeBytes)+' / '+memory(m.swapTotalBytes);$('topProcesses').className=d.scope==='summary'?'':'table-wrap';$('topProcesses').tabIndex=d.scope==='summary'?-1:0;$('topProcesses').innerHTML=d.scope==='summary'?'<p class="muted">Open Apps and processes to sample processes.</p>':'<table><thead><tr><th>Process</th><th class="numeric">CPU</th><th class="numeric">RSS</th></tr></thead><tbody>'+(d.processes||[]).slice().sort(function(a,b){return (b.cpuPercent||0)-(a.cpuPercent||0)||b.rssBytes-a.rssBytes}).slice(0,5).map(function(p){return '<tr><td>'+esc(p.name)+'</td><td class="numeric">'+number(p.cpuPercent)+'%</td><td class="numeric">'+memory(p.rssBytes)+'</td></tr>'}).join('')+'</tbody></table>';if(d.processes){renderProcesses();if(currentPanel==='apps')render();}if(Array.isArray(d.processes)&&selected&&$('componentUsage')&&!$('detail').hidden){updateComponentRuntime(usage([selected]));}liveStatus();}
+function drawMonitor(d){if(liveData&&liveData.ts&&d.ts&&d.ts<liveData.ts)return;liveData=d;if(Array.isArray(d.processes))setProcessSample(d);setConnection(true);if(inventoryNeedsRefresh){inventoryNeedsRefresh=false;loadApps(true);}var t=d.telemetry||{},m=d.memory||{},cpu=d.cpu||{};histCpu.push(cpu.percent);histRam.push(m.availableBytes==null?null:m.availableBytes/1048576);if(histCpu.length>100){histCpu.shift();histRam.shift();}$('cpuValue').textContent=number(cpu.percent,0)+(cpu.percent==null?'':'%');$('cpuMeta').textContent=(cpu.cores||[]).length+' cores · '+(t.cpu_freq_khz?number(t.cpu_freq_khz/1000,0)+' MHz':'frequency unavailable');$('ramValue').textContent=memory(m.availableBytes);$('ramMeta').textContent='Total '+memory(m.totalBytes);$('diskValue').textContent=memory(d.storage&&d.storage.availableBytes);$('diskMeta').textContent=d.storage?number(d.storage.usedPercent,0)+'% used · '+d.storage.mount:'Unavailable';var rx=null,tx=null;(d.network||[]).forEach(function(n){if(n.rxPerSecond!=null){rx=(rx||0)+n.rxPerSecond;tx=(tx||0)+n.txPerSecond;}});$('networkValue').textContent=rate(rx)+' / '+rate(tx);$('networkMeta').textContent=(d.network||[]).map(function(n){return n.name}).join(' · ');$('cpuChart').innerHTML=spark(histCpu,100);$('ramChart').innerHTML=spark(histRam,m.totalBytes/1048576);$('cores').innerHTML=(cpu.cores||[]).map(function(c){return '<div class="core"><span>'+esc(c.name.toUpperCase())+'</span><div class="bar"><i style="width:'+(c.percent||0)+'%"></i></div><span class="numeric">'+number(c.percent,0)+(c.percent==null?'':'%')+'</span></div>'}).join('');$('uptime').textContent=d.uptimeSeconds==null?'—':'Uptime: '+number(d.uptimeSeconds/3600,1)+' h';$('loadValue').textContent='Load 1 / 5 / 15 min: '+(t.loadavg||'—').split(' ').slice(0,3).join(' / ');$('temperature').textContent=t.soctemp_c==null?'Temperature unavailable':'Temperature: '+number(t.soctemp_c)+' °C';$('zramLogical').textContent=memory(d.zram&&d.zram.logicalBytes);$('zramPhysical').textContent=memory(d.zram&&d.zram.physicalBytes);$('swapFree').textContent=memory(m.swapFreeBytes)+' / '+memory(m.swapTotalBytes);$('topProcesses').className=d.scope==='summary'?'':'table-wrap';$('topProcesses').tabIndex=d.scope==='summary'?-1:0;$('topProcesses').innerHTML=d.scope==='summary'?'<p class="muted">Open Apps and processes to sample processes.</p>':'<table><thead><tr><th>Process</th><th class="numeric">CPU</th><th class="numeric">RSS</th></tr></thead><tbody>'+(d.processes||[]).slice().sort(function(a,b){return (b.cpuPercent||0)-(a.cpuPercent||0)||b.rssBytes-a.rssBytes}).slice(0,5).map(function(p){return '<tr><td>'+esc(p.name)+'</td><td class="numeric">'+number(p.cpuPercent)+'%</td><td class="numeric">'+memory(p.rssBytes)+'</td></tr>'}).join('')+'</tbody></table>';if(d.processes){if(currentPanel==='processes')renderProcesses();if(currentPanel==='apps')render();}if(Array.isArray(d.processes)&&selected&&$('componentUsage')&&!$('detail').hidden){updateComponentRuntime(usage([selected]));}liveStatus();}
 var states={R:'Running',S:'Waiting',D:'I/O wait',T:'Stopped',t:'Traced',Z:'Zombie',I:'Idle'};
 function renderProcesses(){if(!processData)return;var q=$('processSearch').value.toLowerCase(),kind=$('processKind').value||'all',sort=$('processSort').value||'cpu';var rows=processData.processes.filter(function(p){return (p.name+' '+p.pid).toLowerCase().indexOf(q)>=0&&(kind==='all'||kind==='kernel'&&p.kernel||kind==='user'&&!p.kernel)});rows.sort(function(a,b){return sort==='memory'?b.rssBytes-a.rssBytes:sort==='pid'?a.pid-b.pid:sort==='name'?a.name.localeCompare(b.name):(b.cpuPercent||0)-(a.cpuPercent||0)||b.rssBytes-a.rssBytes});replaceControls($('processRows'),rows.map(function(p){return '<tr><td><button class="process-name" data-process="'+p.pid+'">'+esc(p.name)+'</button>'+(p.appId?'<small class="small-mono muted app-id">'+esc(p.appId)+'</small>':'')+'</td><td class="numeric muted">'+p.pid+'</td><td class="numeric">'+number(p.cpuPercent)+(p.cpuPercent==null?'':'%')+'</td><td class="numeric">'+memory(p.rssBytes)+'</td><td class="state">'+esc(states[p.state]||p.state)+(p.kernel?' · kernel':'')+'</td><td class="numeric muted">'+p.threads+'</td></tr>'}).join('')||'<tr><td colspan="6" class="empty">No matching processes.</td></tr>',['data-process']);$('processCount').textContent=rows.length+' / '+processData.processCount+' processes';}
 $('processSearch').oninput=renderProcesses;$('processKind').onchange=renderProcesses;$('processSort').onchange=renderProcesses;
 $('processRows').onclick=function(e){var b=e.target.closest('[data-process]');if(!b||!processData)return;var p=processData.processes.find(function(x){return x.pid===+b.dataset.process});if(!p)return;closeFocus=document.activeElement;$('detail').innerHTML='<button id="closeDetail">Close ×</button><h2>'+esc(p.name)+'</h2><p class="muted">'+(p.kernel?'Kernel thread':'User-space process')+'</p><dl><dt>PID / parent</dt><dd>'+p.pid+' / '+p.ppid+'</dd><dt>State</dt><dd>'+esc(states[p.state]||p.state)+'</dd><dt>Sampled CPU</dt><dd>'+number(p.cpuPercent)+(p.cpuPercent==null?'':'%')+'</dd><dt>RSS memory</dt><dd>'+memory(p.rssBytes)+'</dd><dt>Virtual memory</dt><dd>'+memory(p.virtualBytes)+'</dd><dt>Thread</dt><dd>'+p.threads+'</dd></dl><p class="notice">RSS includes shared RAM. Stopping this process may free less.</p>'+(p.appId?'<button id="manageProcessApp">Manage component</button>':'');$('overlay').hidden=false;$('detail').hidden=false;syncOverlayBackground();$('closeDetail').onclick=closeDetail;$('closeDetail').focus();if(p.appId)$('manageProcessApp').onclick=function(){detail(p.appId)};};
-var monitorLastAt={};function pollMonitor(){var scope=currentPanel==='dashboard'?'summary':'full';if(Date.now()>=liveUntil||monitorBusy||document.hidden||['dashboard','processes','apps'].indexOf(currentPanel)<0||Date.now()-(monitorLastAt[scope]||0)<(scope==='summary'?5000:10000))return;monitorBusy=true;monitorLastAt[scope]=Date.now();api(scope==='summary'?'/monitor?scope=summary':'/monitor').then(drawMonitor).catch(function(e){$('sampleStatus').textContent='Data unavailable';$('cpuMeta').textContent=e.message}).finally(function(){monitorBusy=false});}
+var monitorLastAt={};function pollMonitor(){var scope=currentPanel==='dashboard'?'summary':'full';if(Date.now()>=liveUntil||monitorBusy||sampleFetching||document.hidden||['dashboard','processes','apps'].indexOf(currentPanel)<0||Date.now()-(monitorLastAt[scope]||0)<(scope==='summary'?5000:10000))return;monitorBusy=true;monitorLastAt[scope]=Date.now();api(scope==='summary'?'/monitor?scope=summary':'/monitor').then(drawMonitor).catch(function(e){$('sampleStatus').textContent='Data unavailable';$('cpuMeta').textContent=e.message}).finally(function(){monitorBusy=false});}
 // Live sampling is off by default: each sample runs commands on the TV. A
 // session lasts LIVE_MS and stops by itself; one-off refreshes stay available.
 var LIVE_MS=120000;
@@ -714,8 +1038,8 @@ function saveRuleSet(next,label,button){
   }).then(function(d){
   if(!Array.isArray(d.rules)||JSON.stringify(ruleShape(d.rules))!==JSON.stringify(ruleShape(next)))throw Error('Returned rules do not match the requested change');
   rules=d.rules;showRules();
-  if(d.persisted!==true)return {state:'warning',message:'Saving was not confirmed. Rules may be lost on restart. Saved interception resumes when physical shortcuts are available.'};
-  return {resultLabel:'Saved',message:'Rules saved. Saved interception resumes when physical shortcuts are available. Test actions separately. MQTT needs a connected broker.'};
+  if(d.persisted!==true)return {state:'warning',message:'Saving was not confirmed: the change may be lost when the TV restarts.'};
+  return {resultLabel:'Saved',message:'Saved on the TV.'};
  })});
 }
 var actionToastTimer=null;
@@ -797,13 +1121,14 @@ return runUiOperation('dns','DNS blocking','TV hosts',this,function(mark){return
  dnsDirty=false;dnsState(d);
  var message=p.enabled?'Configuration saved. System hosts: '+(d.applied?'filter detected':'filter not detected')+'.':'Filter disabled. System hosts: '+(d.applied?'filter still detected':'filter not detected')+'.';
  var warnings=(d.namespaceWarnings||[]).length,partial=p.enabled!==d.applied||warnings>0;
- return {state:partial?'warning':'success',resultLabel:'State read',message:message+(warnings?' '+warnings+' inaccessible namespaces.':'')+' Some apps bypass DNS blocking with cached addresses or their own DNS.'};
+ return {state:partial?'warning':'success',resultLabel:'Checked on the TV',message:message+(warnings?' '+warnings+' inaccessible namespaces.':'')+' Some apps bypass DNS blocking with cached addresses or their own DNS.'};
 })});};
 $('observeDns').onclick=function(){var b=this;b.disabled=true;$('dnsObserved').textContent='Observing requests…';api('/dns',{action:'observe'}).then(function(d){$('dnsObserved').innerHTML=d.domains.length?domainButtons(d.domains):'No UDP DNS requests observed during this capture.'}).catch(function(e){$('dnsObserved').textContent=e.message}).finally(function(){b.disabled=false})};
 document.querySelectorAll('[data-mode]').forEach(function(b){b.onclick=function(){switchPanel(b.dataset.mode)}});
 var mqttLoaded=false,mqttPolling=false,mqttPending=null;
-function loadMqtt(strict){if(mqttPolling){if(strict)return mqttPending.then(function(){return loadMqtt(true)});return mqttPending}mqttPolling=true;return mqttPending=api('/mqtt').then(function(d){var c=d.config||{},x=d.status||{};if(!mqttLoaded){$('mqttEnabled').checked=!!c.enabled;$('mqttHost').value=c.host||'';$('mqttPort').value=c.port||(c.tls?8883:1883);$('mqttUser').value=c.username||'';$('mqttPrefix').value=c.topicPrefix||'vetro';$('mqttDevice').value=c.deviceName||'Vetro';$('mqttTls').checked=!!c.tls;$('mqttCaField').hidden=!c.tls;$('mqttCa').value=c.ca||'';mqttLoaded=true;}$('mqttCredential').textContent=c.hasPassword?'Password saved; it is not sent back to this page':'No password saved';var names={disabled:'Off',connecting:'Connecting',connected:'Connected to broker',reconnecting:'Reconnecting'};$('mqttState').textContent=(names[x.state]||'State unavailable')+(x.lastError?' · '+x.lastError:'');$('mqttStats').textContent=(x.identity?'Device '+x.identity+' · '+(x.identityPersistent?'saved identity':'temporary identity')+' · ':'')+(x.availabilityTopic?'Availability: '+x.availabilityTopic+' · ':'')+(x.sent||0)+' sent · '+(x.received||0)+' messages received'+(x.connectedAt?' · connected since '+new Date(x.connectedAt).toLocaleTimeString('en-GB'):'');$('mqttSubscriptions').innerHTML=(x.subscriptions||[]).map(function(s){return '<p><code>'+esc(s.topic)+'</code> · '+esc({active:'Subscribed',pending:'Awaiting confirmation',refused:'Refused'}[s.status])+'</p>'}).join('');$('mqttLog').innerHTML=(x.events||[]).slice().reverse().slice(0,12).map(function(e){return '<div>'+new Date(e.ts).toLocaleTimeString('en-GB')+' · '+esc(e.message)+'</div>'}).join('')||'No connection events yet.';return d;}).catch(function(e){$('mqttState').textContent=e.message;if(strict)throw e}).finally(function(){mqttPolling=false;mqttPending=null})}
-$('saveMqtt').onclick=function(){var p={enabled:$('mqttEnabled').checked,host:$('mqttHost').value.trim(),port:Number($('mqttPort').value),username:$('mqttUser').value,topicPrefix:$('mqttPrefix').value,deviceName:$('mqttDevice').value,tls:$('mqttTls').checked,ca:$('mqttCa').value};if($('mqttClearPassword').checked)p.password='';else if($('mqttPassword').value)p.password=$('mqttPassword').value;
+function loadMqtt(strict){if(mqttPolling){if(strict)return mqttPending.then(function(){return loadMqtt(true)});return mqttPending}mqttPolling=true;return mqttPending=api('/mqtt').then(function(d){var c=d.config||{},x=d.status||{};if(!mqttLoaded){$('mqttEnabled').checked=!!c.enabled;$('mqttHost').value=c.host||'';$('mqttPort').value=c.port||(c.tls?8883:1883);$('mqttUser').value=c.username||'';$('mqttPrefix').value=c.topicPrefix||'vetro';$('mqttDevice').value=c.deviceName||'Vetro';$('mqttTls').checked=!!c.tls;$('mqttCaField').hidden=!c.tls;$('mqttCa').value=c.ca||'';var ke=c.keyEvents||{mode:'off',keys:[]};$('mqttKeyMode').value=ke.mode;$('mqttKeys').value=(ke.keys||[]).join(', ');$('mqttKeysField').hidden=ke.mode!=='selected';mqttLoaded=true;}$('mqttCredential').textContent=c.hasPassword?'Password saved; it is not sent back to this page':'No password saved';var names={disabled:'Off',connecting:'Connecting',connected:'Connected to broker',reconnecting:'Reconnecting'};$('mqttState').textContent=(names[x.state]||'State unavailable')+(x.lastError?' · '+x.lastError:'');$('mqttStats').textContent=(x.identity?'Device '+x.identity+' · '+(x.identityPersistent?'saved identity':'temporary identity')+' · ':'')+(x.availabilityTopic?'Availability: '+x.availabilityTopic+' · ':'')+(x.sent||0)+' sent · '+(x.received||0)+' messages received'+(x.connectedAt?' · connected since '+new Date(x.connectedAt).toLocaleTimeString('en-GB'):'');$('mqttSubscriptions').innerHTML=(x.subscriptions||[]).map(function(s){return '<p><code>'+esc(s.topic)+'</code> · '+esc({active:'Subscribed',pending:'Awaiting confirmation',refused:'Refused'}[s.status])+'</p>'}).join('');$('mqttLog').innerHTML=(x.events||[]).slice().reverse().slice(0,12).map(function(e){return '<div>'+new Date(e.ts).toLocaleTimeString('en-GB')+' · '+esc(e.message)+'</div>'}).join('')||'No connection events yet.';return d;}).catch(function(e){$('mqttState').textContent=e.message;if(strict)throw e}).finally(function(){mqttPolling=false;mqttPending=null})}
+$('mqttKeyMode').onchange=function(){$('mqttKeysField').hidden=this.value!=='selected'};
+$('saveMqtt').onclick=function(){var p={enabled:$('mqttEnabled').checked,host:$('mqttHost').value.trim(),port:Number($('mqttPort').value),username:$('mqttUser').value,topicPrefix:$('mqttPrefix').value,deviceName:$('mqttDevice').value,tls:$('mqttTls').checked,ca:$('mqttCa').value,keyEvents:{mode:$('mqttKeyMode').value,keys:$('mqttKeys').value.split(/[\s,]+/).filter(Boolean).map(Number)}};if($('mqttClearPassword').checked)p.password='';else if($('mqttPassword').value)p.password=$('mqttPassword').value;
 return runUiOperation('mqtt','Home Assistant configuration','Home Assistant',this,function(mark){return api('/mqtt',p).then(function(d){
  if(!d.config||d.config.enabled!==p.enabled)throw Error('Configuration save not confirmed');
  $('mqttPassword').value='';$('mqttClearPassword').checked=false;
@@ -811,16 +1136,16 @@ return runUiOperation('mqtt','Home Assistant configuration','Home Assistant',thi
  mark(message,'Saved');return loadMqtt(true).then(function(){return {resultLabel:'Saved',message:message+' Saving does not confirm message delivery to Home Assistant.'}});
 })});};
 $('mqttActionType').onchange=function(){$('mqttAppField').hidden=this.value!=='launch';$('mqttKeyField').hidden=this.value!=='key';$('mqttPublishFields').hidden=$('mqttPayloadField').hidden=this.value!=='mqtt'};
-function renderMqttRules(){$('mqttRules').innerHTML=rules.map(function(r){return '<div class="rule"><span><code>'+esc(r.trigger.type+' / '+r.trigger.value)+'</code>'+(r.trigger.payload!=null?' · required payload':'')+' → '+r.actions.map(function(a){return esc(a.type==='mqtt'?'MQTT '+a.topic:a.type==='launch'?a.appId:a.key)}).join(', ')+' · '+(r.enabled?'On':'Off')+'</span><button data-mqtt-toggle="'+esc(r.id)+'">'+(r.enabled?'Turn off':'Turn on')+'</button><button class="danger" data-mqtt-delete="'+esc(r.id)+'">Delete rule</button></div>';}).join('')||'No rules yet. Choose a trigger and an action above, then select Add rule.';}
+function renderMqttRules(){$('mqttRules').innerHTML=rules.map(function(r){return '<div class="rule"><span><code>'+esc(r.trigger.type+' / '+r.trigger.value)+'</code>'+(r.trigger.payload!=null?' · required payload':'')+' → '+r.actions.filter(function(a){return a.type!=='when'}).map(function(a){return esc(a.type==='mqtt'?'MQTT '+a.topic:a.type==='launch'?a.appId:a.type==='screenoff'?'Turn off screen':a.type==='none'?'Nothing (key off)':a.key)}).join(', ')+whenTag(r)+' · '+(r.enabled?'On':'Off')+'</span><button data-mqtt-toggle="'+esc(r.id)+'">'+(r.enabled?'Turn off':'Turn on')+'</button><button class="danger" data-mqtt-delete="'+esc(r.id)+'">Delete rule</button></div>';}).join('')||'No rules yet. Choose a trigger and an action above, then select Add rule.';}
 $('mqttRules').onclick=function(e){var id=e.target.dataset.mqttDelete||e.target.dataset.mqttToggle;if(!id)return;var next=rules.filter(function(r){return !e.target.dataset.mqttDelete||r.id!==id}).map(function(r){return r.id===id&&e.target.dataset.mqttToggle?Object.assign({},r,{enabled:!r.enabled}):r});return saveRuleSet(next,e.target.dataset.mqttDelete?'Delete rule':'Rule state',e.target)};
-$('saveMqttRule').onclick=function(){var type=$('mqttTriggerType').value,trigger={type:type,value:$('mqttTrigger').value.trim()},kind=$('mqttActionType').value;if(type==='mqtt'&&$('mqttMatch').value)trigger.payload=$('mqttMatch').value;var action=kind==='launch'?{type:kind,appId:$('mqttTarget').value}:kind==='key'?{type:kind,key:$('mqttKey').value}:{type:kind,topic:$('mqttOutput').value.trim(),payload:$('mqttPayload').value};var next=rules.concat([{id:'rule_'+Date.now(),enabled:true,trigger:trigger,actions:[action]}]);return saveRuleSet(next,'Add rule',this)};
+$('saveMqttRule').onclick=function(){var type=$('mqttTriggerType').value,trigger={type:type,value:$('mqttTrigger').value.trim()},kind=$('mqttActionType').value;if(type==='mqtt'&&$('mqttMatch').value)trigger.payload=$('mqttMatch').value;var action=kind==='launch'?{type:kind,appId:$('mqttTarget').value}:kind==='key'?{type:kind,key:$('mqttKey').value}:{type:kind,topic:$('mqttOutput').value.trim(),payload:$('mqttPayload').value};var next=rules.concat([{id:'rule_'+Date.now(),enabled:true,trigger:trigger,actions:[action].concat($('mqttWhen').value?[{type:'when',screen:$('mqttWhen').value}]:[])}]);return saveRuleSet(next,'Add rule',this)};
 setInterval(function(){if(currentPanel==='mqtt'&&!document.hidden)loadMqtt()},3000);
 var tvSettingsData=null,settingBusy=false,settingsSection='picture',catalogData=null,catalogValues={},catalogError=null,privacyData=null,hbbtvData=null,privacyError=null;
 function settingDisplay(x){return x.error?'Unavailable':x.value==null?'Unknown':x.boolean?(x.value?'On':'Off'):x.options&&x.options[x.value]?x.options[x.value]:x.coded?'Code '+x.value:x.value;}
 function settingNote(x){return (x.hint?'<div class="muted">'+esc(x.hint)+'</div>':'')+(x.access==='firmware'?'<div class="muted">Reported as supported by this TV.</div>':'');}
-function settingEdit(x){if(!x.writable)return '<span class="muted">'+esc(x.error||x.readOnlyReason||'Read-only')+'</span>';if(x.options)return '<select id="setting-'+x.id+'" aria-label="'+esc(x.label)+'">'+x.options.map(function(o,i){return '<option value="'+i+'" '+(x.value===i?'selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select><button data-setting="'+x.id+'" '+(settingBusy?'disabled':'')+'>Save</button>'+settingNote(x);if(x.boolean)return '<select id="setting-'+x.id+'" aria-label="'+esc(x.label)+'"><option value="0" '+(x.value===0?'selected':'')+'>Off</option><option value="1" '+(x.value===1?'selected':'')+'>On</option></select><button data-setting="'+x.id+'" '+(settingBusy?'disabled':'')+'>Save</button>'+settingNote(x);return '<input type="number" id="setting-'+x.id+'" aria-label="'+esc(x.label)+'" min="'+x.min+'" max="'+x.max+'" step="1" value="'+x.value+'"><button data-setting="'+x.id+'" '+(settingBusy?'disabled':'')+'>Save</button>'+settingNote(x);}
+function settingEdit(x){if(!x.writable)return '<span class="muted">'+esc(x.error||x.readOnlyReason||'Read-only')+'</span>';if(x.options)return '<select id="setting-'+esc(x.id)+'" aria-label="'+esc(x.label)+'">'+x.options.map(function(o,i){return '<option value="'+i+'" '+(x.value===i?'selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select><button data-setting="'+esc(x.id)+'" '+(settingBusy?'disabled':'')+'>Save</button>'+settingNote(x);if(x.boolean)return '<select id="setting-'+esc(x.id)+'" aria-label="'+esc(x.label)+'"><option value="0" '+(x.value===0?'selected':'')+'>Off</option><option value="1" '+(x.value===1?'selected':'')+'>On</option></select><button data-setting="'+esc(x.id)+'" '+(settingBusy?'disabled':'')+'>Save</button>'+settingNote(x);return '<input type="number" id="setting-'+esc(x.id)+'" aria-label="'+esc(x.label)+'" min="'+esc(x.min)+'" max="'+esc(x.max)+'" step="1" value="'+esc(x.value)+'"><button data-setting="'+esc(x.id)+'" '+(settingBusy?'disabled':'')+'>Save</button>'+settingNote(x);}
 function settingsList(pairs,q){return '<dl>'+pairs.filter(function(p){return !q||(p[0]+' '+(p[1]==null?'':p[1])).toLowerCase().indexOf(q)>=0}).map(function(p){return '<dt>'+esc(p[0])+'</dt><dd>'+esc(p[1]==null||p[1]===''?'Unknown':p[1])+'</dd>'}).join('')+'</dl>';}
-function renderNetworkSettings(n,q){var a=n.active||{},v4=a.ipv4||{},v6=a.ipv6||{},v6c=a.ipv6Configured||{},type={ethernet:'Ethernet · wired',wifi:'Wi-Fi'},state={ready:'Connected',online:'Connected · Internet checked by ConnMan',idle:'Disconnected',association:'Associating',configuration:'Configuring',failure:'Error',disconnect:'Disconnected'},method={dhcp:'Automatic · DHCP',manual:'Manual',auto:'Automatic',off:'Off'};
+function renderNetworkSettings(n,q){var a=n.active||{},v4=a.ipv4||{},v6=a.ipv6||{},v6c=a.ipv6Configured||{},type={ethernet:'Ethernet · wired',wifi:'Wi-Fi'},state={ready:'Connected',online:'Connected · online',idle:'Disconnected',association:'Associating',configuration:'Configuring',failure:'Error',disconnect:'Disconnected'},method={dhcp:'Automatic · DHCP',manual:'Manual',auto:'Automatic',off:'Off'};
 function dnsNames(list){return (list||[]).map(function(x){return x==='ipv4.dhcp'?'From IPv4 DHCP':x==='ipv6.unknown'?'IPv6 origin not reported':x;}).join(' · ');}
 var pairs=[['Connection',type[a.type]||a.type],['State',state[a.state]||a.state],['Active interface',a.interface],['MAC address',a.mac],['IPv4 · method',method[v4.Method]||v4.Method],['IPv4 address',v4.Address],['Subnet mask',v4.Netmask],['Gateway IPv4',v4.Gateway],['DHCP server',v4.DHCPServerIP],['DHCP lease duration',v4.DHCPLeaseDuration==null?null:v4.DHCPLeaseDuration+' s'],['IPv6 · method',method[v6.Method]||v6.Method],['IPv6 address',v6.Address?v6.Address+'/'+v6.PrefixLength:null],['Gateway IPv6',v6.Gateway||v6c.Gateway||((n.defaultRoutes6||[]).find(function(r){return r.interface===a.interface})||{}).gateway],['System DNS servers',(n.resolvers||[]).join(' · ')],['ConnMan DNS servers',dnsNames(a.nameservers)],['Configured DNS in ConnMan',dnsNames(a.nameserversConfigured)],['Proxy',(a.proxy||{}).Method==='direct'?'Direct connection · no proxy':(a.proxy||{}).Method],['Auto connect',a.autoConnect==null?null:a.autoConnect?'On':'Off'],['MTU',a.mtu],['mDNS',a.mdns==null?null:a.mdns?'On':'Off']];
 if(q&&!pairs.some(function(p){return (p[0]+' '+(p[1]==null?'':p[1])).toLowerCase().indexOf(q)>=0})&&!(n.interfaces||[]).some(function(i){return (i.name+' '+i.mac+' '+i.addresses.map(function(x){return x.address}).join(' ')).toLowerCase().indexOf(q)>=0}))return '';
@@ -832,7 +1157,7 @@ function renderTVSettings(){if(settingsSection==='privacy'){renderPrivacy();retu
 Object.keys(names).forEach(function(g){if(!q&&settingsSection!==g)return;var rows=d.items.filter(function(x){return x.group===g&&(!q||(x.label+' '+names[g]).toLowerCase().indexOf(q)>=0);});if(!rows.length)return;html+='<div class="panel"><h2>'+names[g]+'</h2><div class="table-wrap settings-table"><table><thead><tr><th>Setting</th><th>Value</th><th>Edit</th></tr></thead><tbody>'+rows.map(function(x){return '<tr><td>'+esc(x.label)+'</td><td>'+esc(settingDisplay(x))+'</td><td>'+settingEdit(x)+'</td></tr>';}).join('')+'</tbody></table></div></div>';});
 if(settingsSection==='audio'&&!q)html+='<div class="panel"><h2>Volume and mute</h2><div class="row"><button data-audio-key="XF86AudioLowerVolume">Volume −</button><button data-audio-key="XF86AudioRaiseVolume">Volume +</button><button data-audio-key="XF86AudioMute">Toggle mute</button></div><p class="notice">Sends native volume keys; the current level is not shown.</p></div>';
 if(settingsSection==='network'&&!q||q){html+=renderNetworkSettings(d.network||{},NETWORK_QUERY_RE.test(q)?'':q);}
-if(!q&&settingsSection==='sources'||q&&SOURCES_QUERY_RE.test(q))html+='<div class="panel"><h2>Inputs · TV / HDMI</h2><p class="notice">TV and HDMI input selection is not available yet.</p></div>';
+if(!q&&settingsSection==='sources'||q&&SOURCES_QUERY_RE.test(q))html+=renderInputChoices();
 if(!q&&settingsSection==='device'||q&&DEVICE_QUERY_RE.test(q)){var labels={model:'Series',realModel:'Model',firmware:'Firmware',modelCode:'Model code',localSet:'Region',smartHubServer:'Smart Hub server',platformVersion:'Tizen version'};html+='<div class="panel"><h2>TV information</h2>'+settingsList(Object.keys(d.device||{}).map(function(k){return [labels[k]||k,d.device[k]];}),q)+'</div>';}
 $('settingGroups').innerHTML=html||'<p class="empty">No matching settings.</p>';if($('settingsToDns'))$('settingsToDns').onclick=function(){switchPanel('dns')};
 $('settingStatus').textContent=d.error||('Read at '+new Date(d.ts).toLocaleTimeString('en-GB')+' · '+d.items.length+' values · '+d.items.filter(function(x){return x.writable}).length+' editable. '+d.scope);}
@@ -850,15 +1175,15 @@ $('aboutBtn').onclick=function(){if(navOpen())setNav(false);var ph=document.quer
 $('aboutClose').onclick=closeAbout;
 $('aboutDialog').onclick=function(e){if(e.target===this)closeAbout()};
 
-function loadTVSettings(strict){if(!strict&&settingsSection==='privacy')return loadPrivacy();if(!strict&&settingsSection==='catalog')return loadCatalog();return api('/tv-settings').then(function(d){if(strict&&d.error)throw Error(d.error);tvSettingsData=d;renderTVSettings();return d}).catch(function(e){$('settingStatus').textContent=e.message;if(strict)throw e})}
+function loadTVSettings(strict){loadInputChoices();if(!strict&&settingsSection==='privacy')return loadPrivacy();if(!strict&&settingsSection==='catalog')return loadCatalog();return api('/tv-settings').then(function(d){if(strict&&d.error)throw Error(d.error);tvSettingsData=d;renderTVSettings();return d}).catch(function(e){$('settingStatus').textContent=e.message;if(strict)throw e})}
 $('settingSearch').oninput=renderTVSettings;$('refreshSettings').onclick=function(){return loadTVSettings()};
 function loadPrivacy(strict){privacyError=null;return Promise.all([api('/privacy'),api('/hbbtv')]).then(function(d){privacyData=d[0];hbbtvData=d[1];renderPrivacy();renderQuick();}).catch(function(e){privacyError=e.message;renderPrivacy();if(strict)throw e;});}
 function renderPrivacy(){if(settingsSection!=='privacy')return;function word(v,yesText,noText){return v==null?'Unknown':v?yesText:noText;}$('settingStatus').textContent=privacyError||'Privacy state from the TV. Consents are read-only.';if(!privacyData){$('settingGroups').textContent=privacyError||'Reading privacy state…';return;}var d=privacyData,h=hbbtvData||{},pairs=[['HbbTV app',word(d.hbbtv.appRunning,'Running','Not running')],['HbbTV stored value',h.value],['Saved previous value',h.restoreValue],['Do Not Track value',d.doNotTrack],['ACR recognition',d.acr.recognitionStatus],['Advertising ID',word(d.adId.psidPresent,'Present','Not present')],['TV Plus consent',word(d.tvPlusConsent,'Given','Not given')]];$('settingGroups').innerHTML='<div class="panel"><h2>Privacy and HbbTV</h2>'+(h.value!=null?hbbtvSwitch(h):'')+settingsList(pairs,'')+'<p class="notice">Applies your HbbTV choice and reloads HbbTV. Check the red button on the TV afterwards.</p></div><div class="panel"><h2>Reported consents</h2>'+(d.agreementsAvailable===true?settingsList((d.agreements||[]).map(function(x){return [x.id,word(x.agreed,'Given','Not given')];}),''):'<p>Consent state unavailable.</p>')+'<p class="notice">'+esc(d.scope)+'</p></div>';}
 function loadCatalog(){catalogError=null;return api('/tv-menu').then(function(d){catalogData=d;renderCatalog();}).catch(function(e){catalogError=e.message;renderCatalog();});}
-function renderCatalog(){if(settingsSection!=='catalog')return;var q=$('settingSearch').value.toLowerCase().trim();$('settingStatus').textContent=catalogError||'Storage keys and provider controls use different access methods.';if(!catalogData){$('settingGroups').textContent=catalogError||'Reading catalog…';return;}var rows=catalogData.items.filter(function(x){return !q||(x.id+' '+x.group+' '+x.vconfKey+' '+x.provider).toLowerCase().indexOf(q)>=0;});$('settingGroups').innerHTML='<div class="panel"><h2>TV catalog · '+rows.length+' entries</h2><p class="notice">Some entries open TV panels or need a provider. Values are read one at a time.</p><div class="table-wrap settings-table"><table><thead><tr><th>Entry / group</th><th>Value / state</th><th>Source / access</th></tr></thead><tbody>'+rows.map(function(x){var v=catalogValues[x.id],status=v&&v.status||x.readStatus,readable=x.readable!==false&&status!=='storage-missing',label=v&&v.error?'Read failed: '+v.error:status==='provider-required'?(x.capability==='tv-panel'?'TV panel':'Requires a TV provider'):status==='storage-missing'?'Not available in storage':v&&v.value!=null?v.value:'Not read',access=x.capability==='tv-panel'?'TV panel · open on the TV':status==='provider-required'?'Provider access unavailable':status==='storage-missing'?'Storage key missing':(status==='storage-readable'?'Storage readable':'Not read')+' ';return '<tr><td>'+esc(x.id)+'<br><span class="muted">'+esc(x.group||'Group not declared')+'</span></td><td>'+esc(label)+(readable?' <button data-catalog-id="'+esc(x.id)+'">Read value</button>':'')+'</td><td>'+esc(x.vconfKey)+'<br><span class="muted">'+esc(x.provider||'Provider not declared')+' · '+access+(x.danger?' · Protected setting':'')+'</span></td></tr>';}).join('')+'</tbody></table></div></div>';}
+function renderCatalog(){if(settingsSection!=='catalog')return;var q=$('settingSearch').value.toLowerCase().trim();$('settingStatus').textContent=catalogError||'';if(!catalogData){$('settingGroups').textContent=catalogError||'Reading catalog…';return;}var rows=catalogData.items.filter(function(x){return !q||(x.id+' '+x.group+' '+x.vconfKey+' '+x.provider).toLowerCase().indexOf(q)>=0;});$('settingGroups').innerHTML='<div class="panel"><h2>TV catalog · '+rows.length+' entries</h2><p class="notice">Some entries open TV panels or need a provider. Values are read one at a time.</p><div class="table-wrap settings-table"><table><thead><tr><th>Entry / group</th><th>Value / state</th><th>Source / access</th></tr></thead><tbody>'+rows.map(function(x){var v=catalogValues[x.id],status=v&&v.status||x.readStatus,readable=x.readable!==false&&status!=='storage-missing',label=v&&v.error?'Read failed: '+v.error:status==='provider-required'?(x.capability==='tv-panel'?'TV panel':'Requires a TV provider'):status==='storage-missing'?'Not available in storage':v&&v.value!=null?v.value:'Not read',access=x.capability==='tv-panel'?'TV panel · open on the TV':status==='provider-required'?'Provider access unavailable':status==='storage-missing'?'Storage key missing':(status==='storage-readable'?'Storage readable':'Not read')+' ';return '<tr><td>'+esc(x.id)+'<br><span class="muted">'+esc(x.group||'Group not declared')+'</span></td><td>'+esc(label)+(readable?' <button data-catalog-id="'+esc(x.id)+'">Read value</button>':'')+'</td><td>'+esc(x.vconfKey)+'<br><span class="muted">'+esc(x.provider||'Provider not declared')+' · '+access+(x.danger?' · Protected setting':'')+'</span></td></tr>';}).join('')+'</tbody></table></div></div>';}
 
 $('settingGroups').onchange=function(e){if(e.target.dataset&&e.target.dataset.hbbtvSwitch!=null)return setHbbtv(e.target.checked);};
-$('settingGroups').onclick=function(e){var c=e.target.closest('[data-catalog-id]');if(c){c.disabled=true;var id=c.dataset.catalogId;api('/tv-menu?id='+encodeURIComponent(id)).then(function(d){catalogValues[id]=d;}).catch(function(e){catalogValues[id]={error:e.message};}).finally(renderCatalog);return;}var audio=e.target.closest('[data-audio-key]');if(audio){k(audio.dataset.audioKey);return;}var b=e.target.closest('[data-setting]');if(!b||settingBusy)return;var x=tvSettingsData.items.find(function(x){return x.id===b.dataset.setting}),v=Number($('setting-'+x.id).value);if(!$('setting-'+x.id).value.trim()||!Number.isInteger(v)||v<x.min||v>x.max){say('Allowed value: '+x.min+'–'+x.max);return}settingBusy=true;return runUiOperation('settings','Change setting',x.label,b,function(mark){return api('/tv-settings',{id:x.id,value:v,expected:x.value}).then(function(d){if(d.verified!==true||d.id!==x.id||d.value!==v)throw Error('Requested value not confirmed');var message=x.label+': '+d.previous+' → '+d.value+' read from the TV. Applies to the current source. Apps and HDR can change the context.';mark(message,'Value read back');return loadTVSettings(true).then(function(){return {resultLabel:'Value read back',message:message}})}).catch(function(e){return loadTVSettings().catch(function(){}).then(function(){throw e})});}).finally(function(){settingBusy=false;renderTVSettings()});};
+$('settingGroups').onclick=function(e){var input=e.target.closest('[data-input-source]');if(input)return selectInputChoice(Number(input.dataset.inputSource),input);if(e.target.closest('[data-refresh-inputs]'))return loadInputChoices();var c=e.target.closest('[data-catalog-id]');if(c){c.disabled=true;var id=c.dataset.catalogId;api('/tv-menu?id='+encodeURIComponent(id)).then(function(d){catalogValues[id]=d;}).catch(function(e){catalogValues[id]={error:e.message};}).finally(renderCatalog);return;}var audio=e.target.closest('[data-audio-key]');if(audio){k(audio.dataset.audioKey);return;}var b=e.target.closest('[data-setting]');if(!b||settingBusy)return;var x=tvSettingsData.items.find(function(x){return x.id===b.dataset.setting}),v=Number($('setting-'+x.id).value);if(!$('setting-'+x.id).value.trim()||!Number.isInteger(v)||v<x.min||v>x.max){say('Allowed value: '+x.min+'–'+x.max);return}settingBusy=true;return runUiOperation('settings','Change setting',x.label,b,function(mark){return api('/tv-settings',{id:x.id,value:v,expected:x.value}).then(function(d){if(d.verified!==true||d.id!==x.id||d.value!==v)throw Error('Requested value not confirmed');var message=x.label+': '+d.previous+' → '+d.value+' read from the TV. Applies to the current source. Apps and HDR can change the context.';mark(message,'Checked on the TV');return loadTVSettings(true).then(function(){return {resultLabel:'Checked on the TV',message:message}})}).catch(function(e){return loadTVSettings().catch(function(){}).then(function(){throw e})});}).finally(function(){settingBusy=false;renderTVSettings()});};
 // --- Quick settings: shared state with the Debloater, DNS blocking and TV settings ---
 var quickGroups=${JSON.stringify(quickGroups)},quickState=${quickStateFn.toString()};
 var restoreView={plan:null,error:null,result:null,confirm:false,eraseConfirm:false,erased:null,loading:false};
@@ -868,47 +1193,66 @@ var launcherEnabled=null;
 var groupTitles={'tracking-all':'Disable advertising and tracking services','voice-all':'Disable all voice assistants',alexa:'Disable Alexa',google:'Disable Google Assistant',bixby:'Disable Bixby',voice:'Disable the other voice services','samsung-home':'Disable Samsung Home'};
 var winCopy={
  hbbtv:{title:'Disable HbbTV',desc:'Stops the red-button app and the service that restarts it, now and after every restart.',
-  detail:'Turns HbbTV off, disables its service app and stops both after a restart. Turning this off restores the previous menu value, enables the service app and starts both. Service disable by zabique.'},
+  detail:'Turns HbbTV off, disables its service app (where present) and stops both after a restart. On Tizen 9 and later, where Samsung\u2019s own watchdog starts HbbTV again, it also disables the HbbTV app itself, so apps that open through HbbTV (such as SVT Play) cannot open while this is on. Turning this off restores the previous menu value, enables them again and starts them. Service disable by zabique; the app disable by swiezaczek.'},
  multiscreen:{title:'Disable Multi View autostart',desc:'Multi View stops loading in the background; it still opens, a little slower the first time.',
   detail:'Stops Multi View now and prevents it from loading at startup.'},
  ambient:{title:'Stop Ambient',desc:'Stops Ambient now and after every restart; you can still open it yourself.',
   detail:'Stops Ambient now and after every restart. Switch off to start it again.'},
  telemetry:{title:'Stop viewing-data collection',desc:'Stops screen recognition, key-press logging and usage logs, now and after every restart.',
-  detail:'Stops contents-recognition-service (recognises the app, content type and channel on screen), canalysis, pisa-service and adagent-service (analytics and ads), mirroring-recognition-manager, contents-ui-detector-service and contents-ott-detector-service (find thumbnails and app screens in the picture), kpi-logging (key presses), emergency-log-transmitter and devicetracker. canalysis and pisa-service are kept off across restarts with the files their own start-up units check; the rest are stopped again at each boot. data-service collects KPI logs (its configuration lists remote keys, apps, channels, volume and the advertising ID among the sources) and its log endpoints are on lcprd1.samsungcloudsolution.net; other components start it again, so that host is also added to the saved list of the domain filter. What it sends was not inspected, the connection is encrypted. Turn on Enable DNS blocking to apply it. Switch off to start everything again and remove the host if Vetro added it. Some TV features that report back to Samsung, such as targeted suggestions, may stop updating. canalysis also works on logo recognition for HDMI inputs and pisa-service starts feature services and handles ad terms, so source recognition or some consent screens may change; neither was tested.'},
+  detail:'Stops contents-recognition-service (recognises the app, content type and channel on screen), canalysis, pisa-service and adagent-service (analytics and ads), mirroring-recognition-manager, contents-ui-detector-service and contents-ott-detector-service (find thumbnails and app screens in the picture), kpi-logging (key presses), emergency-log-transmitter and devicetracker. canalysis and pisa-service are kept off across restarts with the files their own start-up units check; the rest are masked until the next restart and masked again at about 10 s of every boot (through the AT-HUB boot step where the TV has it, otherwise when Vetro starts), together with abnormal_user_behavior and issue_report_agent (diagnostic reports) and media-analytics-service. data-service collects KPI logs (its configuration lists remote keys, apps, channels, volume and the advertising ID among the sources) and its log endpoints are on lcprd1.samsungcloudsolution.net; other components start it again, so that host is also added to the saved list of the domain filter. What it sends was not inspected, the connection is encrypted. Turn on Enable DNS blocking to apply it. Switch off to start everything again and remove the host if Vetro added it. Some TV features that report back to Samsung, such as targeted suggestions, may stop updating. canalysis also works on logo recognition for HDMI inputs and pisa-service starts feature services and handles ad terms, so source recognition or some consent screens may change; neither was tested.'},
  airplay:{title:'Disable AirPlay',desc:'Stops the AirPlay receiver now and after every restart. Casting from an Apple device to this TV does not work while this is on.',
   detail:'Stops the receiver and AirPlay app and prevents the receiver from starting at boot. Turning this off restarts the receiver. Method by zabique.'},
+ remotesupport:{title:'Disable Samsung remote support',desc:'Stops the services Samsung\u2019s support staff use to look at and control this TV from a distance, now and after every restart.',
+  detail:'Masks remote-management (remote control by Samsung\u2019s support), samsung-easy-support (Easy Support) and remote-shop-care-hub (remote care of shop TVs). They start only when something calls them; while this is on they cannot start. Remote PC, the TV\u2019s own remote desktop client, is left alone. The masks last until the next restart and are put back at every boot. Idea from samshush.'},
+ delivery:{title:'Disable background app delivery',desc:'Stops Samsung\u2019s background service that installs and updates its own apps without asking, now and after every restart.',
+  detail:'Masks was-background-update (Block firmware and software updates masks it too) and, on TVs that have them (2022 and later), disables the WAS app sync, app update and built-in upgrade apps. Turning this off unmasks the service and enables only the apps Vetro switched off. Idea from samshush.'},
+ wifipresence:{title:'Disable Wi-Fi presence',desc:'Stops Samsung\u2019s service that senses phones near the TV over Wi-Fi, now and after every restart. Features that react to someone near the TV may stop working.',
+  detail:'Masks com.samsung.tv.wifi-presence and the unit that starts it when a phone sets up the TV. Setting the TV up from a phone, and features that wake or dim the screen when someone is near, may need it. Idea from samshush.'},
  keyguides:{title:'Hide remote key guides',desc:'Stops the picture of the remote that pops up on Vol, Play and other keys (\u201cPress Volume: Mute\u201d), now and after every restart.',
   detail:'Samsung\u2019s volume and TV apps show the guide until they note it was seen; on 2024 and later TVs that note is lost at every power-on. Vetro marks the guides as seen now and after each restart. Switch off to let Samsung show them again.'},
- firmware:{title:'Block firmware and software updates',desc:'Samsung is actively trying to block root with remote firmware updates. This stops and masks every update service; turn it on if you do not want to lose root access.',
-  detail:'Samsung is actively trying to block root with remote firmware updates; this blocks the whole update stack while it is on, not just the menu toggle: OTA firmware (SWU/OTN: auto-upgrade, verifier, downloader and installer), Web App Service background app/package updates, EMP/app-binary downloads, VD system components, the preview updater and the boot-time apply of an already staged image. The units are stopped and masked at runtime (the firmware image is read-only) and the lock is applied again after every restart, through the AT-HUB boot step built into the firmware where it exists (before the update services can start) and with the Vetro root agent everywhere else; the auto-update and EMP switches are turned off and the download markers removed. USB recovery (swu-standalone) is left working. Turning it off unmasks the units and restores the previous auto-update value. A firmware update that lands anyway replaces everything this does.'},
- quickboot:{title:'Quick boot',desc:'Starts Vetro and the launcher earlier after power-on. Experimental: it may not work on your TV.',
-  detail:'Creates the four boot-completion markers the TV waits for at about 10 s, through the same AT-HUB boot step the update lock uses. The vendor update services are left alone and keep failing as before, so the boot targets are not delayed. Measured on a Q80A: Vetro from about 97 s to 28-31 s, the launcher from about 103 s to 42-45 s. It replaces /opt/etc/parseinfo.sh and keeps the vendor copy; a TV without the AT-HUB step cannot use it. On Tizen 6.5 and 9 it also sets the system-default event the user boot waits for; those models are untested. Turning it off restores the vendor script if the update lock is off too. Experimental: tested on a Q80A only; the boot order or another model may differ.'}
+ tvstoreboot:{title:'Keep TV-Store running with the TV',desc:'Lets TV-Store update apps while it is closed. Some firmware turns this off after every install; Vetro turns it back on when it finds it off.',
+  detail:'TV-Store asks the TV to start its background service when the TV starts, so it can update apps without being opened (its switch Update while TV-Store is closed). Some firmware drops that flag when TV-Store is installed or updated. With this on, Vetro reads the flag of that one service in the TV\u2019s package list at every start and every half hour, and sets it again if it is off. Nothing else is changed: no download, no install, auto-restart is left alone. The flag counts from the next time the TV starts; TV-Store\u2019s Settings then say when the TV last started it by itself. Where the flag is on, TV-Store\u2019s service runs from the start of the TV and its port 8077 is open in your home network, even with every switch of TV-Store off. Turning this off puts the flag back to off only if Vetro had turned it on. Idea and first version as a Shard by PatrickSt1991.'},
+ firmware:{title:'Block firmware and software updates',desc:'Samsung is actively trying to block root with remote firmware updates. This helps stop unwanted Samsung updates by stopping the update services it knows and keeping them from starting again, but it cannot block every way an update can arrive, so the TV may still update.',
+  detail:'Samsung is actively trying to block root with remote firmware updates; this blocks the whole update stack while it is on, not just the menu toggle: OTA firmware (SWU/OTN: auto-upgrade, verifier, downloader and installer), Web App Service background app/package updates, EMP/app-binary downloads, VD system components, the preview updater and the boot-time apply of an already staged image. The units are stopped and masked at runtime (the firmware image is read-only) and the lock is applied again after every restart, through the AT-HUB boot step built into the firmware where it exists (before the update services can start) and with the Vetro root agent everywhere else; the auto-update and EMP switches are turned off and the download markers removed. Samsung can also ask the TV to restart into its own update mode, which starts before Vetro and installs from Samsung’s servers: while this is on, that request is removed as soon as it is written, and at every restart, and Samsung’s own setting that lets a large update be downloaded in that mode is kept off. Two update servers one owner reported are added to Vetro’s DNS blocking list; they are blocked only while Enable DNS blocking is on, and only while Vetro runs, so for the update mode block them on your router too. A USB update from the TV menu needs this off. Turning it off unmasks the units, ends the guard, takes out the servers Vetro added and restores the previous auto-update value. This cannot block every way an update can arrive, so the TV may still update; a firmware update that lands anyway replaces everything this does.'},
+ quickboot:{title:'Quick boot',desc:'Starts Vetro and the launcher earlier after power-on. On some newer TVs it makes no difference.',
+  detail:'Measured on a 2021 TV (Tizen 6.0); on a 2024 The Frame (Tizen 9) it saved no time, as Vetro starts there with Samsung’s web services. Creates the four boot-completion markers the TV waits for at about 10 s, through the same AT-HUB boot step the update lock uses. The vendor update services are left alone and keep failing as before, so the boot targets are not delayed. Measured on a Q80A: Vetro from about 97 s to 28-31 s, the launcher from about 103 s to 42-45 s. It replaces /opt/etc/parseinfo.sh and keeps the vendor copy; a TV without the AT-HUB step cannot use it. On Tizen 6.5 and 9 it also sets the system-default event the user boot waits for; those models are untested. Turning it off restores the vendor script if the update lock is off too. Experimental: tested on a Q80A only; the boot order or another model may differ.'}
 };
 function fileSize(n){return n==null?'—':n<1048576?number(n/1024,0)+' KiB':number(n/1048576,1)+' MiB'}
 function chip(text,kind){return '<span class="state-chip '+(kind||'')+'">'+esc(text)+'</span>'}
-function switchMarkup(attrs,on,disabled,label){return '<label class="switch"><input type="checkbox" role="switch" '+attrs+(on?' checked':'')+(disabled?' disabled':'')+' aria-label="'+esc(label)+'"><span>'+(on?'On':'Off')+'</span></label>'}
+function switchMarkup(attrs,on,disabled,label,words){return '<label class="switch"><input type="checkbox" role="switch" '+attrs+(on?' checked':'')+(disabled?' disabled':'')+' aria-label="'+esc(label)+'"><span>'+(words?words[on?0:1]:on?'On':'Off')+'</span></label>'}
 function quickItem(key,title,desc,state,control,extra,after){return '<div class="quick-item" data-quick-item="'+esc(key)+'"><div><h3>'+esc(title)+'</h3>'+(desc?'<p>'+esc(desc)+'</p>':'')+'<div class="quick-state">'+state+'</div>'+(extra||'')+'</div>'+control+(after||'')+'</div>'}
 function winState(id){
  var w=quickData.wins&&quickData.wins.wins[id];return w?w.status:null}
 function hbbtvSwitch(h){var on=!h.off,blocked=h.off&&!h.canRestore;return switchMarkup('data-hbbtv-switch',on,settingBusy||blocked,'HbbTV')+(blocked?'<p class="section-note">The previous value was not saved by Vetro. Turn HbbTV on from the TV menu.</p>':'')}
-function groupItem(g,compact){
- var s=quickState(g,inventory),rows=s.installed.map(function(id){return inventory.find(function(a){return a.appId===id})});
- var title=compact?g.label:groupTitles[g.id]||'Disable '+g.label;
+// What a group in the partial state still lacks: members enabled, startup flags, and Samsung's own "do not start" files for its
+// background services (missing while the members are off, or left behind while they are on).
+function partialText(s){var parts=[],open=s.markersOpen||[],left=s.markersBlocked||[],allOn=s.enabled.length&&!s.disabled.length;
+ if(s.enabled.length&&!(allOn&&left.length))parts.push(s.enabled.length+' of '+s.installed.length+' components still enabled');
+ if(s.flagged&&s.flagged.length)parts.push(s.flagged.length+' still start'+(s.flagged.length===1?'s':'')+' at boot or restart');
+ if(!s.enabled.length&&open.length)parts.push(open.length+' background service'+(open.length===1?'':'s')+' can still start');
+ if(allOn&&left.length)parts.push(left.length+' background service'+(left.length===1?' is':'s are')+' still kept from starting');
+ return ['Partly done'].concat(parts).join(' · ');}
+// s: the group's state, when the caller already has it.
+function groupItem(g,compact,s){
+ s=s||quickState(g,inventory,quickData.markers);var rows=s.installed.map(function(id){return inventory.find(function(a){return a.appId===id})});
+ var title=groupTitles[g.id]||'Disable '+g.label;
  var done=s.status==='off';
- var state=!inventory.length?appsChip():s.status==='unavailable'?chip('Not installed on this TV'):s.status==='unknown'?chip('State unavailable · refresh the app list','partial'):done?chip(compact&&s.installed.length===1?'Done':'Done · '+s.installed.length+' component'+(s.installed.length===1?'':'s')+' disabled','on'):s.status==='on'?'':chip('Partly done · '+(s.enabled.length?s.enabled.length+' of '+s.installed.length+' components still enabled':'')+(s.enabled.length&&s.flagged&&s.flagged.length?' · ':'')+(s.flagged&&s.flagged.length?s.flagged.length+' still start'+(s.flagged.length===1?'s':'')+' at boot or restart':''),'partial');
+ var state=!inventory.length?appsChip():s.status==='unavailable'?chip('Not installed on this TV'):s.status==='unknown'?chip('State unavailable · refresh the app list','partial'):done?chip(compact&&s.installed.length===1?'Done':'Done · '+s.installed.length+' component'+(s.installed.length===1?'':'s')+' disabled','on'):s.status==='on'?'':chip(partialText(s),'partial');
  var homeLocked=g.id==='samsung-home'&&launcherEnabled!==false;
  var disabled=quickBusy||winsBusy||homeLocked||['on','off','partial'].indexOf(s.status)<0;
- if(homeLocked)state+=chip(launcherEnabled?'Turn off the launcher to change Samsung Home':'Reading launcher state…','partial');
+ if(homeLocked)state+=chip(launcherEnabled?'Locked while the Vetro launcher is on':'Reading launcher state…');
  var list=rows.length>(compact?1:0)?'<details><summary>'+rows.length+' component'+(rows.length===1?'':'s')+'</summary><ul class="member-list">'+rows.map(function(a){return '<li><button data-quick-app="'+esc(a.appId)+'">'+esc(a.appId)+'</button>'+chip(a.disabled?'Disabled':'Enabled',a.disabled?'on':'')+(a.disabled&&(a.onboot||a.autorestart)?chip('Startup setting saved','partial'):'')+'</li>'}).join('')+'</ul></details>':'';
- var confirmText=g.confirm?'Samsung’s Home stops now and the Home key no longer opens it. While it is off the TV may not finish starting: turn it back on before you restart or switch off the TV. Map the Home key to your other launcher in the Remapper first. The Custom launcher tab does the same without this risk.':'The microphone button on the remote and voice control stop working'+(g.everything?', and so do Voice Guide (read-aloud) and voice suggestions in search':'')+' until you turn this off again. Running components stop now.';
+ var confirmText=g.confirmText?g.confirmText:g.confirm?'Samsung’s Home stops now and the Home key no longer opens it. While it is off the TV may not finish starting: turn it back on before you restart or switch off the TV. Map the Home key to your other launcher in the Remapper first. Another app in Vetro UI → Launcher → Home and sources does the same without this risk.':'The microphone button on the remote and voice control stop working'+(g.everything?', and so do Voice Guide (read-aloud) and voice suggestions in search':'')+' until you turn this off again. Running components stop now.';
  var confirm=quickConfirm===g.id&&!homeLocked?'<div class="inline-confirm" role="group" aria-label="Confirm '+esc(title)+'"><p><strong>'+esc(title)+'?</strong> '+esc(confirmText)+'</p><div class="row"><button data-quick-cancel>Cancel</button><button class="primary" data-quick-confirm="'+esc(g.id)+'">'+esc(title)+'</button></div></div>':'';
- return quickItem(g.id,title,compact?'':g.description,state,switchMarkup('data-quick-toggle="'+esc(g.id)+'"',done,disabled,compact?'Disable '+g.label:title),list,confirm);
+ return quickItem(g.id,title,compact?'':g.description,state,switchMarkup('data-quick-toggle="'+esc(g.id)+'"',done,disabled,title),list,confirm);
 }
 // What a switch in the partial state still lacks. The firmware lock: units masked out of the update units found, and the Auto update value.
 function winPartial(id,w){
  if(id==='keyguides')return 'a guide can still show';
+ if(id==='tvstoreboot')return w.installed===false?'TV-Store is not installed':'it was turned off again; Vetro tries again soon';
  if(id==='quickboot')return 'the early boot step is not installed';
  if(id==='telemetry')return w.running+' service'+(w.running===1?'':'s')+' started again';
+ if(id==='remotesupport'||id==='delivery'||id==='wifipresence')return w.running?'a service is running again':w.masked<w.units?w.masked+' of '+w.units+' services blocked':w.appsOff<w.apps?(w.apps-w.appsOff)+' app'+(w.apps-w.appsOff===1?' is':'s are')+' still on':'not every service is blocked';
  if(id!=='firmware')return 'Samsung started it again';
  var n=w.masked,m=w.units;
  if(m>0&&n>0&&n<m)return n+' of '+m+' update services blocked';
@@ -929,15 +1273,60 @@ function winNoRoot(id){
   '<ol class="fw-steps">'+FW_NO_ROOT_STEPS.map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+'</ol>'+
   '<details><summary>What a firmware update can do</summary><p>Samsung is actively trying to block root with remote firmware updates: a patch can remove root and close the path Vetro uses. Turn this on as soon as root is available. The TV’s own Auto update setting does not stop the background update loop.</p></details>');
 }
+// Extra performance mode (performance-mode.js): closes apps left in the background, and the apps it never closes.
+var perfData=null,perfBusy=false;
+var PERF_LEGACY={motion:'Reduce motion',idleHome:'Close idle Samsung Home',telemetry:'Stop viewing-data collection',multiscreen:'Disable Multi View autostart',ambient:'Stop Ambient'};
+function loadPerf(){return api('/performance').then(function(d){if(typeof d.on!=='boolean'||!Array.isArray(d.keepOpen))throw Error('Extra performance mode unreadable');perfData=d;quickReadAt.perf=Date.now();}).catch(function(e){perfData={error:e.message};}).finally(function(){renderQuick();});}
+// The apps of the launcher's All apps page (the service reads its list), plus any already kept that the list lacks.
+function keepOpenChoices(d){
+ var seen={},out=[];
+ (d.choices||[]).forEach(function(a){if(!seen[a.appId]){seen[a.appId]=1;out.push({appId:a.appId,name:a.name});}});
+ (d.keepOpen||[]).forEach(function(id){if(!seen[id]){seen[id]=1;out.push({appId:id,name:id});}});
+ return out.sort(function(x,y){return x.name.localeCompare(y.name)});
+}
+function perfItem(){
+ var d=perfData,title='Extra performance mode';
+ var desc='Closes apps left in the background for 15 minutes, sooner when memory runs low. It changes no other setting.';
+ if(quickData.root===false)return quickItem('performance',title,desc,chip('Root required','partial'),'');
+ if(!d)return quickItem('performance',title,desc,chip('Reading…'),'');
+ if(d.error)return quickItem('performance',title,desc,chip(d.error,'partial'),'');
+ var state=d.on?chip('On','on'):chip('Off');
+ if(d.on&&d.closed)state+=chip('Closed '+d.closed+(d.closed===1?' app':' apps')+' since Vetro started');
+ var legacy=(d.legacy||[]).map(function(k){return PERF_LEGACY[k]||k});
+ var detail='<details><summary>What this changes</summary><p>Background apps are closed after '+d.idleMinutes+' minutes off screen, or the one idle longest after '+(d.lowIdleMinutes||2)+' minutes when the TV has less than '+d.lowMemoryMiB+' MiB available. A closed app starts from the beginning when you open it again, a few seconds slower.</p>'+
+  '<p>Reduce motion, Close idle Samsung Home and the background services keep their own switches: this mode does not touch them.</p>'+
+  (legacy.length?'<p>Turning it off also turns off '+esc(legacy.join(', '))+', which an earlier test build of this mode turned on, unless you changed them since.</p>':'')+'</details>';
+ var apps=keepOpenChoices(d);
+ var keep='<details><summary>Apps never closed ('+d.keepOpen.length+' chosen)</summary><p>Never closed in any case: the app on screen, apps that report playing sound, Vetro, the TV’s own apps and Samsung Home (it has its own switch). Tick the others to keep open.</p>'+
+  (apps.length?'<div class="perf-keep">'+apps.map(function(a){return '<label><input type="checkbox" data-perf-keep="'+esc(a.appId)+'"'+(d.keepOpen.indexOf(a.appId)>=0?' checked':'')+(perfBusy?' disabled':'')+'> '+esc(a.name)+'</label>'}).join('')+'</div>':'<p class="section-note">The list comes from the launcher’s All apps page: it appears once the launcher has been on.</p>')+'</details>';
+ return quickItem('performance',title,desc,state,switchMarkup('data-perf-switch',d.on,perfBusy||quickBusy||winsBusy||!!d.busy,title),detail+keep);
+}
+function setPerf(on){
+ if(perfBusy||quickBusy||winsBusy)return;perfBusy=true;renderQuick();
+ return runUiOperation('performance',(on?'':'Undo · ')+'Extra performance mode','Quick settings',null,function(mark){return api('/performance',{on:on}).then(function(d){
+  perfData=d;quickReadAt.perf=Date.now();
+  var msg='Extra performance mode '+(d.on?'on':'off')+'.'+(d.errors&&d.errors.length?' Not done: '+d.errors.join(' · ')+'.':'');
+  mark(msg,'Checked on the TV');
+  return {state:d.errors&&d.errors.length?'warning':'success',resultLabel:d.errors&&d.errors.length?'Partly done':'Checked on the TV',message:msg};
+ })}).finally(function(){perfBusy=false;delete quickReadAt.wins;loadWins();renderQuick();});
+}
+function setKeepOpen(id,on){
+ if(perfBusy||!perfData||perfData.error)return;var list=perfData.keepOpen.filter(function(x){return x!==id});if(on)list.push(id);perfBusy=true;renderQuick();
+ return api('/performance',{keepOpen:list}).then(function(d){perfData=d;}).catch(function(e){perfData.error=e.message;}).finally(function(){perfBusy=false;renderQuick();});
+}
 function winItem(id){
+ var mask=['remotesupport','delivery','wifipresence'].indexOf(id)>=0;
+ // A mask switch shows only where the TV has its services (and with root: without it there is nothing to tell).
+ if(mask&&(quickData.root===false||winState(id)==='unavailable'||!quickData.wins))return '';
  if(quickData.root===false)return winNoRoot(id);
  var c=winCopy[id],st=winState(id),w=quickData.wins&&quickData.wins.wins[id]||{},busy=quickBusy||winsBusy;
- var state=!quickData.wins?chip(quickData.winsError||'Reading…',quickData.winsError?'partial':''):st==='unknown'?chip('Not available on this TV','partial'):'';
- if(quickData.wins&&st==='on')state=chip(id==='ambient'?'Done · Ambient is stopped':id==='telemetry'?'Done · data-service may still run':id==='airplay'?'Done · AirPlay is stopped':id==='firmware'?'Done · updates are blocked':id==='quickboot'?'Done · boot starts earlier':id==='keyguides'?'Done · the guides count as seen':'Done · Multi View starts when you open it','on');
+ var state=!quickData.wins?chip(quickData.winsError||'Reading…',quickData.winsError?'partial':''):st==='unknown'?chip(id==='tvstoreboot'?'TV-Store is not installed':'Not available on this TV','partial'):'';
+ if(quickData.wins&&st==='on')state=chip(id==='ambient'?'Done · Ambient is stopped':id==='airplay'?'Done · AirPlay is stopped':id==='firmware'?'Done · updates are blocked':id==='quickboot'?'Done · boot starts earlier':id==='keyguides'?'Done · the guides count as seen':id==='tvstoreboot'?'Done · TV-Store starts with the TV':id==='remotesupport'?'Done · remote support cannot start':id==='delivery'?'Done · background delivery is blocked':id==='wifipresence'?'Done · Wi-Fi presence is stopped':'Done · Multi View starts when you open it','on');
  if(id==='telemetry'&&st==='on'&&w.dnsBlocked===false)state+=chip('Uploads can resume · turn on Enable DNS blocking','partial');
+ if(id==='firmware'&&st==='on'&&w.standalone===true)state+=chip('Samsung asked for its update mode · removed again','partial');
+ else if(id==='firmware'&&st==='on'&&w.dnsBlocked===false)state+=chip('Update servers reachable · turn on Enable DNS blocking','partial');
  if(st==='partial')state=chip('Partly done · '+winPartial(id,w),'partial');
  if(st==='off'&&w.running)state=chip('Running now','');
- if(id==='quickboot')state=chip('Experimental · may not work on this TV','partial')+state;
  var control=quickData.wins&&st&&st!=='unknown'?switchMarkup('data-win-switch="'+id+'"',st==='on',busy,c.title):'';
  return quickItem(id,c.title,c.desc,state,control,'<details><summary>What this changes</summary><p>'+esc(c.detail)+'</p></details>');
 }
@@ -947,13 +1336,21 @@ function hbbtvItem(){
  else{
   var blocked=h.off&&!h.canRestore;
   if(h.off)state=chip('Done · HbbTV and its service are stopped','on');
-  else if(h.valueOff)state=chip('Partly done · the menu says Off, but '+(h.running?'the app is still running':h.serviceRunning?'its service can start it again':!h.flag?'the relaunch brake is missing':'its service is not disabled yet'),'partial');
+  else if(h.valueOff)state=chip('Partly done · the menu says Off, but '+(h.running?'the app is still running':h.serviceRunning?'its service can start it again':!h.flag?'the relaunch brake is missing':h.appDisabled===false?'the app is not disabled yet':'its service is not disabled yet'),'partial');
   control=switchMarkup('data-hbbtv-disable',!!h.off,settingBusy||blocked||!!(uninstallView&&uninstallView.busy),c.title)+(blocked?'<p class="section-note">Vetro does not have the previous value. Turn HbbTV on from the TV menu.</p>':'');
  }
  return quickItem('hbbtv',c.title,c.desc,state,control,'<details><summary>What this changes</summary><p>'+esc(c.detail)+'</p></details>');
 }
 var quickTab='general';
-function showQuickTab(id){quickTab=id;quickTabReads(id);document.querySelectorAll('[data-quick-tab]').forEach(function(b){var on=b.dataset.quickTab===id;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;var p=$('quickPanel-'+b.dataset.quickTab);if(p)p.hidden=!on})}
+function revealTab(tab){
+ var list=tab&&tab.parentNode;
+ if(!list||!tab.getBoundingClientRect||!(list.scrollWidth>list.clientWidth))return;
+ var bounds=list.getBoundingClientRect(),rect=tab.getBoundingClientRect();
+ if(rect.left<bounds.left+24)list.scrollLeft+=rect.left-bounds.left-24;
+ else if(rect.right>bounds.right-24)list.scrollLeft+=rect.right-bounds.right+24;
+}
+function focusTab(tab){if(!tab||!tab.focus)return;tab.focus();revealTab(tab)}
+function showQuickTab(id){quickTab=id;quickTabReads(id);document.querySelectorAll('[data-quick-tab]').forEach(function(b){var on=b.dataset.quickTab===id;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;var p=$('quickPanel-'+b.dataset.quickTab);if(p)p.hidden=!on});revealTab($('qtab-'+id))}
 $('quickTabs').onclick=function(e){var b=e.target.closest&&e.target.closest('[data-quick-tab]');if(b)showQuickTab(b.dataset.quickTab)};
 // Keep removed apps removed (keep-removed.js): a global switch, in the General tab. The idea and the mechanism are zabique’s.
 function keepItem(){
@@ -963,12 +1360,13 @@ function keepItem(){
   var src=k.last&&k.last.source&&k.last.source.error;
   state=k.enabled?chip('On · '+n+' app'+(n===1?'':'s')+' on the list','on'):chip(n?'Off · '+n+' app'+(n===1?'':'s')+' saved, not kept off':'Off');
   if(k.enabled&&src)state+=chip('Samsung’s list could not be updated · '+src,'partial');
-  if(k.history&&k.history.length)state+=chip('Samsung installed an app again · Vetro removed it again','partial');
+  var back=k.history&&k.history.length?k.history[k.history.length-1]:null;
+  if(back&&Array.isArray(back.allowed)&&back.allowed.length)state+=chip(back.allowed.join(', ')+' installed again · left installed, off the list');
   control=switchMarkup('data-keep-switch',k.enabled,quickBusy||winsBusy||keepBusy,title);
   extra=n?'<details><summary>'+n+' app'+(n===1?'':'s')+' on the list</summary><ul class="member-list">'+k.packages.map(function(id){return '<li><span class="small-mono">'+esc(id)+'</span><button data-keep-allow="'+esc(id)+'"'+(keepBusy?' disabled':'')+'>Allow again</button></li>'}).join('')+'</ul></details>':'';
  }
- return quickItem('keep-removed',title,'Apps you uninstall here or in Apps and processes stay off the TV. Select Allow again before installing one again.',state,control,
-  extra+'<details><summary>What this changes</summary><p>'+esc('Vetro adds listed apps to Samsung’s removal list and removes any it finds reinstalled every 10 minutes. Select Allow again before reinstalling. Only apps removed after you turn the switch on are added. Turning it off removes Vetro’s entries from Samsung’s list.')+'</p></details>');
+ return quickItem('keep-removed',title,'Apps you uninstall here or in Apps and processes stay off the TV. Install one again yourself and Vetro takes it off the list.',state,control,
+  extra+'<details><summary>What this changes</summary><p>'+esc('Vetro adds listed apps to Samsung’s removal list, so Samsung does not put them back. Every 10 minutes it looks for listed apps that are installed again: those were installed by you, so they stay and leave the list. Only apps removed after you turn the switch on are added. Turning it off removes Vetro’s entries from Samsung’s list.')+'</p></details>');
 }
 var keepBusy=false;
 function setKeep(action,packages){
@@ -979,14 +1377,17 @@ function setKeep(action,packages){
   quickData.keep=d;quickReadAt.keep=Date.now();
   var message=action==='enable'?'On: apps you remove from now on stay off the TV.':action==='disable'?'Off: the ids Vetro added are taken out of Samsung’s list; the saved list of apps is kept.':'Allowed again: Samsung may install '+String((packages||[])[0]||'this app')+' again.';
   if(d.ok===false){var why=d.last&&d.last.source&&d.last.source.error||d.error||'Samsung’s list could not be updated';return {state:'warning',resultLabel:'Saved, not applied',message:message+' But '+why+'.'};}
-  mark(message,'State read back');
-  return {resultLabel:'State read back',message:message};
+  mark(message,'Checked on the TV');
+  return {resultLabel:'Checked on the TV',message:message};
  })}).finally(function(){keepBusy=false;renderQuick();});
 }
 function loadKeep(){quickData.keepError=null;return api('/keep-removed').then(function(d){if(typeof d.enabled!=='boolean'||!Array.isArray(d.packages))throw Error('Keep removed unreadable');quickData.keep=d;quickReadAt.keep=Date.now();}).catch(function(e){quickData.keepError=e.message;}).finally(renderQuick);}
 function renderQuick(){
  if(!$('quickTracking'))return;
+ // Each group's state once per redraw, shared by the filters and the switch (markers never make a group unavailable); not kept.
+ var states={},st=function(g){return states[g.id]||(states[g.id]=quickState(g,inventory,quickData.markers))};
  renderRestore();
+ renderBackup();
  var d=quickData.dns;
  var dnsOn=!!(d&&d.enabled),dnsNoDomains=!!d&&!d.domains.length;
  var dns=quickItem('dns','Enable DNS blocking','Blocks the saved ad and tracking domains. DNS servers stay unchanged.',
@@ -995,16 +1396,17 @@ function renderQuick(){
   dnsNoDomains?'<div class="quick-actions"><button data-quick-open="dns">Add domains</button></div>':'');
  // Ambient: screend, Samsung’s screen daemon, is stopped around the kill so that it does not start the app again.
  // A group marked onlyInstalled (Vision AI: 2024 and later TVs only) shows only on a TV that has its apps.
- paint($('quickMemory'),hbbtvItem()+winItem('multiscreen')+winItem('ambient')+winItem('airplay')+quickGroups.filter(function(g){return g.section==='memory'&&!(g.onlyInstalled&&quickState(g,inventory).status==='unavailable')}).map(function(g){return groupItem(g)}).join(''));
+ paint($('quickMemory'),hbbtvItem()+winItem('multiscreen')+winItem('ambient')+winItem('airplay')+quickGroups.filter(function(g){return g.section==='memory'&&!(g.onlyInstalled&&st(g).status==='unavailable')}).map(function(g){return groupItem(g,false,st(g))}).join(''));
  // Apps you don't use: only the ones on this TV; none on it, no group.
- var appGroups=quickGroups.filter(function(g){return g.section==='apps'&&quickState(g,inventory).status!=='unavailable'});
- $('quickAppsGroup').hidden=!appGroups.length;paint($('quickApps'),appGroups.map(function(g){return groupItem(g,true)}).join(''));
+ var appGroups=quickGroups.filter(function(g){return g.section==='apps'&&st(g).status!=='unavailable'});
+ $('quickAppsGroup').hidden=!appGroups.length;paint($('quickApps'),appGroups.map(function(g){return groupItem(g,true,st(g))}).join(''));
  paint($('quickKeep'),keepItem());
  renderUninstall();
- paint($('quickControl'),winItem('firmware')+winItem('quickboot')+winItem('keyguides'));
- paint($('quickTracking'),winItem('telemetry')+quickGroups.filter(function(g){return g.section==='tracking'}).map(function(g){return groupItem(g)}).join('')+dns);
- paint($('quickVoice'),quickGroups.filter(function(g){return g.section==='voice'}).map(function(g){return groupItem(g)}).join(''));
- renderCustom();
+ paint($('quickControl'),winItem('firmware')+winItem('delivery'));
+ paint($('quickExperimental'),perfItem()+winItem('quickboot')+winItem('keyguides')+winItem('tvstoreboot'));
+ paint($('quickTracking'),winItem('telemetry')+winItem('remotesupport')+winItem('wifipresence')+quickGroups.filter(function(g){return g.section==='tracking'}).map(function(g){return groupItem(g,false,st(g))}).join('')+dns);
+ paint($('quickVoice'),quickGroups.filter(function(g){return g.section==='voice'}).map(function(g){return groupItem(g,false,st(g))}).join(''));
+ renderSettings();
  var l=quickData.leftovers,files=l?l.files.filter(function(f){return f.isPackage}):[],extras=l&&l.extras||[],kinds=l&&l.extraKinds||{};
  var groups=[];if(files.length)groups.push({label:'Install packages',count:files.length,bytes:l.packageBytes,names:files.map(function(f){return {n:f.name,s:f.size}})});
  Object.keys(kinds).forEach(function(k){groups.push({label:kinds[k].label,count:kinds[k].count,bytes:kinds[k].bytes,names:extras.filter(function(f){return f.kind===k}).map(function(f){return {n:f.path.split('/').slice(-3).join('/'),s:f.size}})})});
@@ -1022,7 +1424,7 @@ function loadWins(){var mine=++winsSeq;quickData.winsError=null;
  // Without root the wins cannot be read (503): the root agent is asked about first, and nothing privileged is called while it is down.
  // The first read waits for the page's own /status answer, so a TV without root is never asked for the wins at all.
  var first=quickData.root===false?api('/status').then(function(d){quickData.root=!!(d.agent&&d.agent.connected)}):quickData.root===null&&statusRead?statusRead:Promise.resolve();
- return first.then(function(){if(quickData.root===false)return;return api('/wins').then(function(d){if(!d.wins)throw Error('Quick wins unreadable');if(mine===winsSeq){quickData.wins=d;quickData.root=true;quickReadAt.wins=Date.now()}})}).catch(function(e){if(mine===winsSeq)quickData.winsError=e.message;}).finally(renderQuick);}
+ return first.then(function(){if(quickData.root===false)return;return api('/wins').then(function(d){if(!d.wins)throw Error('Quick wins unreadable');if(mine===winsSeq){quickData.wins=d;quickData.markers=d.markers||null;quickData.root=true;quickReadAt.wins=Date.now()}})}).catch(function(e){if(mine===winsSeq)quickData.winsError=e.message;}).finally(renderQuick);}
 /* #135: AgingApp can leave db/FactoryApp/Aging at 1; the TV then starts the colour test at every boot. Shown only when it reads exactly 1. */
 var factoryTestView={state:null,busy:false,message:''};
 function renderFactoryTest(){var b=$('factoryTestBanner');if(!b)return;var v=factoryTestView,on=!!v.state&&v.state.active===true;
@@ -1053,7 +1455,7 @@ function renderPairingMode(){
 function loadPairingMode(){return api('/pairing-mode').then(function(d){if(typeof d.enabled!=='boolean')throw Error('Pairing state unavailable');pairingData=d;pairingError=null;quickReadAt.pairing=Date.now();}).catch(function(e){pairingError=e.message;}).finally(renderPairingMode);}
 function setPairingMode(enabled){
  if(pairingBusy)return;pairingBusy=true;pairingConfirm=false;pairingStep=null;pairingMsg='';renderPairingMode();
- return runUiOperation('pairing-mode',enabled?'Turn pairing on':'Turn pairing off','Dashboard access',null,function(mark){return api('/pairing-mode',{enabled:enabled}).then(function(d){if(d.enabled!==enabled)throw Error('Pairing mode was not confirmed');pairingData=d;var message=enabled?'Pairing on. Unpaired devices must pair with a code shown on the TV.':'Pairing off. Devices on your home network can use Vetro without a code.';mark(message,'State read back');return {resultLabel:'State read back',message:message};});}).finally(function(){pairingBusy=false;renderPairingMode();});
+ return runUiOperation('pairing-mode',enabled?'Turn pairing on':'Turn pairing off','Dashboard access',null,function(mark){return api('/pairing-mode',{enabled:enabled}).then(function(d){if(d.enabled!==enabled)throw Error('Pairing mode was not confirmed');pairingData=d;var message=enabled?'Pairing on. Unpaired devices must pair with a code shown on the TV.':'Pairing off. Devices on your home network can use Vetro without a code.';mark(message,'Checked on the TV');return {resultLabel:'Checked on the TV',message:message};});}).finally(function(){pairingBusy=false;renderPairingMode();});
 }
 function startPairingOn(){
  pairingMsg='Asking the TV…';renderPairingMode();
@@ -1073,14 +1475,39 @@ function loadSdbAccess(){return api('/sdb-access').then(function(d){if(typeof d.
 function setSdbAccess(on){
  if(sdbBusy)return;sdbBusy=true;sdbConfirm=false;renderSdbAccess();
  return runUiOperation('sdb-access',on?'Enable SDB LAN access':'Disable SDB LAN access','Developer access',null,function(mark){
-  return api('/sdb-access',{enabled:on}).then(function(d){sdbData=d;if(d.enabled!==on||d.active!==on)throw Error('SDB access was not confirmed');var message=on?'SDB LAN access enabled.':'SDB LAN access off; network clients disconnected.';mark(message,'State read back');return {resultLabel:'State read back',message:message};});
+  return api('/sdb-access',{enabled:on}).then(function(d){sdbData=d;if(d.enabled!==on||d.active!==on)throw Error('SDB access was not confirmed');var message=on?'SDB LAN access enabled.':'SDB LAN access off; network clients disconnected.';mark(message,'Checked on the TV');return {resultLabel:'Checked on the TV',message:message};});
  }).finally(function(){sdbBusy=false;return loadSdbAccess();});
+}
+var rebootState=null,rebootConfirm=false,rebootBusy=false;
+function renderReboot(){
+ var st=rebootState,busy=rebootBusy;
+ var state=!st?chip('Ready'):st.phase==='wait'?chip('Restarting…','warn'):st.phase==='back'?chip('Back · root agent connected'):st.phase==='noroot'?chip('Back · root agent not connected yet','partial'):chip(st.message,'partial');
+ var confirm=rebootConfirm?'<div class="inline-confirm" role="group" aria-label="Confirm restarting the TV"><p><strong>Restart the TV?</strong> It goes off for about two minutes. Anything you started by hand stops, and a Shard or an app that is not set to start with the TV does not come back by itself.</p><div class="row"><button data-reboot-cancel>Cancel</button><button class="primary" data-reboot-confirm>Restart the TV</button></div></div>':'';
+ paint($('quickReboot'),'<div class="quick-item"><div><h3>Restart the TV</h3><p>A software restart through the root agent, useful to test what happens at start-up. The page waits for Vetro and the root agent to come back.</p><div class="quick-state">'+state+'</div></div><button data-reboot-ask'+(busy?' disabled':'')+'>Restart</button></div>'+confirm);
+}
+function waitForReboot(tries,wasDown){
+ fetch('/status',{cache:'no-store',credentials:'same-origin'}).then(function(r){return r.json()}).then(function(d){
+  if(!wasDown){if(tries>20){rebootState={phase:'fail',message:'The TV did not seem to restart. Check it, then try again.'};rebootBusy=false;renderReboot();return}throw Error('still up')}
+  if(d&&d.agent&&d.agent.connected){rebootState={phase:'back'};rebootBusy=false;renderReboot();return}
+  if(tries>80){rebootState={phase:'noroot'};rebootBusy=false;renderReboot();return}
+  throw Error('no root yet');
+ }).catch(function(e){
+  var down=wasDown||e.message!=='still up'&&e.message!=='no root yet';
+  if(tries>120){rebootState={phase:'fail',message:'Vetro has not answered for a long time. Check the TV.'};rebootBusy=false;renderReboot();return}
+  setTimeout(function(){waitForReboot((tries||0)+1,down)},3000);
+ });
+}
+function restartTv(){
+ if(rebootBusy)return;rebootBusy=true;rebootConfirm=false;rebootState={phase:'wait'};renderReboot();
+ return runUiOperation('reboot','Restart the TV','TV',null,function(mark){
+  return api('/reboot',{confirm:true}).then(function(d){if(d.ok!==true)throw Error('The restart was not accepted');mark('Restart sent; waiting for the TV to come back.','Sent');setTimeout(function(){waitForReboot(0,false)},4000);return {resultLabel:'Sent',message:'Restart sent; waiting for the TV to come back.'};});
+ }).then(function(ok){if(ok===false){rebootBusy=false;rebootState={phase:'fail',message:'The restart was not accepted. The operations list says why.'};renderReboot();}});
 }
 // Quick settings reads only what the tab on screen shows (each read runs commands on the TV), and not again within 30 s
 // of a good answer. Refresh buttons and the switches read again at once; force (after Restore) forgets every answer.
 var QUICK_FRESH_MS=30000,quickReadAt={},quickReading={};
-var QUICK_TAB_READS={general:['leftovers','wins','sdb'],privacy:['wins','dns'],voice:[],memory:['hbbtv','wins'],uninstall:['uninstall','keep'],developer:['pairing']};
-var QUICK_READERS={factory:loadFactoryTest,leftovers:loadLeftovers,wins:loadWins,dns:loadQuickDns,hbbtv:loadQuickHbbtv,uninstall:loadUninstall,keep:loadKeep,pairing:loadPairingMode,sdb:loadSdbAccess};
+var QUICK_TAB_READS={general:['leftovers','wins','sdb','reboot'],privacy:['wins','dns'],voice:[],memory:['hbbtv','wins'],uninstall:['uninstall','keep'],experimental:['wins','perf'],developer:['pairing']};
+var QUICK_READERS={factory:loadFactoryTest,leftovers:loadLeftovers,wins:loadWins,dns:loadQuickDns,hbbtv:loadQuickHbbtv,uninstall:loadUninstall,keep:loadKeep,pairing:loadPairingMode,sdb:loadSdbAccess,reboot:renderReboot,perf:loadPerf};
 function quickRead(k){
  if(quickReading[k]||quickReadAt[k]&&Date.now()-quickReadAt[k]<QUICK_FRESH_MS)return;
  quickReading[k]=true;Promise.resolve(QUICK_READERS[k]()).catch(function(){}).then(function(){quickReading[k]=false});
@@ -1106,22 +1533,27 @@ function applyQuick(id,off){
   if(!off&&d.flagsNotRestored&&d.flagsNotRestored.length)parts.push('Could not put back the startup flags of '+d.flagsNotRestored.join(', ')+'; check them in Apps and processes.');
   if(d.stopped.length)parts.push(d.stopped.length+' running component'+(d.stopped.length===1?'':'s')+' stopped.');
   if(d.stopFailed.length)parts.push('Could not stop: '+d.stopFailed.join(', ')+'.');
+  if(d.stillRunning&&d.stillRunning.length)parts.push('Still running after the stop: '+d.stillRunning.join(', ')+'.');
   if(d.stopUnconfirmed)parts.push('Running components could not be checked.');
+  if(d.markers&&d.markers.units)parts.push(d.markers.ok?(off?'Samsung\u2019s own start-up block set for ':'Samsung\u2019s own start-up block removed for ')+d.markers.units+' background service'+(d.markers.units===1?'':'s')+'.':'Samsung\u2019s own start-up block could not be '+(off?'set':'removed')+' for every background service.');
+  if(d.markerState)quickData.markers=Object.assign({},quickData.markers||{},d.markerState);
+  if(d.settings)parts.push(d.settings.ok?(off?'The power-on setting is off.':'The power-on setting is back as it was.'):'The power-on setting could not be changed.');
   if(off&&g.microphone&&n)parts.push('Check Home and the remote before relying on this change.');
   if(off&&g.confirm&&n)parts.push('Map the Home key to your other launcher with the Remapper.');
-  var message=parts.join(' ');mark(message,'Registry confirmed');
-  return loadApps(false,true).then(function(){read=true;if(bootData)loadStartup();return {state:d.stopFailed.length||(d.flagsNotRestored&&d.flagsNotRestored.length)?'warning':'success',resultLabel:'Registry confirmed',message:message}});
+  var message=parts.join(' ');mark(message,'Checked on the TV');
+  return loadApps(false,true).then(function(){read=true;if(bootData)loadStartup();return {state:d.stopFailed.length||(d.stillRunning&&d.stillRunning.length)||(d.markers&&!d.markers.ok)||(d.settings&&!d.settings.ok)||(d.flagsNotRestored&&d.flagsNotRestored.length)?'warning':'success',resultLabel:'Checked on the TV',message:message}});
  })}).finally(function(){quickBusy=false;renderQuick();if(!read)loadApps(true);});
 }
 function setHbbtv(on){
  if(!hbbtvData||settingBusy)return;var off=!on,expected=hbbtvData.value;settingBusy=true;renderQuick();
- return runUiOperation('settings',off?'Disable HbbTV':'Enable HbbTV','HbbTV',null,function(mark){return api('/hbbtv',{off:off,expected:expected}).then(function(d){if(d.off!==off||!Number.isInteger(d.value))throw Error('HbbTV state not confirmed');hbbtvData=d;var message='HbbTV '+(off?'off':'on')+'. '+(d.changed===false?'Already in the requested state. ':'')+'Menu value '+expected+' → '+d.value+' read back'+(off?'; the app and its service are stopped':'; the service and the app were started')+'. Check the red button on the TV.';mark(message,'Value read back');return {resultLabel:'Value read back',message:message}}).catch(function(e){return api('/hbbtv').then(function(d){if(Number.isInteger(d.value))hbbtvData=d}).catch(function(){}).then(function(){throw e})})}).finally(function(){settingBusy=false;renderQuick();renderPrivacy();if(currentPanel==='tvsettings'&&privacyData)loadPrivacy();});
+ return runUiOperation('settings',off?'Disable HbbTV':'Enable HbbTV','HbbTV',null,function(mark){return api('/hbbtv',{off:off,expected:expected}).then(function(d){if(d.off!==off||!Number.isInteger(d.value))throw Error('HbbTV state not confirmed');hbbtvData=d;var message='HbbTV '+(off?'off':'on')+'. '+(d.changed===false?'Already in the requested state. ':'')+'Menu value '+expected+' → '+d.value+' read back'+(off?'; the app and its service are stopped':'; the service and the app were started')+'. Check the red button on the TV.';mark(message,'Checked on the TV');return {resultLabel:'Checked on the TV',message:message}}).catch(function(e){return api('/hbbtv').then(function(d){if(Number.isInteger(d.value))hbbtvData=d}).catch(function(){}).then(function(){throw e})})}).finally(function(){settingBusy=false;renderQuick();renderPrivacy();if(currentPanel==='tvsettings'&&privacyData)loadPrivacy();});
 }
 var winsBusy=false;
 function winMessage(id,on,d){
  if(d.changed===false)return winCopy[id].title+': already in the requested state.';
- if(id==='firmware')return on?'Updates blocked: the firmware, app, app-binary and system updaters are stopped and masked, and the lock is applied again after every restart.':('Updates allowed again: the updaters are unmasked'+(d.value!=null?'; Auto update is '+(d.value?'on':'off')+' in the TV menu':'')+'.');
+ if(id==='firmware')return on?(d.guard===false?'Updates blocked: the update services are stopped and kept from starting, but the guard against Samsung’s update mode did not start; it is tried again at the next restart.':'Updates blocked: firmware, app and system updates are stopped, Samsung’s update mode is kept off, and they stay off after every restart.')+(d.dns==='saved'?' The update servers are in the DNS list; turn on Enable DNS blocking to block them.':d.dns==='failed'?' The update servers could not be added to the DNS list.':''):('Updates allowed again'+(d.value!=null?'; Auto update is '+(d.value?'on':'off')+' in the TV menu':'')+'.');
  if(id==='keyguides')return 'Remote key guides '+(on?'hidden: they count as seen now and after every restart.':'back: Samsung shows them again.');
+ if(id==='tvstoreboot')return on?'TV-Store\u2019s service starts with the TV from the next restart'+(d.wrote?': the flag was off and is on now.':': the flag was on already.'):'Keep TV-Store running with the TV is off'+(d.wrote?': the flag is back the way the firmware had it.':'.');
  if(id==='airplay')return 'AirPlay '+(on?'disabled: the receiver stays off after a restart.':'back on: the receiver has restarted.');
  if(id==='multiscreen')return 'Multi View autostart '+(on?'disabled: Multi View is stopped':'back on')+' (read back). '+(on?'Multi View still opens on demand.':'It loads again at the next restart.');
  return 'Ambient autostart '+(on?'disabled: the app is stopped and will be stopped after each restart':'back on: Ambient has started')+'.';
@@ -1132,10 +1564,10 @@ function setWin(id,on){
  // The viewing-data switch also adds or removes a host in the saved DNS list: that list is read again too.
  var want=on?'on':'off',read=false;
  return runUiOperation('wins',(on?'':'Undo · ')+winCopy[id].title,'Quick settings',null,function(mark){return api('/wins',{id:id,on:on}).then(function(d){
-  if(!d.status||d.status===want)mark(winMessage(id,on,d),'State read back');
-  return api('/wins').then(function(w){winsSeq++;quickData.wins=w;quickReadAt.wins=Date.now();read=true;
+  if(!d.status||d.status===want)mark(winMessage(id,on,d),'Checked on the TV');
+  return api('/wins').then(function(w){winsSeq++;quickData.wins=w;quickData.markers=w.markers||null;quickReadAt.wins=Date.now();read=true;
    var now=w.wins&&w.wins[id]||{},st=d.status||now.status;
-   if(!st||st===want)return {resultLabel:'State read back',message:winMessage(id,on,d)};
+   if(!st||st===want)return {resultLabel:'Checked on the TV',message:winMessage(id,on,d)};
    return {state:'warning',resultLabel:st==='partial'?'Partly done':'Not confirmed',message:winCopy[id].title+': '+(st==='partial'?'partly done · '+winPartial(id,now.status?now:d):st==='unknown'?'the state could not be read back':'the TV did not keep the change')+'.'};
   });
  })}).finally(function(){winsBusy=false;renderQuick();if(!read)loadWins();if(id==='telemetry'){delete quickReadAt.dns;loadQuickDns();}});
@@ -1143,7 +1575,7 @@ function setWin(id,on){
 function setDns(on){
  if(!quickData.dns||uiOperationBusy.dns)return;
  // The saved list can change behind the page (the viewing-data switch adds a host to it): send the list the TV holds now.
- return runUiOperation('dns',on?'Turn on DNS blocking':'Turn off DNS blocking','TV hosts',null,function(mark){return api('/dns').then(function(now){if(!Array.isArray(now.domains)||!Array.isArray(now.resolvers))throw Error('Filter state unreadable');quickData.dns=now;quickReadAt.dns=Date.now();return api('/dns',{action:'apply',enabled:on,domains:now.domains})}).then(function(r){if(r.enabled!==on||on&&!r.applied){if(Array.isArray(r.domains)&&Array.isArray(r.resolvers))dnsState(r);throw Error('Filter state not confirmed');}dnsState(r);var message='DNS blocking '+(on?'on · '+r.domains.length+' domains applied on the TV.':'off.');mark(message,'State read back');return {resultLabel:'State read back',message:message}})}).finally(function(){if(quickData.dns)dnsState(quickData.dns);else renderQuick();});
+ return runUiOperation('dns',on?'Turn on DNS blocking':'Turn off DNS blocking','TV hosts',null,function(mark){return api('/dns').then(function(now){if(!Array.isArray(now.domains)||!Array.isArray(now.resolvers))throw Error('Filter state unreadable');quickData.dns=now;quickReadAt.dns=Date.now();return api('/dns',{action:'apply',enabled:on,domains:now.domains})}).then(function(r){if(r.enabled!==on||on&&!r.applied){if(Array.isArray(r.domains)&&Array.isArray(r.resolvers))dnsState(r);throw Error('Filter state not confirmed');}dnsState(r);var message='DNS blocking '+(on?'on · '+r.domains.length+' domains applied on the TV.':'off.');mark(message,'Checked on the TV');return {resultLabel:'Checked on the TV',message:message}})}).finally(function(){if(quickData.dns)dnsState(quickData.dns);else renderQuick();});
 }
 function clearLeftovers(){
  if(quickBusy||winsBusy)return;
@@ -1154,16 +1586,19 @@ function clearLeftovers(){
   if(bad)message+=' '+bad+' could not be deleted.';
   if(d.appsUnreadable)message+=' Skipped app caches and Prime Video pictures. Could not read running apps.';
   if(d.storageBefore&&d.storageAfter)message+=' Free storage: '+memory(d.storageBefore.availableBytes)+' → '+memory(d.storageAfter.availableBytes)+'.';
-  mark(message,'Storage read back');quickData.leftovers=d;
-  return {state:bad||d.errors.length?'warning':'success',resultLabel:'Storage read back',message:message};
+  mark(message,'Checked on the TV');quickData.leftovers=d;
+  return {state:bad||d.errors.length?'warning':'success',resultLabel:'Checked on the TV',message:message};
  })}).finally(function(){quickBusy=false;renderQuick();});
 }
 $('quick').onchange=function(e){var x=e.target,ds=x.dataset||{};
  if(ds.pairingEnabled!=null){if(pairingBusy)return;pairingConfirm=x.checked?'on':'off';pairingStep=null;pairingMsg='';x.checked=!x.checked;renderPairingMode();return}
  if(ds.sdbAccess!=null){if(sdbBusy)return;if(x.checked){x.checked=false;sdbConfirm=true;renderSdbAccess();return}return setSdbAccess(false);}
+ if(ds.backupFile!=null){var bf=x.files&&x.files[0];x.value='';if(bf)loadBackupFile(bf);return}
  if(ds.quickToggle!=null){var g=quickGroups.filter(function(y){return y.id===ds.quickToggle})[0];if(x.checked&&g&&(g.microphone||g.confirm)){x.checked=false;quickConfirm=g.id;renderQuick();var c=document.querySelector('[data-quick-confirm]');if(c)c.focus();return}return applyQuick(ds.quickToggle,x.checked);}
  if(ds.hbbtvDisable!=null)return setHbbtv(!x.checked);
  if(ds.winSwitch!=null)return setWin(ds.winSwitch,x.checked);
+ if(ds.perfSwitch!=null)return setPerf(x.checked);
+ if(ds.perfKeep!=null)return setKeepOpen(ds.perfKeep,x.checked);
  if(ds.keepSwitch!=null)return setKeep(x.checked?'enable':'disable');
  if(ds.dnsSwitch!=null)return setDns(x.checked);
 };
@@ -1175,11 +1610,14 @@ $('quick').onclick=function(e){
  if(e.target.dataset&&e.target.dataset.pairingCode!=null){var pc=$('pairingCode');return confirmPairingOn(pc?pc.value:'');}
  if(e.target.dataset&&e.target.dataset.sdbRefresh!=null)return loadSdbAccess();
  if(e.target.dataset&&e.target.dataset.sdbCancel!=null){sdbConfirm=false;renderSdbAccess();return}
+ if(e.target.dataset&&e.target.dataset.rebootAsk!=null){rebootConfirm=true;renderReboot();return}
+ if(e.target.dataset&&e.target.dataset.rebootCancel!=null){rebootConfirm=false;renderReboot();return}
+ if(e.target.dataset&&e.target.dataset.rebootConfirm!=null)return restartTv();
  if(e.target.dataset&&e.target.dataset.sdbConfirm!=null)return setSdbAccess(true);var b=e.target.closest?e.target.closest('button'):null;if(!b)return;var ds=b.dataset;
  if(ds.quickCancel!=null){var id=quickConfirm;quickConfirm=null;renderQuick();var s=document.querySelector('[data-quick-toggle="'+id+'"]');if(s)s.focus();return}
  if(ds.quickConfirm!=null)return applyQuick(ds.quickConfirm,true);
  if(ds.quickApp!=null)return detail(ds.quickApp);
- if(ds.quickGoto!=null){showQuickTab(ds.quickGoto);var qt=$('qtab-'+ds.quickGoto);if(qt&&qt.focus)qt.focus();return}
+ if(ds.quickGoto!=null){showQuickTab(ds.quickGoto);focusTab($('qtab-'+ds.quickGoto));return}
  if(ds.uninstallRetry!=null)return loadUninstall();
  if(ds.uninstallAsk!=null){if(quickBusy||uiOperationBusy.uninstall)return;uninstallView.confirm=ds.uninstallAsk;uninstallView.result=null;renderUninstall();var uc=document.querySelector('[data-uninstall-cancel]');if(uc)uc.focus();return}
  if(ds.uninstallCancel!=null){var ui=uninstallView.confirm;uninstallView.confirm=null;renderUninstall();var ub=document.querySelector('[data-uninstall-ask="'+ui+'"]');if(ub)ub.focus();return}
@@ -1198,6 +1636,10 @@ $('quick').onclick=function(e){
  if(ds.eraseAsk!=null){restoreView.eraseConfirm=true;renderRestore();var ec=document.querySelector('[data-erase-confirm]');if(ec)ec.focus();return}
  if(ds.eraseCancel!=null){restoreView.eraseConfirm=false;renderRestore();return}
  if(ds.eraseConfirm!=null)return eraseVetroData();
+ if(ds.backupSave!=null)return saveBackup();
+ if(ds.backupAsk!=null){backupView.confirm=true;renderBackup();var bc=document.querySelector('[data-backup-confirm]');if(bc)bc.focus();return}
+ if(ds.backupCancel!=null){backupView.confirm=false;renderBackup();var ba=document.querySelector('[data-backup-ask]');if(ba)ba.focus();return}
+ if(ds.backupConfirm!=null)return runBackup();
  if(ds.appsRetry!=null)return loadApps(true);
 };
 
@@ -1235,7 +1677,7 @@ function uninstallApp(id){
  // A minute per package can pass on a slow TV: never less time than the page gives its longest call.
  var ac=typeof AbortController==='function'?new AbortController():null,timer=ac?setTimeout(function(){ac.abort()},Math.max(API_TIMEOUT_MS,total*60000+30000)):null;
  return runUiOperation('uninstall','Uninstall '+label,'Quick settings',null,function(mark){
-  return fetch('/quick/uninstall',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id}),signal:ac?ac.signal:undefined}).then(function(res){return res.json().then(function(d){return {ok:res.ok,d:d||{}}})}).then(function(x){
+  return fetch('/quick/uninstall',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id}),signal:ac?ac.signal:undefined}).then(function(res){return res.json().then(function(d){return {ok:res.ok,d:d||{}}})}).then(function(x){
    var d=x.d;if(Array.isArray(d.items)){answered=true;uninstallView.items=d.items;}
    if(x.ok&&d.ok){var m=label+' uninstalled.';uninstallView.result={id:id,label:label,ok:true};mark(m,'Uninstalled');return {resultLabel:'Uninstalled',message:m}}
    var n=Array.isArray(d.removed)?d.removed.length:0,part=n?'Part of it was removed ('+n+' of '+total+').':'',error=d.error||'The uninstall failed.';
@@ -1311,8 +1753,73 @@ function eraseVetroData(){
   restoreView.erased=d;var message='Vetro’s saved data was removed.';mark(message,'Removed');return {resultLabel:'Removed',message:message};
  })}).finally(function(){quickBusy=false;renderRestore()});
 }
+// --- Save settings / Load settings (settings-backup.js): the service reads the file and says what would change; the page then
+// makes those requests itself, one at a time, the same ones its own switches make. Nothing changes until Apply is confirmed. ---
+var backupView={plan:null,name:'',error:null,note:'',confirm:false,result:null,busy:false};
+var BACKUP_LABELS={launcher:'Launcher',tuner:'Vetro TV Tuner',remapper:'Remapper',essentials:'Essential settings',performance:'Extra performance mode',keepRemoved:'Keep removed apps removed',quickSettings:'Quick settings',dns:'DNS blocking',mqtt:'MQTT',shards:'Shards'};
+function backupNames(list){return list.map(function(n){return BACKUP_LABELS[n]||n}).join(', ')}
+function renderBackup(){
+ if(!$('quickBackup'))return;
+ var v=backupView,p=v.plan,busy=v.busy||quickBusy,n=p?p.steps.length:0;
+ var html='<p class="section-note">Exports your Vetro choices to a file, to import them after a firmware update, a reset or on another TV. Importing first lists what would change; nothing changes until you apply it. The file has your MQTT server and user name, Remapper rules and blocked domains, never passwords or pairing: keep it private.</p>'
+  +'<div class="quick-actions"><button data-backup-save '+(busy?'disabled':'')+'>Export settings file</button><label class="file-pick file-button"><input type="file" accept=".json,application/json" data-backup-file'+(busy?' disabled':'')+'><span>Import settings file</span></label></div>';
+ if(v.note)html+='<p class="section-note" role="status">'+esc(v.note)+'</p>';
+ if(v.error)html+='<p class="section-note" role="alert">'+esc(v.error)+'</p>';
+ if(p){
+  html+='<h4>'+esc(v.name||'Settings file')+(p.appVersion?' · Vetro '+esc(p.appVersion):'')+(p.savedAt?' · '+esc(p.savedAt.slice(0,10)):'')+'</h4>';
+  if(n)html+='<ul class="member-list">'+p.steps.map(function(s){return '<li><span><strong>'+esc(s.label)+'</strong><br><span class="muted">'+esc(BACKUP_LABELS[s.section]||s.section)+'</span></span>'+chip(s.confirm?'Switches apps off':'Will change','partial')+'</li>'}).join('')+'</ul>';
+  else html+='<p class="section-note">Nothing to change: this TV already has these settings'+(p.blocked.length||p.skipped.length?', apart from what is listed below':'')+'.</p>';
+  var other=p.blocked.map(function(b){return [b,'Needs root']}).concat(p.skipped.map(function(b){return [b,'Not loaded']}));
+  if(other.length)html+='<details'+(n?'':' open')+'><summary>'+other.length+' item'+(other.length===1?'':'s')+' not loaded</summary><ul class="member-list">'+other.map(function(o){return '<li><span><strong>'+esc(o[0].label)+'</strong><br><span class="muted">'+esc(o[0].reason)+'</span></span>'+chip(o[1],'partial')+'</li>'}).join('')+'</ul></details>';
+  if(p.dropped.length)html+='<p class="section-note">Not readable in the file: '+esc(backupNames(p.dropped))+'.</p>';
+  if(p.notRead.length)html+='<p class="section-note">Not in the file (the TV it came from could not read them): '+esc(backupNames(p.notRead))+'.</p>';
+  var off=p.steps.filter(function(s){return s.confirm}).length;
+  if(v.confirm&&n)html+='<div class="inline-confirm" role="group" aria-label="Confirm loading the settings"><p><strong>Apply '+n+' change'+(n===1?'':'s')+'?</strong> Vetro makes them one at a time and continues if one fails.'+(off?' <strong>This switches off '+off+' Quick settings group'+(off===1?'':'s')+' on this TV.</strong>':'')+'</p><div class="row"><button class="primary" data-backup-confirm>Apply</button><button data-backup-cancel>Cancel</button></div></div>';
+  else if(n)html+='<div class="quick-actions"><button class="primary" data-backup-ask '+(busy?'disabled':'')+'>Apply '+n+' change'+(n===1?'':'s')+'…</button></div>';
+ }
+ var r=v.result;
+ if(r&&r.length)html+='<h4>Last load</h4><ul class="member-list">'+r.map(function(s){return '<li><span><strong>'+esc(s.label)+'</strong><br><span class="muted">'+esc(s.message)+'</span></span>'+chip(s.ok?'Done':'Failed',s.ok?'on':'partial')+'</li>'}).join('')+'</ul>';
+ replaceControls($('quickBackup'),html,['data-backup-save','data-backup-file','data-backup-ask','data-backup-confirm','data-backup-cancel']);
+}
+function saveBackup(){
+ if(backupView.busy)return;backupView.busy=true;backupView.error=null;backupView.note='Reading the settings…';renderBackup();
+ return api('/settings-file').then(function(d){
+  if(d.format!=='vetro-settings'||!d.sections)throw Error('Unexpected answer from the TV.');
+  var url=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)+'\\n'],{type:'application/json'})),a=document.createElement('a');
+  a.href=url;a.download='vetro-settings-'+String(d.savedAt||'').slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},60000);
+  var missing=Object.keys(d.notRead||{}),root=missing.filter(function(k){return d.notRead[k]==='needs-root'});
+  backupView.note='Settings saved.'+(missing.length?' Not in the file: '+backupNames(missing)+(root.length===missing.length?' (they need Root access).':'.'):'')+' Nothing was uploaded.';
+ }).catch(function(e){backupView.note='';backupView.error='Not saved: '+e.message}).finally(function(){backupView.busy=false;renderBackup()});
+}
+function loadBackupFile(f){
+ if(backupView.busy)return;backupView.plan=null;backupView.result=null;backupView.confirm=false;backupView.note='';backupView.error=null;backupView.name=f.name||'';
+ if(f.size>262144){backupView.error=f.name+' is larger than 256 KB, so it is not a Vetro settings file.';return renderBackup()}
+ var rd=new FileReader();
+ rd.onerror=function(){backupView.error='Could not read '+f.name+'.';renderBackup()};
+ rd.onload=function(){var file;try{file=JSON.parse(String(rd.result))}catch(x){backupView.error=f.name+' is not a Vetro settings file.';return renderBackup()}
+  backupView.busy=true;backupView.note='Comparing the file with this TV…';renderBackup();
+  api('/settings-file/plan',{file:file}).then(function(p){if(!p||!Array.isArray(p.steps))throw Error('Unexpected answer from the TV.');backupView.plan=p;backupView.note=''})
+   .catch(function(e){backupView.note='';backupView.error=e.message}).finally(function(){backupView.busy=false;renderBackup()});
+ };
+ rd.readAsText(f);
+}
+function runBackup(){
+ var p=backupView.plan;if(!p||backupView.busy)return;
+ if(quickBusy||winsBusy||keepBusy||uiOperationBusy.restore){say('Wait for the current action to finish.');return}
+ backupView.confirm=false;backupView.busy=true;backupView.result=[];renderBackup();
+ return runUiOperation('backup','Import settings file','TV',null,function(mark){
+  return p.steps.reduce(function(chain,s){return chain.then(function(){
+   return api(s.path,s.body).then(function(d){if(d&&d.plugin&&d.plugin.state==='failed')throw Error('It could not start: '+d.plugin.lastError);backupView.result.push({label:s.label,ok:true,message:'Done.'})},function(e){backupView.result.push({label:s.label,ok:false,message:e.message})}).then(renderBackup);
+  })},Promise.resolve()).then(function(){
+   var bad=backupView.result.filter(function(s){return !s.ok}).length,done=backupView.result.length-bad;
+   var message=done+' change'+(done===1?'':'s')+' made'+(bad?', '+bad+' failed':'')+'.';
+   mark(message,'Checked on the TV');backupView.plan=null;
+   return {state:bad?'warning':'success',resultLabel:bad?'Partly loaded':'Loaded',message:message};
+  });
+ }).finally(function(){backupView.busy=false;renderBackup();loadQuick(true);[loadDock,loadRules,loadMqtt,loadPerf,function(){return loadPlugins(true)}].forEach(function(f){try{Promise.resolve(f()).catch(function(){})}catch(e){}})});
+}
 // --- Launcher: a minimal launcher for the Home key. The service builds its app list from Samsung's Home row. ---
-var dockData=null,dockError=null,dockBusy=false,dockConfirm=false,dockTab='vetro',customConfirm=false,customChoice=null,customChosen='';
+var dockData=null,dockError=null,dockBusy=false,dockTab='row',customConfirm=false,customChoice=null,customChosen='';
 ${require('./dock.js').customCandidate.toString()}
 function launcherOn(d){return d.mode?d.mode!=='off':!!d.enabled}
 var dockSeq=0;
@@ -1331,24 +1838,58 @@ var sampleRow=[{slug:'sample-1',label:'Netflix'},{slug:'sample-2',label:'YouTube
 // The Control center's cards. An older service has only the Task manager switch: it reads as that card alone.
 // A Shard's card is named "shard:<plugin id>"; its name is the label the Shard gave (cardShards, from the service).
 function cardInfo(c,d){d=d||dockData||{};if(CARD_INFO[c])return CARD_INFO[c];var l=d.cardShards&&d.cardShards[c];return l?{name:l,text:'A Shard adds this card. Press OK to choose a row. If the Shard does not respond, the card says “Not available”.'}:{name:c,text:''}}
-var CARD_INFO={tasks:{name:'Task manager',text:'Apps sorted by memory. Press OK to switch, hold OK to close. By zabique.'},audio:{name:'Audio output',text:'Press OK to choose TV speakers or paired Bluetooth audio.'},picture:{name:'Picture mode',text:'Press OK to change Picture mode for this source. Locked in Game mode.'},sleep:{name:'Sleep timer',text:'Samsung’s timer: off, 30, 60, 120 or 180 minutes. The TV warns a minute before.'}};
+var CARD_INFO={tasks:{name:'Task manager',tv:'Running apps',text:'Apps sorted by memory. Press OK to switch, hold OK to close. By zabique.'},audio:{name:'Audio output',text:'Press OK to choose TV speakers or paired Bluetooth audio.'},picture:{name:'Picture mode',text:'Press OK to change Picture mode for this source. Locked in Game mode.'},sleep:{name:'Sleep timer',text:'Samsung’s timer: off, 30, 60, 120 or 180 minutes. The TV warns a minute before.'}};
 function dockCards(d){var c=d&&Array.isArray(d.cards)?d.cards:(d&&d.taskManager?['tasks']:[]);if(c.length)keepCards(c);return c}
 // The Overview has one switch for the whole Control center: off sends no cards, and on must bring back the cards that were
 // chosen (in the Launcher tab), not only the Task manager. The last choice is kept here and in the browser.
 var lastCards=null;
 function keepCards(c){var t=c.join(',');if(lastCards===t)return;lastCards=t;try{localStorage.setItem('vetro.cards',t)}catch(e){}}
+// The name the TV writes under the bar for one card: its title there (the Task manager's card reads Running apps).
+function cardTitle(c,d){var i=cardInfo(c,d);return i.tv||i.name}
 function rememberedCards(){var t=lastCards;if(t===null){try{t=localStorage.getItem('vetro.cards')}catch(e){}}var ch=dockData&&dockData.cardChoices||[],c=String(t||'').split(',').filter(function(x){return CARD_INFO[x]||ch.indexOf(x)>=0});return c.length?c:['tasks']}
-function cardsWith(d,card,on){var now=dockCards(d);return (d.cardChoices||['tasks','audio','picture','sleep']).filter(function(c){return c===card?on:now.indexOf(c)>=0})}
+var cardsDraft=null,cardsPick=null,cardsDrag=null,cardsTouch=null,cardsTouchSkipClick=0;
+function cardsWith(d,card,on){
+ var choices=d.cardChoices||['tasks','audio','picture','sleep'];
+ var now=dockCards(d).filter(function(c){return choices.indexOf(c)>=0});
+ if(!on)return now.filter(function(c){return c!==card});
+ if(now.indexOf(card)>=0||choices.indexOf(card)<0)return now;
+ return now.concat([card]);
+}
+function cardsReorder(list,from,to){
+ var out=list.slice(),i=out.indexOf(from),j=out.indexOf(to);
+ if(i<0||j<0||i===j)return out;
+ out.splice(j,0,out.splice(i,1)[0]);
+ return out;
+}
+function activeCardOrder(d){
+ var saved=dockCards(d);
+ if(!cardsDraft||saved.length<2)return saved;
+ var kept=cardsDraft.filter(function(c){return saved.indexOf(c)>=0});
+ saved.forEach(function(c){if(kept.indexOf(c)<0)kept.push(c)});
+ return kept.length===saved.length?kept:saved;
+}
+function cardsDirty(d){
+ var saved=dockCards(d),cur=activeCardOrder(d);
+ return cur.length>1&&cur.join(',')!==saved.join(',');
+}
+function setCardDraft(next){
+ var saved=dockCards(dockData||{});
+ cardsDraft=next.join(',')===saved.join(',')?null:next;
+ cardsPick=null;
+ renderDock();
+}
+// The clock the launcher writes above the bar: the browser's 12- or 24-hour habit when it is turned on.
+function clockDefault(){try{return /[AP]M/i.test(new Date(2020,0,1,13).toLocaleTimeString())?'12':'24'}catch(e){return '24'}}
+function clockText(mode,t){var h=t.getHours(),m=('0'+t.getMinutes()).slice(-2);return mode==='12'?((h%12)||12)+':'+m+' '+(h<12?'AM':'PM'):('0'+h).slice(-2)+':'+m}
 function lpMarkup(d,extra,id){
  var real=(d.entries||[]).length>0,all=real?d.entries:sampleRow,apps=all.filter(function(e){return !e.system}),sys=all.filter(function(e){return e.system});
  var row=apps.map(function(e,i){return previewTile(e,i===0&&!d.noMotion?112:92,false,i===0,d.useSourceImages)}).join('')+(sys.length?'<i class="lp-divider"></i>'+'<div class="lp-stack">'+sys.map(function(e){return previewTile(e,92,true,false,d.useSourceImages)}).join('')+'</div>':'');
- var cards=dockCards(d),tasks=cards.length>0,hint=cards.length===1?cardInfo(cards[0],d).name:'Control center';
- return '<div class="lp'+(d.noMotion?' lp-reduced':'')+(tasks?' lp-tasks':'')+(extra?' '+extra:'')+'"'+(id?' id="lp"':'')+' role="img" aria-label="Preview of the launcher over a TV picture"><div class="lp-stage"><div class="lp-scene"></div><div class="lp-bug"><i></i><b>12</b><span>Evening Light HD</span></div><div class="lp-hint">Source ˄</div><div class="lp-pill"><div class="lp-row">'+row+'</div></div>'+(tasks?'<div class="lp-hint lp-hint-below">'+esc(hint)+' ˅</div>':'')+'</div></div>';
-}
-function previewMarkup(d){
- var real=(d.entries||[]).length>0;
- var note=real?(d.enabled?'This TV’s apps, as the launcher shows them.':'How the launcher will look with this TV’s apps.'):'An example row until the TV’s apps are read.';
- return '<div class="dock-left panel"><h3>Preview</h3><p class="section-note">'+note+'</p>'+lpMarkup(d,'',true)+'</div>';
+ var cards=dockCards(d),tasks=cards.length>0,hint=cards.length===1?cardTitle(cards[0],d):'Control center';
+ // Under the bar, a band like the dock's: the selected name at the left (Names under icons), Source and the Control center at the right.
+ // With none of the three the band is not there and the bar sits lower, as on the TV.
+ var first=d.nameLabels&&apps[0]?apps[0]:null,hints=(d.sourcesPage===false?'':'<span class="lp-hint">Source'+RS_UP+'</span>')+(tasks&&d.controlCenterHint!==false?'<span class="lp-hint lp-hint-below">'+esc(hint)+RS_DOWN+'</span>':'');
+ var band=first||hints?'<div class="lp-band">'+(first?'<span class="lp-name">'+esc(first.label)+'</span>':'')+'<span class="lp-hints">'+hints+'</span></div>':'';
+ return '<div class="lp'+(d.noMotion?' lp-reduced':'')+(first?' lp-names':'')+(tasks?' lp-tasks':'')+(extra?' '+extra:'')+'"'+(id?' id="lp"':'')+' role="img" aria-label="Preview of the launcher over a TV picture"><div class="lp-stage"><div class="lp-scene"></div><div class="lp-bug"><i></i><b>12</b><span>Evening Light HD</span></div><div class="lp-dock">'+(d.clock==='12'||d.clock==='24'?'<div class="lp-top"><span class="lp-clock">'+clockText(d.clock,new Date())+'</span></div>':'')+'<div class="lp-pill"><div class="lp-row">'+row+'</div></div>'+band+'</div></div></div>';
 }
 // Every launcher picture on screen (the Launcher tab's and the Overview's) is scaled to its box; one in a hidden slide waits.
 var fitTimer=null;
@@ -1382,86 +1923,429 @@ function fitOne(lp,width){
   if(img.complete){if(img.naturalWidth)judge();else img.onerror();}else img.onload=judge;
  });
 }
-function renderDock(){
- var box=$('dockBody');if(!box)return;var d=dockData,cbox=$('dockCards');
- if(!d){var wait='<div class="panel"><p class="notice">'+esc(dockError||'Reading…')+'</p></div>';paint(box,wait);paint(cbox,wait);return}
- var state=!d.installed?chip('Not in this package','partial'):d.enabled?(d.running===true?chip('On · running','on'):d.running===false?chip('On · not running','partial'):chip('On · state unknown','partial')):chip('Off');
- var apps=d.apps?'<p class="notice">'+d.apps.count+' app'+(d.apps.count===1?'':'s')+' from Samsung’s Home row.'+(d.apps.skipped&&d.apps.skipped.length?' Left out: '+d.apps.skipped.map(function(x){return esc(x.item.split('@').pop())+' ('+esc(x.reason.toLowerCase())+')'}).join(', ')+'.':'')+'</p>':'';
- var confirm=dockConfirm?'<div class="inline-confirm" role="group" aria-label="Confirm launcher"><p><strong>Turn on the Vetro launcher?</strong> The Home key opens it instead of Samsung’s Home, and Vetro closes Samsung’s Home each time you press it. If the launcher stops, the Home key goes back to Samsung’s Home by itself. Samsung’s <em>Autorun Smart Hub</em> is off while the launcher is on, so the TV does not power on into Samsung’s Home.</p>'+launcherConflictNote('vetro')+'<div class="row"><button data-dock-cancel>Cancel</button><button class="primary" data-dock-confirm>Turn on launcher</button></div></div>':'';
- var control=switchMarkup('data-dock-switch',!!d.enabled,dockBusy||!d.installed||d.mode==='custom','Vetro launcher');
- var problem=d.mode==='custom'?'<div class="quick-callout"><p>'+esc(customName(d.customApp))+' is the current launcher.</p><div class="quick-actions"><button data-launcher-switch="vetro" '+(dockBusy?'disabled':'')+'>Use the Vetro launcher instead</button></div></div>'+launcherSwitchConfirmMarkup('vetro'):d.error?'<p class="quick-callout">'+esc(d.error)+'</p>':d.probeError?'<p class="quick-callout">The launcher state could not be read: '+esc(d.probeError)+'</p>':'';
- var actions='<div class="quick-actions"><button data-dock-reload>Refresh</button>'+(d.enabled?'<button data-dock-rebuild '+(dockBusy?'disabled':'')+'>Rebuild app list</button>':'')+'</div>';
- var log=d.log?'<details><summary>Launcher log</summary><pre class="small-mono">'+esc(d.log)+'</pre></details>':'';
- var main='<div class="quick-item" data-quick-item="launcher"><div><h3>Vetro launcher</h3><p>Home opens the same apps and icons as Samsung Home.</p><div class="quick-state">'+state+'</div>'+apps+problem+actions+log+'</div>'+control+confirm+'</div>';
- var row='<div class="quick-item" data-quick-item="app-row"><div><h3>App row</h3><p>On the TV, hold OK on a tile to move or remove it, or on All apps to add one. New apps join at the end.</p><div class="quick-state">'+(d.rowCustomised?chip('Your own row','on'):chip('Same as Samsung’s Home'))+'</div>'+(d.rowCustomised?'<div class="quick-actions"><button data-dock-reset-row '+(dockBusy?'disabled':'')+'>Use Samsung’s row again</button></div>':'')+'</div></div>';
- var noTube=inventory.length>0&&!tizenTubeInstalled(d),fixState=d.fixTizenTube?chip('On','on'):chip('Off');
- var fix='<div class="quick-item" data-quick-item="fix-tizentube"><div><h3>Fix TizenTube</h3><p>Uses YouTube’s icon for TizenTube and closes Samsung’s YouTube first.</p><div class="quick-state">'+fixState+(noTube?chip('TizenTube is not installed on this TV','partial'):d.enabled&&!dockHasTizenTube(d)?chip('TizenTube is not in Samsung’s Home row','partial'):'')+'</div></div>'+switchMarkup('data-dock-fix',!!d.fixTizenTube,dockBusy||!d.installed||noTube&&!d.fixTizenTube,'Fix TizenTube')+'</div>';
- var tvs=tvStoreInstalled(d),storeOn=tvs&&d.appStore!=='samsung';
- var store='<div class="quick-item" data-quick-item="app-store"><div><h3>TV-Store in All apps</h3><p>The store button in All apps opens TV-Store by <a href="https://apps2samsung.com/" target="_blank" rel="noopener noreferrer">Apps2Samsung</a>. Samsung’s store opens if TV-Store fails.</p><div class="quick-state">'+(storeOn?chip('TV-Store','on'):chip('Samsung’s store'))+(tvs?'':chip('TV-Store is not installed','partial'))+'</div></div>'+switchMarkup('data-dock-store',storeOn,dockBusy||!d.installed||!tvs,'TV-Store in All apps')+'</div>';
- var still='<div class="quick-item" data-quick-item="reduce-motion"><div><h3>Reduce motion</h3><p>Turns off the launcher’s animations.</p><div class="quick-state">'+(d.noMotion?chip('On','on'):chip('Off'))+'</div></div>'+switchMarkup('data-dock-still',!!d.noMotion,dockBusy||!d.installed,'Reduce motion')+'</div>';
- function sourceOption(key,label,description){
-  return '<div class="quick-item" data-quick-item="'+key+'"><div><h3>'+label+'</h3><p>'+description+'</p><div class="quick-state">'+chip(d[key]?'On':'Off',d[key]?'on':'')+'</div></div>'+switchMarkup('data-dock-source-option="'+key+'"',!!d[key],dockBusy||!d.installed,label)+'</div>';
- }
- var sourceOptions=sourceOption('showHomeSources','HDMI sources on Home','Copies the HDMI tiles and their positions from Samsung Home.');
- sourceOptions+=sourceOption('useSourceImages','HDMI source images','Uses Samsung’s images for HDMI tiles on the Dock and Sources.');
- var look='<h2 class="section-title" id="dockLookTitle">${sectionIcon('home')}Customization</h2>'+row+store+sourceOptions+still+fix;
- // The preview (a TV picture and the app icons) is drawn again only when it changes; a busy or changed switch redraws the
- // switches beside it, not the pictures.
- var preview=previewMarkup(d),lay=box.firstChild,group=lay&&lay.lastChild,sec=box.lastChild;
- if(box.vetroPreview===preview&&box.vetroFirst===lay&&group&&sec&&sec!==lay){paint(group,main);paint(sec,look)}
- else if(paint(box,'<div class="dock-layout">'+preview+'<div class="quick-group">'+main+'</div></div><section class="quick-group ui-cols" aria-labelledby="dockLookTitle">'+look+'</section>')){
-  box.vetroPreview=preview;lay=box.firstChild;group=lay&&lay.lastChild;sec=box.lastChild;
-  if(group&&sec){group.vetroHtml=main;group.vetroFirst=group.firstChild;sec.vetroHtml=look;sec.vetroFirst=sec.firstChild}
-  setTimeout(fitPreview,0);
- }
- paint(cbox,cardsMarkup(d));
- renderCustom();
+// Launcher: four tabs. Row (the default) is the editor: the row drawn as on the TV, one panel for the selected tile, one Add tile
+// flow and the bar's own settings. All apps, Control center and Settings (what Home opens, Sources, behaviour, troubleshooting).
+function markDrafts(){
+ var rowMark=$('dtab-row-draft'),cardMark=$('dtab-cards-draft');
+ if(rowMark)rowMark.hidden=rowDraft===null;
+ if(cardMark)cardMark.hidden=!(dockData&&cardsDirty(dockData));
 }
+function renderDock(){
+ markDrafts();
+ var d=dockData,ids=['dockRow','dockApps','dockCards','dockSettings'];
+ if(!d){var wait='<div class="panel"><p class="notice">'+esc(dockError||'Reading…')+'</p></div>';ids.forEach(function(id){paint($(id),wait)});return}
+ var cbox=$('dockCards');if(cbox)replaceControls(cbox,cardsMarkup(d),['data-dock-slot','data-dock-cards-apply','data-dock-cards-cancel','data-dock-card','data-dock-cards-hint']);
+ renderSettings();
+ renderTiles();
+}
+// A switch row of the launcher's pages: a title, one plain sentence, chips only for what the switch cannot say.
+function optItem(id,title,text,attr,on,dis,extra){return '<div class="quick-item" data-quick-item="'+id+'"><div><h3>'+esc(title)+'</h3>'+(text?'<p>'+text+'</p>':'')+(extra?'<div class="quick-state">'+extra+'</div>':'')+'</div>'+switchMarkup(attr,on,dis,title)+'</div>'}
 // The Launcher tab's Control center: its picture beside one switch per card.
 function cardsMarkup(d){
  var navUsed=uiRules?uiConflicts(uiRules,UI_TASK_KEYS):[];
- var cards=dockCards(d),maxCards=d.maxCards||3;
- var taskState=(cards.length?chip(cards.length===1?'1 card':cards.length+' cards','on'):chip('Off'))+(cards.length&&d.mode==='custom'?chip('Only in the Vetro launcher','partial'):cards.length&&d.mode==='off'?chip('Needs the Vetro launcher','partial'):'');
+ var cards=dockCards(d),maxCards=d.maxCards||4,visibleCards=d.visibleCards||3,order=activeCardOrder(d),dirty=cardsDirty(d);
+ var taskState=(cards.length?chip(cards.length+' of '+maxCards+' cards','on'):chip('Off'))+(dirty?chip('Order changed'):'')+(cards.length&&d.mode==='custom'?chip('Only in the Vetro launcher','partial'):cards.length&&d.mode==='off'?chip('Needs the Vetro launcher','partial'):'');
  var taskNote=navUsed.length?'<p class="quick-callout">'+(navUsed.length===1?'A shortcut of yours uses ':'Shortcuts of yours use ')+navUsed.map(function(x){return 'Key '+esc(x.label)+' ('+esc(x.code)+') opens '+esc(ruleName(x.rule))}).join('; ')+'. While the remote interception is on, the launcher never gets that key, so the Control center cannot use it.</p>':'';
- var head='<div class="quick-item" data-quick-item="control-center"><div><h3>Control center</h3><p>Down on the apps row opens up to '+maxCards+' cards. Left and Right move, Up or Back returns.</p><div class="quick-state">'+taskState+'</div>'+taskNote+'</div></div>';
+ var orderBar=order.length>1?'<p class="notice" id="cardOrderLabel">Card order — drag to reorder, or hold and drag on touch.</p><div class="card-order" role="group" aria-labelledby="cardOrderLabel">'+order.map(function(c,i){var info=cardInfo(c,d);return '<button type="button" class="card-slot" draggable="true" data-dock-slot="'+esc(c)+'" aria-pressed="'+(cardsPick===c?'true':'false')+'" aria-label="'+esc(info.name)+', position '+(i+1)+' of '+order.length+'" title="Drag to reorder, or hold and drag on touch"'+(dockBusy||!d.installed?' disabled':'')+'><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="4" r="1.1" fill="currentColor"/><circle cx="10" cy="4" r="1.1" fill="currentColor"/><circle cx="6" cy="8" r="1.1" fill="currentColor"/><circle cx="10" cy="8" r="1.1" fill="currentColor"/><circle cx="6" cy="12" r="1.1" fill="currentColor"/><circle cx="10" cy="12" r="1.1" fill="currentColor"/></svg><b>'+(i+1)+'</b><span>'+esc(info.name)+'</span></button>'}).join('')+'</div>'+(dirty?'<p class="section-note">Unsaved card order. Card switches apply immediately.</p><div class="quick-actions"><button type="button" class="primary" data-dock-cards-apply'+(dockBusy||!d.installed?' disabled':'')+'>Apply order</button><button type="button" data-dock-cards-cancel'+(dockBusy?' disabled':'')+'>Cancel</button></div>':''):'';
+ var head='<div class="quick-item" data-quick-item="control-center"><div><h3>Control center</h3><p>Down on the apps row opens up to '+maxCards+' cards, '+visibleCards+' at a time; Left and Right move between them.'+(d.cardShards&&Object.keys(d.cardShards).length?' A Shard card keeps its Shard on, which uses some of the TV’s memory.':'')+'</p><div class="quick-state">'+taskState+'</div>'+taskNote+orderBar+'</div></div>';
  var list=(d.cardChoices||['tasks','audio','picture','sleep']).map(function(c){var info=cardInfo(c,d),on=cards.indexOf(c)>=0;
-  return '<div class="quick-item" data-quick-item="card-'+esc(c)+'"><div><h3>'+esc(info.name)+'</h3><p>'+info.text+'</p><div class="quick-state">'+(on?chip('On','on'):chip('Off'))+'</div></div>'+switchMarkup('data-dock-card="'+esc(c)+'"',on,dockBusy||!d.installed||(!on&&cards.length>=maxCards),info.name)+'</div>'}).join('');
+  return '<div class="quick-item" data-quick-item="card-'+esc(c)+'"><div><h3>'+esc(info.name)+'</h3><p>'+info.text+'</p></div>'+switchMarkup('data-dock-card="'+esc(c)+'"',on,dockBusy||!d.installed||(!on&&cards.length>=maxCards),info.name)+'</div>'}).join('');
  list+=(Array.isArray(d.cardsPaused)?d.cardsPaused:[]).map(function(x){return '<div class="quick-item" data-quick-item="card-paused-'+esc(x.card)+'"><div><h3>'+esc(x.label)+'</h3><p>'+esc(x.why)+'. Your choice is kept: the card comes back with the Shard.</p><div class="quick-state">'+chip('Paused','partial')+'</div></div></div>'}).join('');
+ list+=optItem('cards-hint','“Control center” under the bar','Down opens the cards either way.','data-dock-cards-hint',d.controlCenterHint!==false,dockBusy||!d.installed,cards.length?'':chip('No card is on'));
  var shot='<div class="dock-left panel"><h3>Preview</h3><div class="tuner-shots"><figure class="tuner-shot">'+osdTasksPreview()+'<figcaption><strong>Control center</strong><span class="tuner-opens">'+remoteKey('pad-down','Down')+' '+remoteKey('pad-ok','OK')+'</span><span>'+(cards.length?'Left and Right move between the cards.':'Shows once a card is on.')+'</span></figcaption></figure></div></div>';
  return '<div class="dock-layout">'+shot+'<div class="quick-group">'+head+list+'</div></div>';
 }
+var DOCK_TABS=['row','apps','cards','settings'],DOCK_PANELS={row:'dockRow',apps:'dockApps',cards:'dockCards',settings:'dockSettings'};
 function showDockTab(id){
- dockTab=id==='custom'||id==='cards'?id:'vetro';
- document.querySelectorAll('[data-dock-tab]').forEach(function(b){var on=b.dataset.dockTab===dockTab;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1});
- $('dockBody').hidden=dockTab!=='vetro';$('dockCustom').hidden=dockTab!=='custom';var cb=$('dockCards');if(cb)cb.hidden=dockTab!=='cards';
- if(dockTab==='vetro')fitPreview();
+ id={vetro:'settings',custom:'settings',look:'row',tiles:'row'}[id]||id;   // the names of 0.7.5's tabs, for links that still use them
+ dockTab=DOCK_TABS.indexOf(id)>=0?id:'row';
+ document.querySelectorAll('[data-dock-tab]').forEach(function(b){if(b.getAttribute('role')!=='tab')return;var on=b.dataset.dockTab===dockTab;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1});
+ DOCK_TABS.forEach(function(t){var p=$(DOCK_PANELS[t]);if(p)p.hidden=t!==dockTab});
+ revealTab($('dtab-'+dockTab));
+ if(dockTab==='apps'&&dockData)renderApps(dockData);
 }
 function customName(id){var a=(inventory||[]).filter(function(x){return x.appId===id})[0];return a&&a.name?a.name:id}
-function renderCustom(){
- var box=$('dockCustom');if(!box)return;var d=dockData;
- if(!d){paint(box,'<div class="panel"><p class="notice">'+esc(dockError||'Reading…')+'</p></div>');return}
- var on=d.mode==='custom',vetroOn=d.mode==='vetro',cur=d.customApp||null;
+// Launcher > Settings. What Home opens is one choice of three; picking another shows what it does and asks before it changes.
+var homePick=null;
+// The custom launcher's app may use Vetro's API only when the owner says so: it then has Vetro's rights, root included.
+function customApiItem(d,dis){var name=esc(customName(d.customApp));return optItem('custom-api','Let '+customName(d.customApp)+' control Vetro',name+' can change any Vetro setting and run commands as root on the TV. Turn this on only for an app you trust.','data-custom-api',!!d.customApi,dis,d.customApi&&!d.customApiActive?chip('Not applied on the TV yet','partial'):!d.customApi&&d.customApiActive?chip('Still allowed on the TV; Vetro takes it back at the next check','partial'):'')}
+function homeMode(d){var m=uiLauncherMode(d);return m==='vetro'||m==='custom'?m:'samsung'}
+function renderSettings(){
+ var box=$('dockSettings'),d=dockData;if(!box||!d)return;
+ var dis=dockBusy||!d.installed,cur=homeMode(d),pick=homePick&&homePick!==cur?homePick:cur;
  var rows=(inventory||[]).filter(customCandidate).sort(function(a,b){return String(a.name||a.appId).localeCompare(String(b.name||b.appId))});
- if(cur&&!rows.some(function(r){return r.appId===cur}))rows.unshift({appId:cur,name:cur});
- var chosen=customChoice&&rows.some(function(r){return r.appId===customChoice})?customChoice:cur||(rows[0]&&rows[0].appId)||'';
+ if(d.customApp&&!rows.some(function(r){return r.appId===d.customApp}))rows.unshift({appId:d.customApp,name:d.customApp});
+ var chosen=customChoice&&rows.some(function(r){return r.appId===customChoice})?customChoice:d.customApp||(rows[0]&&rows[0].appId)||'';
  customChosen=chosen;
- var state=!d.installed?chip('Not in this package','partial'):on?(d.running===true?chip('On · running','on'):d.running===false?chip('On · not running','partial'):chip('On · state unknown','partial')):chip('Off');
- var picker=!inventory.length?'<p class="section-note">Reading the app list…</p>':!rows.length?'<p class="section-note">No installed launcher app found. Install one on the TV, then refresh.</p>':'<label class="field"><span>App for the Home key</span><select data-custom-app'+(dockBusy||!d.installed||vetroOn?' disabled':'')+'>'+rows.map(function(r){return '<option value="'+esc(r.appId)+'"'+(r.appId===chosen?' selected':'')+'>'+esc(appLabel(r))+'</option>'}).join('')+'</select></label>';
- var control=switchMarkup('data-custom-switch',on,dockBusy||!d.installed||vetroOn||!chosen,'Custom launcher');
- var change=on&&chosen&&chosen!==cur?'<div class="quick-actions"><button data-custom-change '+(dockBusy?'disabled':'')+'>Use this app</button></div>':'';
- var problem=vetroOn?'<div class="quick-callout"><p>The Vetro launcher is on.</p>'+(chosen?'<div class="quick-actions"><button data-launcher-switch="custom" '+(dockBusy?'disabled':'')+'>Use '+esc(customName(chosen))+' instead</button></div>':'')+'</div>'+launcherSwitchConfirmMarkup('custom'):d.error?'<p class="quick-callout">'+esc(d.error)+'</p>':d.probeError?'<p class="quick-callout">The launcher state could not be read: '+esc(d.probeError)+'</p>':'';
- var confirm=customConfirm&&chosen?'<div class="inline-confirm" role="group" aria-label="Confirm custom launcher"><p><strong>Use '+esc(customName(chosen))+' as the launcher?</strong> Home opens this app, closes Samsung Home and turns off Autorun Smart Hub. If the app keeps failing to start, Home returns to Samsung Home.</p>'+launcherConflictNote('custom')+'<div class="row"><button data-custom-cancel>Cancel</button><button class="primary" data-custom-confirm>Turn on</button></div></div>':'';
- var main='<div class="quick-item" data-quick-item="custom-launcher"><div><h3>Custom launcher</h3><p>Home opens an app you installed. Samsung Home stays enabled.</p><div class="quick-state">'+state+(on&&cur?chip(customName(cur)):'')+'</div>'+picker+change+problem+'</div>'+control+confirm+'</div>';
- var home='<section class="quick-group" aria-labelledby="customHomeTitle"><h2 class="section-title" id="customHomeTitle">${sectionIcon('home')}Samsung Home</h2><p class="section-note">The custom launcher does not need this switch. Turning Samsung’s Home off can stop the TV from finishing its boot: turn it back on before a restart.</p>'+quickGroups.filter(function(g){return g.section==='home'}).map(function(g){return groupItem(g)}).join('')+'</section>';
- paint(box,'<div class="stack"><section class="quick-group">'+main+'</section>'+home+'</div>');
+ var now=cur==='vetro'?'the Vetro launcher':cur==='custom'?esc(customName(d.customApp)):'Samsung Home';
+ var state=!d.installed?chip('Not in this package','partial'):cur==='samsung'?'':d.running===true?chip('Running','on'):d.running===false?chip('Not running','partial'):chip('State unknown','partial');
+ var seg='<div class="segmented home-choice" role="group" aria-label="What Home opens">'+[['samsung','Samsung Home'],['vetro','Vetro launcher'],['custom','Another app']].map(function(c){return '<button type="button" data-home-choice="'+c[0]+'" aria-pressed="'+(pick===c[0])+'"'+(dis?' disabled':'')+'>'+c[1]+'</button>'}).join('')+'</div>';
+ var picker=!inventory.length?'<p class="section-note">Reading the app list…</p>':!rows.length?'<p class="section-note">No installed launcher app found. Install one on the TV, then refresh.</p>':'<label class="field"><span>App for the Home key</span><select data-custom-app'+(dis?' disabled':'')+'>'+rows.map(function(r){return '<option value="'+esc(r.appId)+'"'+(r.appId===chosen?' selected':'')+'>'+esc(appLabel(r))+'</option>'}).join('')+'</select></label>';
+ var detail='';
+ if(pick===cur){
+  detail=cur==='vetro'?'<p>The Vetro launcher, with the same apps and icons as Samsung Home. Change its row in the Row tab.</p>'
+   :cur==='custom'?picker+(chosen&&chosen!==d.customApp?'<div class="quick-actions"><button data-custom-change'+(dis?' disabled':'')+'>Use '+esc(customName(chosen))+'</button></div>':'')+'<p class="section-note">Samsung Home stays installed and enabled.</p>'+customApiItem(d,dis)
+   :'<p>Samsung’s own Home.</p>';
+ }else if(pick==='vetro'){
+  detail=cur==='custom'?launcherSwitchConfirmMarkup('vetro'):'<div class="inline-confirm" role="group" aria-label="Confirm launcher"><p><strong>Turn on the Vetro launcher?</strong> The Home key opens it instead of Samsung’s Home, and Vetro closes Samsung’s Home each time you press it. If the launcher stops, the Home key goes back to Samsung’s Home by itself. Samsung’s <em>Autorun Smart Hub</em> is off while the launcher is on, so the TV does not power on into Samsung’s Home.</p>'+launcherConflictNote('vetro')+'<div class="row"><button data-dock-cancel>Cancel</button><button class="primary" data-dock-confirm>Turn on launcher</button></div></div>';
+ }else if(pick==='custom'){
+  detail=picker+(launcherSwitchAsk==='custom'?launcherSwitchConfirmMarkup('custom'):customConfirm&&chosen?'<div class="inline-confirm" role="group" aria-label="Confirm custom launcher"><p><strong>Use '+esc(customName(chosen))+' as the launcher?</strong> Home opens this app, closes Samsung Home and turns off Autorun Smart Hub. If the app keeps failing to start, Home returns to Samsung Home.</p>'+launcherConflictNote('custom')+'<div class="row"><button data-custom-cancel>Cancel</button><button class="primary" data-custom-confirm>Turn on</button></div></div>':chosen?'<div class="quick-actions"><button class="primary" data-home-custom-go'+(dis?' disabled':'')+'>Use '+esc(customName(chosen))+'</button><button data-home-cancel>Cancel</button></div>':'');
+ }else{
+  detail='<div class="inline-confirm" role="group" aria-label="Confirm Samsung Home"><p><strong>Go back to Samsung Home?</strong> Home opens Samsung’s Home again. Your row, tiles and settings are kept for later.</p><div class="row"><button data-home-cancel>Cancel</button><button class="primary" data-home-samsung>Use Samsung Home</button></div></div>';
+ }
+ var problem=d.error?'<p class="quick-callout">'+esc(d.error)+'</p>':d.probeError?'<p class="quick-callout">The launcher state could not be read: '+esc(d.probeError)+'</p>':'';
+ if(cur!=='custom'&&d.customApiActive)problem+='<p class="quick-callout">An earlier launcher app can still control Vetro. Vetro takes this back at its next check, once root is connected.</p>';
+ var home='<section class="quick-group" aria-labelledby="setHomeTitle"><h2 class="section-title" id="setHomeTitle">${sectionIcon('home')}Home button</h2><div class="quick-item" data-quick-item="launcher"><div><p>Home opens '+now+'.</p>'+(state?'<div class="quick-state">'+state+'</div>':'')+seg+detail+problem+'</div></div></section>';
+ var sources='<section class="quick-group" aria-labelledby="setSourcesTitle"><h2 class="section-title" id="setSourcesTitle">${sectionIcon('tv')}Sources</h2>'+
+  optItem('sources-page','Sources page','Up on the row opens the TV’s inputs. Inputs on the row stay there when it is off.','data-dock-sources-page',d.sourcesPage!==false,dis)+
+  optItem('useSourceImages','Samsung’s pictures for HDMI tiles','On the row and the Sources page.','data-dock-source-option="useSourceImages"',!!d.useSourceImages,dis)+
+  optItem('connectedSourcesOnly','Only connected inputs','Sources lists TV and the HDMI ports with a device plugged in and on.','data-dock-source-option="connectedSourcesOnly"',!!d.connectedSourcesOnly,dis)+
+  optItem('hideTvSource','Hide TV','For a TV without an antenna. The tuner and remapped keys still use it; with no other input, TV stays.','data-dock-source-option="hideTvSource"',!!d.hideTvSource,dis)+'</section>';
+ var idleOn=d.closeIdleHome!==false,noTube=inventory.length>0&&!tizenTubeInstalled(d);
+ var behaviour='<section class="quick-group" aria-labelledby="setBehaviourTitle"><h2 class="section-title" id="setBehaviourTitle">${sectionIcon('sliders')}Vetro launcher</h2>'+
+  optItem('show-on-wake','Open at wake','The launcher opens when the TV wakes from standby, over Live TV or the input you were on. A device that switches the TV to another input keeps it.','data-dock-wake',d.showOnWake!==false,dis)+
+  optItem('close-idle-home','Close idle Samsung Home','Samsung Home closes 25 s after the TV wakes from standby, or after 10 minutes unused. It opens again when you choose it, a little slower the first time.','data-dock-idle-home',idleOn,dis,(d.idleHomeClears?chip('Closed '+d.idleHomeClears+(d.idleHomeClears===1?' time':' times')+' since Vetro started'):'')+(idleOn&&d.idleHomeStopped?chip('Paused: the TV opens it again by itself; turn this off and on to try again','partial'):''))+
+  (noTube&&!d.fixTizenTube?'<div class="quick-item" data-quick-item="fix-tizentube"><div><h3>Fix TizenTube</h3><p>Uses YouTube’s icon for TizenTube and closes Samsung’s YouTube first.</p><div class="quick-state">'+chip('TizenTube is not installed on this TV','partial')+'</div></div></div>'
+    :optItem('fix-tizentube','Fix TizenTube','Uses YouTube’s icon for TizenTube and closes Samsung’s YouTube first.','data-dock-fix',!!d.fixTizenTube,dis,noTube?chip('TizenTube is not installed on this TV','partial'):d.enabled&&!dockHasTizenTube(d)?chip('TizenTube is not in Samsung’s Home row','partial'):''))+'</section>';
+ var apps=d.apps?'<p class="notice">'+d.apps.count+' app'+(d.apps.count===1?'':'s')+' from Samsung’s Home row.'+(d.apps.skipped&&d.apps.skipped.length?' Left out: '+d.apps.skipped.map(function(x){return esc(x.item.split('@').pop())+' ('+esc(x.reason.toLowerCase())+')'}).join(', ')+'.':'')+'</p>':'';
+ var log=d.log?'<details><summary>Launcher log</summary><pre class="small-mono">'+esc(d.log)+'</pre></details>':'';
+ var trouble='<section class="quick-group" aria-labelledby="setTroubleTitle"><h2 class="section-title" id="setTroubleTitle">${sectionIcon('tools')}Troubleshooting</h2><div class="quick-item" data-quick-item="launcher-tools"><div><p>Refresh status reads the launcher’s state again.'+(d.enabled?' Rebuild app list reads Samsung’s Home row again and restarts the launcher.':'')+'</p>'+apps+'<div class="quick-actions"><button data-dock-reload>Refresh status</button>'+(d.enabled?'<button data-dock-rebuild'+(dis?' disabled':'')+'>Rebuild app list</button>':'')+'</div>'+log+'</div></div></section>';
+ var samsung='<section class="quick-group" aria-labelledby="customHomeTitle"><h2 class="section-title" id="customHomeTitle">${sectionIcon('disable')}Samsung Home</h2><p class="section-note">To change launchers, use Home button above. Leave Samsung Home enabled.</p>'+quickGroups.filter(function(g){return g.section==='home'}).map(function(g){return groupItem(g)}).join('')+'</section>';
+ replaceControls(box,'<div class="stack"><p class="ui-lead">Choose what Home opens and which inputs appear in the launcher.</p>'+home+sources+behaviour+'<div class="zone-split"><p><strong>Troubleshooting and advanced settings</strong></p></div>'+trouble+samsung+'</div>',['data-home-choice','data-dock-confirm','data-custom-confirm','data-launcher-switch-confirm','data-home-samsung','data-home-custom-go','data-custom-app','data-dock-sources-page','data-dock-source-option','data-dock-wake','data-dock-idle-home','data-dock-fix','data-dock-reload','data-dock-rebuild']);
+}
+// Launcher > Row: custom tiles of the user's own (dock.js saveTile), names and pictures, and the row's order, all from one panel.
+var tileEdit=null,tileAsk=null,tileBusy=false,tileNote=null,tileIconRev=0,lookEdit=null;
+// The row being changed, as row keys, until Save; null shows the launcher's own row. rowSel: the selected tile; rowAdd: the Add
+// tile panel's page (apps, inputs, tiles) while it is open.
+var rowDraft=null,MAX_ROW_TILES=40,rowSel,rowAdd=null,appsFilter='all',appsQuery='',addQuery='';
+// A list's search: an item stays when its name has the words typed (lowercase), the list is not drawn again.
+function listHit(name,q){return !q||String(name).toLowerCase().indexOf(q)>=0}
+function rowSaved(d){return (Array.isArray(d&&d.entries)?d.entries:[]).filter(function(e){return e.key}).map(function(e){return e.key})}
+function rowNow(d){return rowDraft||rowSaved(d)}
+// Every tile the page knows by key: custom tiles, the All apps page's, the hidden ones, the inputs and the row's, for names and icons.
+function rowTileInfo(d){var m={};(Array.isArray(d&&d.tiles)?d.tiles:[]).forEach(function(t){m['tile:'+t.id]={key:'tile:'+t.id,label:t.label,slug:''}});[d&&d.inputs,d&&d.allAppsHidden,d&&d.allApps,d&&d.entries].forEach(function(l){(Array.isArray(l)?l:[]).forEach(function(e){if(e&&e.key)m[e.key]=e})});return m}
+function rowIcon(e){var look=lookOf(e.key),name=look.name||e.label||'?';return '<img class="tile-pic" alt="" data-letter="'+esc(name.charAt(0).toUpperCase())+'" src="'+esc(look.picture?pictureUrl(e.key):'/dock/icon?slug='+encodeURIComponent(e.slug||'')+'&v='+tileIconRev)+'">'}
+function rowName(k,info){var e=info[k]||{};return lookOf(k).name||e.label||k}
+function rowKind(k){return /^tile:/.test(k)?'Custom tile':/^source:/.test(k)?'Input':/^live:/.test(k)?'Live TV':'App'}
+// The row as the TV draws it: the clock above, the tiles and the pinned pills, the selected name and the hints under the bar.
+// Scaled from the dock (a 92 px icon is 64 here): slate bar with its rim, 16 % corners, the ice ring, outlined pills, chevrons drawn.
+var RS_UP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>',RS_DOWN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+ RS_GRID='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>',
+ RS_BACK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>';
+function rowStripMarkup(d,keys,info,lock){
+ var sys=(Array.isArray(d.entries)?d.entries:[]).filter(function(e){return e.system}).map(function(e){return e.label});if(!sys.length)sys=['All apps','Samsung Home'];
+ var tiles=keys.map(function(k,i){var name=rowName(k,info),e=info[k]||{key:k,label:k,slug:''};return '<li><button type="button" class="rs-tile'+(k===rowSel?' is-sel':'')+(lock?'':' rs-drag')+'" draggable="false" data-row-select="'+esc(k)+'" aria-pressed="'+(k===rowSel)+'" aria-label="'+esc(name)+', '+(i+1)+' of '+keys.length+'" title="'+esc(name)+'">'+rowIcon(e)+'</button></li>'}).join('');
+ var cards=dockCards(d),hints=(d.sourcesPage===false?'':'<span>Source'+RS_UP+'</span>')+(cards.length&&d.controlCenterHint!==false?'<span>'+esc(cards.length===1?cardTitle(cards[0],d):'Control center')+RS_DOWN+'</span>':'');
+ var clock=d.clock==='12'||d.clock==='24'?clockText(d.clock,new Date()):'';
+ return '<div class="rs"><div class="rs-top" aria-hidden="true">'+esc(clock)+'</div><div class="rs-bar"><ol class="rs-row" aria-label="The launcher’s row">'+tiles+'</ol><span class="rs-sep" aria-hidden="true"></span><span class="rs-pills" aria-hidden="true">'+sys.map(function(s){return '<span>'+(s==='All apps'?RS_GRID:s==='Samsung Home'?RS_BACK:'')+esc(s)+'</span>'}).join('')+'</span></div><div class="rs-band" aria-hidden="true"><span>'+(d.nameLabels&&rowSel&&keys.indexOf(rowSel)>=0?esc(rowName(rowSel,info)):'')+'</span><span class="rs-hints">'+hints+'</span></div></div>';
+}
+function rowTools(keys,info,dis,lock){
+ var index=keys.indexOf(rowSel),name=esc(rowName(rowSel,info));
+ var add='<button data-row-add-open aria-expanded="'+!!rowAdd+'"'+(keys.length>=MAX_ROW_TILES?' disabled':lock)+'>Add tile</button>';
+ var move=index<0||keys.length<2||rowAdd||tileEdit?'':'<div class="row-position"><button data-row-step="-1" aria-label="Move '+name+' left"'+(index===0?' disabled':lock)+'>←</button><span>'+(index+1)+' of '+keys.length+'</span><button data-row-step="1" aria-label="Move '+name+' right"'+(index===keys.length-1?' disabled':lock)+'>→</button></div>';
+ var hint=!keys.length?'No tiles yet.':move&&!lock?'Drag a tile, or hold then drag on a phone.':'';
+ var save=rowDraft?'<button class="primary" data-row-save'+lock+'>Save row</button><button data-row-cancel'+dis+'>Cancel</button>':'';
+ var note=tileNote||(save?'':hint);
+ return '<div class="row-tools">'+add+move+'</div><div class="row-feedback">'+(note?'<p class="section-note" role="status">'+esc(note)+'</p>':'')+(save?'<p class="section-note">Unsaved changes to this row. Switches apply immediately.</p>':'')+save+'</div>';
+}
+// Everything about the selected tile: name, picture (upload or the icon library), place in the row, and for a custom tile its actions.
+function tilePanelMarkup(d,keys,info,dis,lock){
+ var k=rowSel,i=keys.indexOf(k),e=info[k]||{key:k,label:k,slug:''},look=lookOf(k),name=rowName(k,info),isTile=/^tile:/.test(k);
+ var t=isTile?(d.tiles||[]).filter(function(x){return 'tile:'+x.id===k})[0]:null;
+ var head='<div class="tp-head"><div><h3 id="tilePanelTitle">'+esc(name)+'</h3><p class="section-note">'+rowKind(k)+(look.name&&!isTile?' · originally '+esc(e.label):'')+(t?' · '+t.actions.map(function(a){return esc(tileActionText(a))}).join(' · '):'')+'</p></div><button data-row-select-close aria-label="Close the panel">Close</button></div>';
+ var nameRow=isTile?(t?'<h4>When it is pressed</h4><div class="quick-actions"><button data-tile-edit="'+esc(t.id)+'"'+dis+'>Edit name and actions</button></div>':'')
+  :'<h4>Name</h4><div class="row tp-field"><input data-look-name aria-label="Name for '+esc(name)+'" maxlength="40" value="'+esc(lookEdit&&lookEdit.key===k?lookEdit.value:name)+'"><button data-look-name-save="'+esc(k)+'"'+dis+'>Save name</button>'+(look.name?'<button data-look-name-reset="'+esc(k)+'"'+dis+'>Use the original name</button>':'')+'</div>';
+ var pic='<h4>Picture</h4><div class="quick-actions"><label class="file-pick file-button"><input type="file" accept="image/png" data-picture="'+esc(k)+'"'+dis+'><span>Upload a PNG</span></label>'+(look.picture?'<button data-picture-remove="'+esc(k)+'"'+dis+'>'+(isTile?'Remove picture':'Use the original picture')+'</button>':'')+(iconLibUrl()&&iconLibFor!==k?'<button data-look-library="'+esc(k)+'"'+dis+'>Choose from the icon library</button>':'')+'</div><p class="section-note">A square PNG, 32 to 1024 px (256 px or more stays sharp on the TV), up to 512 KB.</p>'+iconLibMarkup(k,name,dis,e.label);
+ var remove=i<0?'':'<button data-row-out'+(keys.length<2?' disabled':lock)+'>Remove from row</button>';
+ var erase=t?'<button class="danger" data-tile-delete="'+esc(t.id)+'"'+dis+'>Delete custom tile</button>'+(tileAsk===t.id?tileDeleteAsk(t):''):'';
+ var foot=i<0?'':'<p class="section-note">'+(isTile?'Removing this tile keeps it in Add tile → Custom tiles.':rowKind(k)==='App'?'Removing the tile leaves the app installed and does not change its visibility in All apps.':'Only the shortcut is removed from the row.')+'</p>';
+ return '<section class="panel tp" aria-labelledby="tilePanelTitle">'+head+nameRow+pic+'<div class="tp-foot">'+remove+erase+'</div>'+foot+'</section>';
+}
+// Add tile: apps (All apps, hidden ones too), the TV's inputs, and custom tiles, saved or new; each goes at the end of the row.
+function addPanelMarkup(d,keys,info,dis,lock){
+ var full=keys.length>=MAX_ROW_TILES;
+ var item=function(e){var inRow=keys.indexOf(e.key)>=0,name=rowName(e.key,info);return '<div class="ap-item" data-name="'+esc(name.toLowerCase())+'"'+(rowAdd==='apps'&&!listHit(name,addQuery)?' hidden':'')+'>'+rowIcon(e)+'<span class="ap-name">'+esc(name)+(inRow?'<small>On the row</small>':'')+'</span>'+(inRow?'':'<button data-row-add="'+esc(e.key)+'" aria-label="Add '+esc(name)+'"'+(full?' disabled':lock)+'>Add</button>')+'</div>'};
+ var byName=function(a,b){return rowName(a.key,info).toLowerCase()<rowName(b.key,info).toLowerCase()?-1:1};
+ var body;
+ if(rowAdd==='inputs'){var ins=(Array.isArray(d.inputs)?d.inputs:[]).filter(function(e){return e.key});body=ins.length?'<div class="ap-list">'+ins.map(item).join('')+'</div>':'<p class="section-note">The TV’s inputs are listed here once the Vetro launcher has run.</p>'}
+ else if(rowAdd==='tiles'){var max=d.maxTiles||20,tl=(Array.isArray(d.tiles)?d.tiles:[]).map(function(t){return info['tile:'+t.id]});
+  // A custom tile can be edited or deleted here too, also when it is not on the row.
+  var tileItem=function(t){var k='tile:'+t.id,inRow=keys.indexOf(k)>=0,e=info[k];return '<div class="ap-item" data-name="'+esc(t.label.toLowerCase())+'">'+rowIcon(e)+'<span class="ap-name">'+esc(t.label)+'<small>'+(inRow?'On the row · ':'')+t.actions.map(function(a){return esc(tileActionText(a))}).join(' · ')+'</small></span><span class="quick-actions">'+(inRow?'':'<button data-row-add="'+esc(k)+'" aria-label="Add '+esc(t.label)+'"'+(full?' disabled':lock)+'>Add</button>')+'<button data-tile-edit="'+esc(t.id)+'" aria-label="Edit '+esc(t.label)+'"'+dis+'>Edit</button><button data-tile-delete="'+esc(t.id)+'" aria-label="Delete '+esc(t.label)+'"'+dis+'>Delete</button></span></div>'+(tileAsk===t.id?tileDeleteAsk(t):'')};
+  var tl2=Array.isArray(d.tiles)?d.tiles:[];
+  body='<p class="section-note">A custom tile runs up to '+(d.maxTileActions||5)+' actions: switch to an HDMI input, open an app, send an MQTT message to Home Assistant.</p><div class="quick-actions"><button data-tile-new'+(dis||tl.length>=max?' disabled':'')+'>New custom tile</button></div>'+(tl2.length?'<div class="ap-list">'+tl2.map(tileItem).join('')+'</div>':'')}
+ else{var list=(Array.isArray(d.allApps)?d.allApps:[]).concat(Array.isArray(d.allAppsHidden)?d.allAppsHidden:[]).filter(function(e){return e.key&&!/^tile:/.test(e.key)&&!e.system}).sort(byName);   // a system launch (Samsung's store beside TV-Store) has no place on the row
+  body='<input type="search" class="ap-search" data-filter-list="add" value="'+esc(addQuery)+'" placeholder="Search apps" aria-label="Search apps">'+(list.length?'<div class="ap-list">'+list.map(item).join('')+'</div>':'<p class="section-note">The TV’s apps are listed here once the Vetro launcher has run.</p>')}
+ var seg='<div class="segmented" role="group" aria-label="What to add">'+[['apps','Apps'],['inputs','Inputs'],['tiles','Custom tiles']].map(function(s){return '<button type="button" data-row-add-kind="'+s[0]+'" aria-pressed="'+(rowAdd===s[0])+'">'+s[1]+'</button>'}).join('')+'</div>';
+ return '<section class="panel tp" aria-labelledby="addTileTitle"><div class="tp-head"><div><h3 id="addTileTitle">Add tile</h3><p class="section-note">New tiles go at the end of the row.</p></div><button data-row-add-close>Close</button></div>'+seg+body+'</section>';
+}
+function tileDeleteAsk(t){return '<div class="inline-confirm" role="group" aria-label="Confirm delete"><p><strong>Delete '+esc(t.label)+'?</strong> The tile leaves the launcher and its picture is deleted.</p><div class="row"><button data-tile-cancel>Cancel</button><button class="primary" data-tile-delete-confirm="'+esc(t.id)+'">Delete tile</button></div></div>'}
+function tileEditorMarkup(d,dis){
+ var maxA=d.maxTileActions||5;
+ return '<section class="panel tp tile-editor" aria-labelledby="tileEditTitle"><h3 id="tileEditTitle">'+(tileEdit.id?'Edit '+esc(tileEdit.label||'tile'):'New custom tile')+'</h3>'+
+  '<label class="field"><span>Name</span><input data-tile-name maxlength="40" value="'+esc(tileEdit.label||'')+'" placeholder="For example Plex"></label>'+
+  '<h4>When the tile is pressed</h4><p class="section-note">The actions run in order. An MQTT message needs the Home Assistant connection.</p>'+
+  tileEdit.actions.map(function(a,i){return tileActionRow(a,i,tileEdit.actions.length)}).join('')+
+  '<div class="quick-actions">'+(tileEdit.actions.length<maxA?'<button type="button" data-tile-action-add>Add an action</button>':'')+'</div>'+
+  '<div class="row"><button data-tile-edit-cancel>Cancel</button><button class="primary" data-tile-save'+dis+'>Save tile</button></div>'+
+  (tileEdit.id?'':'<p class="section-note">The tile joins the end of the row. Add a picture once it is saved.</p>')+'</section>';
+}
+function renderRow(d){
+ var box=$('dockRow');if(!box)return;
+ var on=homeMode(d)==='vetro',dis=tileBusy||dockBusy?' disabled':'',lock=dis||!on?' disabled':'',keys=rowNow(d),info=rowTileInfo(d);
+ if(rowSel!==null&&keys.indexOf(rowSel)<0)rowSel=keys[0];
+ if(lookEdit&&lookEdit.key!==rowSel)lookEdit=null;
+ var now=on?'the Vetro launcher':homeMode(d)==='custom'?esc(customName(d.customApp)):'Samsung Home';
+ var status='<div class="panel row-status"><p>Home opens '+now+'.'+(on?(d.running===false?' '+chip('Not running','partial'):''):' <span class="row-status-note">The row shows on the TV once Home opens the Vetro launcher.</span>')+'</p><button data-dock-tab="settings">Change Home</button></div>';
+ var editor='<section class="panel row-editor" aria-label="Row">'+rowStripMarkup(d,keys,info,lock)+rowTools(keys,info,dis,lock)+'</section>';
+ var side=tileEdit?tileEditorMarkup(d,dis):rowAdd?addPanelMarkup(d,keys,info,dis,lock):rowSel?tilePanelMarkup(d,keys,info,dis,lock):'';
+ var clockMode=d.clock==='12'||d.clock==='24'?d.clock:'off',clockOn=clockMode!=='off',bdis=dockBusy||!d.installed;
+ var bar='<section class="quick-group" aria-labelledby="rowBarTitle"><h2 class="section-title" id="rowBarTitle">${sectionIcon('bar')}The bar</h2><p class="section-note">Each switch applies at once.</p>'+
+  optItem('clock','Clock','Above the bar, at the right.','data-dock-clock-on',clockOn,bdis,clockOn?'<div class="segmented clock-format" role="group" aria-label="Clock format"><button type="button" data-dock-clock="24" aria-pressed="'+(clockMode==='24')+'"'+(bdis?' disabled':'')+'>24-hour</button><button type="button" data-dock-clock="12" aria-pressed="'+(clockMode==='12')+'"'+(bdis?' disabled':'')+'>12-hour</button></div>':'')+
+  optItem('name-labels','Name of the selected tile','Under the bar, at the left.','data-dock-names',!!d.nameLabels,bdis)+
+  optItem('reduce-motion','Reduce motion','Turns off the launcher’s animations.','data-dock-still',!!d.noMotion,bdis)+
+  (d.rowCustomised?'<div class="quick-item" data-quick-item="app-row"><div><h3>Samsung’s order</h3><p>Puts the row back as on Samsung Home. Your names, pictures and custom tiles stay.</p><div class="quick-actions"><button data-dock-reset-row'+(dockBusy?' disabled':'')+'>Use Samsung’s row again</button></div></div></div>':'')+'</section>';
+ var strip=box.querySelector&&box.querySelector('.rs-bar'),scroll=strip&&strip.scrollLeft;
+ var changed=replaceControls(box,'<div class="stack">'+status+editor+'<div class="row-cols'+(side?'':' row-cols-one')+'">'+side+'<div class="stack">'+bar+(iconLibUrl()?packPanelMarkup(d,dis):'')+'</div></div></div>',['data-row-select','data-row-add-open','data-row-add-kind','data-row-add','data-row-step','data-row-save','data-row-cancel','data-row-select-close','data-row-add-close','data-look-library','data-library-pick','data-library-pack','data-pack-choice','data-pack-find','data-pack-item','data-pack-apply','data-pack-cancel','data-pack-check','data-pack-update','data-pack-reset','data-tile-edit','data-dock-clock-on','data-dock-clock','data-dock-names','data-dock-still']);
+ if(changed)bindTileIcons(box);
+ var nextStrip=box.querySelector&&box.querySelector('.rs-bar');
+ if(nextStrip&&nextStrip!==strip){
+  if(scroll)nextStrip.scrollLeft=scroll;
+  var selected=nextStrip.querySelector('.is-sel');
+  if(selected){
+   var bounds=nextStrip.getBoundingClientRect(),tile=selected.getBoundingClientRect();
+   if(tile.left<bounds.left+8)nextStrip.scrollLeft+=tile.left-bounds.left-8;
+   else if(tile.right>bounds.right-8)nextStrip.scrollLeft+=tile.right-bounds.right+8;
+  }
+ }
+ if(tileEdit&&box.querySelector)tileEdit.actions.forEach(function(a,i){
+  var k=box.querySelector('[data-tile-key="'+i+'"]');if(k)k.value=a.key||'';
+  var p=box.querySelector('[data-tile-app="'+i+'"]');if(p)p.value=a.appId||'';
+ });
+}
+// Launcher > All apps: what the TV's All apps page lists. A switch per app shows or hides it there; the store button's choice too.
+function renderApps(d){
+ var box=$('dockApps');if(!box)return;
+ var shown=(Array.isArray(d.allApps)?d.allApps:[]).filter(function(e){return e.key}),hidden=(Array.isArray(d.allAppsHidden)?d.allAppsHidden:[]).filter(function(e){return e.key});
+ var keys=rowNow(d),lock=dockBusy||!d.installed,all=shown.map(function(e){return {e:e,hidden:false}}).concat(hidden.map(function(e){return {e:e,hidden:true}}));
+ all.sort(function(a,b){return String(lookOf(a.e.key).name||a.e.label).toLowerCase()<String(lookOf(b.e.key).name||b.e.label).toLowerCase()?-1:1});
+ if(appsFilter==='hidden')all=all.filter(function(x){return x.hidden});
+ var list=all.map(function(x){var e=x.e,name=lookOf(e.key).name||e.label,inRow=keys.indexOf(e.key)>=0;
+  return '<div class="ap-item" data-name="'+esc(String(name).toLowerCase())+'"'+(listHit(name,appsQuery)?'':' hidden')+'>'+rowIcon(e)+'<span class="ap-name">'+esc(name)+(inRow?'<small>On the row</small>':'')+'</span>'+switchMarkup('data-app-visible="'+esc(e.key)+'"',!x.hidden,lock,'Show '+name+' in All apps',['Shown','Hidden'])+'</div>'}).join('');
+ var seg='<div class="segmented" role="group" aria-label="Which apps"><button type="button" data-apps-filter="all" aria-pressed="'+(appsFilter!=='hidden')+'">All</button><button type="button" data-apps-filter="hidden" aria-pressed="'+(appsFilter==='hidden')+'"'+(hidden.length||appsFilter==='hidden'?'':' disabled')+'>Hidden ('+hidden.length+')</button></div>';
+ var body=shown.length||hidden.length?'<div class="row ap-tools"><input type="search" class="ap-search" data-filter-list="apps" value="'+esc(appsQuery)+'" placeholder="Search" aria-label="Search apps">'+seg+'</div>'+(list?'<div class="ap-list">'+list+'</div>':'<p class="section-note">No app is hidden.</p>'):'<p class="notice">The TV’s apps are listed here once the Vetro launcher has run.</p>';
+ var tvs=tvStoreInstalled(d),storeOn=tvs&&d.appStore!=='samsung';
+ var storeText='The store button in All apps opens TV-Store by <a href="https://apps2samsung.com/" target="_blank" rel="noopener noreferrer">Apps2Samsung</a>; Samsung’s store then has a tile of its own in All apps, and opens if TV-Store fails.';
+ var store=tvs?optItem('app-store','TV-Store for the store button',storeText,'data-dock-store',storeOn,lock):'<div class="quick-item" data-quick-item="app-store"><div><h3>TV-Store for the store button</h3><p>'+storeText+'</p><div class="quick-state">'+chip('TV-Store is not installed','partial')+'</div></div></div>';
+ var changed=replaceControls(box,'<div class="stack"><section class="quick-group row-edit" aria-labelledby="allAppsTitle"><h2 class="section-title" id="allAppsTitle">${sectionIcon('grid')}All apps</h2><div class="quick-item" data-quick-item="allapps"><div><p>Hiding an app here leaves it on the row. To disable or uninstall it, go to Quick settings.</p>'+body+'</div></div></section><section class="quick-group" aria-labelledby="storeTitle"><h2 class="section-title" id="storeTitle">${sectionIcon('bag')}Store button</h2>'+store+'</section></div>',['data-app-visible','data-apps-filter','data-dock-store']);
+ if(changed)bindTileIcons(box);
+}
+// The icon library (github.com/andrearicci93/vetro-icons): its index.json and PNGs are read here, in the browser, and a chosen icon goes
+// to the TV as an upload, through the same checks. iconLibFor: the row key whose library is open. The list is version 2 (icons in packs,
+// packs/<pack>/icons/<id>.png, an icon known by pack/id) or 1 (one set, icons/<id>.png); with several packs the headings name the pack.
+// iconLibPackList: the packs of a version 2 list ({id, name}); iconLibPack: the pack the library shows ('' for all of them).
+// packPick and packPlan: Row > Icon library, which gives every tile the icon of the same name from one pack, after a confirm list.
+var iconLib=null,iconLibPacks=1,iconLibPackList=[],iconLibPack='',iconLibError=null,iconLibLoading=false,iconLibFor=null,ICON_ID_RE=/^[a-z0-9][a-z0-9-]{0,39}$/;
+var packPick='',packPlan=null,packFinding=false,packNote=null;
+function iconLibUrl(){var u=dockData&&dockData.iconLibrary;return typeof u==='string'&&(u.indexOf('https://')===0||u.indexOf('http://')===0)?(u.charAt(u.length-1)==='/'?u:u+'/'):null}
+function loadIconLib(){
+ var base=iconLibUrl();if(!base){iconLibError='No icon library is configured.';return renderTiles()}
+ if(iconLibLoading)return;iconLibLoading=true;iconLibError=null;renderTiles();
+ return fetch(base+'index.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw Error('The library answered '+r.status);return r.json()}).then(function(d){
+  if(!d||d.format!=='vetro-icon-index'||(d.version!==1&&d.version!==2)||!Array.isArray(d.icons))throw Error('The library’s list is not one this Vetro reads');
+  var names={},list=[];(d.version===2&&Array.isArray(d.packs)?d.packs:[]).forEach(function(p){if(p&&ICON_ID_RE.test(p.id)&&typeof p.name==='string'&&p.name&&!names.hasOwnProperty(p.id)){names[p.id]=p.name.slice(0,40);list.push({id:p.id,name:names[p.id]})}});
+  iconLibPacks=d.version===2?list.length:1;iconLibPackList=list;
+  if(iconLibPack&&!names.hasOwnProperty(iconLibPack))iconLibPack='';if(packPick&&!names.hasOwnProperty(packPick))packPick='';
+  iconLib=d.icons.filter(function(e){if(!e||!ICON_ID_RE.test(e.id)||typeof e.label!=='string'||!e.label||!Array.isArray(e.keywords))return false;
+   if(d.version===1)return e.file==='icons/'+e.id+'.png';
+   return names.hasOwnProperty(e.pack)&&e.file==='packs/'+e.pack+'/icons/'+e.id+'.png'}).map(function(e){return {ref:(d.version===2?e.pack+'/':'')+e.id,pack:d.version===2?e.pack:'',packName:names[e.pack]||'',id:e.id,label:e.label,group:e.group,file:e.file,sha256:typeof e.sha256==='string'&&/^[0-9a-f]{64}$/.test(e.sha256)?e.sha256:'',keywords:e.keywords,apps:(Array.isArray(e.apps)?e.apps:[]).filter(function(a){return typeof a==='string'&&/^[A-Za-z0-9._-]{1,100}$/.test(a)}).slice(0,20)}});
+ }).catch(function(e){iconLibError='Could not read the icon library: '+e.message}).finally(function(){iconLibLoading=false;if(packFinding){packFinding=false;if(iconLib&&!iconLibError)packPlanBuild()}renderTiles()});
+}
+// The icons of one pack ('' for all of them, and for a version 1 list, which has one set).
+function iconsOfPack(pack){return (iconLib||[]).filter(function(e){return !pack||e.pack===pack})}
+function packNameOf(id){var p=iconLibPackList.filter(function(x){return x.id===id})[0];return p?p.name:'the library'}
+// The pack select: in the library it can say "All packs"; for Row > Icon library it names one pack.
+function packSelect(attr,value,all,dis){
+ return '<select '+attr+' aria-label="Pack"'+dis+'>'+(all?'<option value="">All packs</option>':'')+iconLibPackList.map(function(p){return '<option value="'+esc(p.id)+'"'+(p.id===value?' selected':'')+'>'+esc(p.name)+'</option>'}).join('')+'</select>';
+}
+// Words of a name, lowercase, so "HDMI 1 - PlayStation 5" matches "playstation 5" and not "station".
+function iconWords(s){return ' '+String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()+' '}
+// The library's icons for a tile: first those that list its app (an icon's "apps", Tizen app ids, for an app tile whatever its name),
+// then those whose keywords appear in its name as whole words, the longest match first.
+function iconSuggestions(name,icons,key){
+ var w=iconWords(name),app=typeof key==='string'&&key.indexOf('app:')===0?key.slice(4):null;
+ return (icons||[]).map(function(e,i){var best=app&&e.apps&&e.apps.indexOf(app)>=0?1000:0;e.keywords.forEach(function(k){var kw=iconWords(k);if(kw.length>2&&w.indexOf(kw)>=0&&kw.length>best)best=kw.length});return {e:e,score:best,i:i}})
+  .filter(function(x){return x.score>0}).sort(function(a,b){return b.score-a.score||a.i-b.i}).map(function(x){return x.e});
+}
+function iconLibMarkup(key,name,dis,also){
+ if(iconLibFor!==key)return '';
+ var base=iconLibUrl(),head='<div class="icon-lib" role="group" aria-label="Icon library for '+esc(name)+'"><div class="icon-lib-head"><p class="section-note">Icons from the <a href="https://github.com/andrearicci93/vetro-icons" target="_blank" rel="noopener">Vetro icon library</a>.</p><button data-library-close aria-label="Close the icon library">Close</button></div>';
+ if(iconLibLoading||(!iconLib&&!iconLibError))return head+'<p class="section-note">Reading the library…</p></div>';
+ if(iconLibError)return head+'<p class="quick-callout">'+esc(iconLibError)+'</p><div class="quick-actions"><button data-library-retry>Try again</button></div></div>';
+ var many=iconLibPacks>1&&!iconLibPack,pick=function(e){var t=e.label+(many&&e.packName?' ('+e.packName+')':'');return '<button class="icon-lib-pick" data-library-pick="'+esc(e.ref)+'" data-library-key="'+esc(key)+'"'+dis+' title="'+esc(t)+'"><img alt="" src="'+esc(base+e.file)+'"><span>'+esc(e.label)+'</span></button>'};
+ var icons=iconsOfPack(iconLibPack),sugg=iconSuggestions(name+' '+(also||''),icons,key),groups=[],by={};
+ icons.forEach(function(e){var g=(many&&e.packName?e.packName+': ':'')+(e.group||'Other');if(!by[g]){by[g]=[];groups.push(g)}by[g].push(e)});
+ var filter=iconLibPacks>1?'<div class="row icon-lib-packs"><span>Pack</span>'+packSelect('data-library-pack',iconLibPack,true,'')+'</div>':'';
+ return head+filter+(sugg.length?'<h4>Matches “'+esc(name)+'”</h4><div class="icon-lib-grid">'+sugg.map(pick).join('')+'</div>':'')+groups.map(function(g){return '<h4>'+esc(g)+'</h4><div class="icon-lib-grid">'+by[g].map(pick).join('')+'</div>'}).join('')+'</div>';
+}
+function bytesToBase64(bytes){var s='',i;for(i=0;i<bytes.length;i+=8192)s+=String.fromCharCode.apply(null,Array.prototype.slice.call(bytes,i,i+8192));return btoa(s)}
+// A chosen icon: the PNG is fetched here and checked against the list's size and checksum (when the browser can hash), then sent as an upload.
+function libraryPng(e){
+ var base=iconLibUrl();if(!base)return Promise.reject(Error('no icon library is configured'));
+ return fetch(base+e.file,{cache:'no-store'}).then(function(r){if(!r.ok)throw Error('the library answered '+r.status);return r.arrayBuffer()}).then(function(buf){
+  if(buf.byteLength>524288)throw Error('the icon is larger than 512 KB');
+  var bytes=new Uint8Array(buf),sub=typeof crypto!=='undefined'&&crypto.subtle;
+  var checked=sub&&e.sha256?sub.digest('SHA-256',buf).then(function(h){var hex=Array.prototype.map.call(new Uint8Array(h),function(b){return (b<16?'0':'')+b.toString(16)}).join('');if(hex!==e.sha256)throw Error('the icon is not the one the library lists')}):Promise.resolve();
+  return checked.then(function(){return bytesToBase64(bytes)});
+ });
+}
+// The upload body for a library icon: the PNG, and which icon it is when the list gives its sha256 (so an update can be found later).
+function libraryBody(png,e){var b={png:png};if(e&&e.sha256)b.library={library:e.ref,librarySha:e.sha256};return b}
+function useLibraryIcon(key,ref){
+ var e=(iconLib||[]).filter(function(x){return x.ref===ref})[0];if(!iconLibUrl()||!e||tileBusy)return;
+ tileNote=null;
+ return libraryPng(e).then(function(png){return tileCall('Use the '+e.label+' icon',libraryBody(png,e),'/plugins/launcher/api/picture?key='+encodeURIComponent(key))})
+  .then(function(ok){if(ok){iconLibFor=null;renderTiles()}}).catch(function(err){tileNote='Could not use the '+e.label+' icon: '+err.message+'.';renderTiles()});
+}
+// Row > Icon library. The tiles are those of the row and the inputs of the Sources page; each gets the pack's best match for its name,
+// and the list is shown before anything changes. A tile with a picture of its own starts unticked, so nothing chosen is replaced unasked.
+function packKeys(d){var seen={},out=[];rowNow(d).concat((Array.isArray(d.inputs)?d.inputs:[]).map(function(e){return e&&e.key})).forEach(function(k){if(k&&!seen[k]){seen[k]=true;out.push(k)}});return out}
+function packChosen(){return packPick||iconLibPack||(iconLibPackList[0]&&iconLibPackList[0].id)||''}
+function packPlanBuild(){
+ var d=dockData||{},info=rowTileInfo(d),pack=packChosen(),icons=iconsOfPack(pack);
+ packNote=null;
+ packPlan={pack:pack,items:packKeys(d).map(function(k){var e=info[k]||{},hit=iconSuggestions(rowName(k,info)+' '+(e.label||''),icons,k)[0];return hit?{key:k,name:rowName(k,info),icon:hit,on:!lookOf(k).picture}:null}).filter(Boolean)};
+}
+function packPlanRun(){
+ if(!packPlan)return;
+ var items=packPlan.items.filter(function(x){return x.on}),pack=packPlan.pack;if(!items.length)return;
+ return picturesRun(items,'Use '+items.length+(items.length===1?' icon':' icons')+' from '+(iconLibPacks>1?packNameOf(pack):'the icon library'),function(){packPlan=null});
+}
+// Icons whose library copy changed since they were put on a tile: the look keeps the icon's ref and sha256 (dock.js LIBRARY_REF).
+function packUpdates(){
+ var looks=dockData&&dockData.looks||{},info=rowTileInfo(dockData||{});
+ return Object.keys(looks).map(function(k){var l=looks[k],e=l.library&&(iconLib||[]).filter(function(x){return x.ref===l.library})[0];return e&&e.sha256&&e.sha256!==l.librarySha?{key:k,name:rowName(k,info),icon:e,on:true}:null}).filter(Boolean);
+}
+function packLibraryLooks(){var looks=dockData&&dockData.looks||{};return Object.keys(looks).filter(function(k){return looks[k].library})}
+function packPictureKeys(){var looks=dockData&&dockData.looks||{};return Object.keys(looks).filter(function(k){return looks[k].picture})}
+// Every picture the user gave a tile goes (uploads and library icons alike); names stay.
+function packReset(){
+ var keys=packPictureKeys(),info=rowTileInfo(dockData||{});if(!keys.length||tileBusy)return;
+ if(!confirm('Put back the original picture on '+keys.length+(keys.length===1?' tile':' tiles')+'? Pictures you uploaded are removed too; names stay.'))return;
+ return picturesRun(keys.map(function(k){return {key:k,name:rowName(k,info),icon:null}}),'Put back the original pictures',function(){packPlan=null});
+}
+// A list of pictures through the service, one POST each, as one operation: {key, name, icon} (icon null: back to the original).
+function picturesRun(items,label,after){
+ if(tileBusy||!items.length)return;
+ tileBusy=true;tileNote=null;packNote=null;renderTiles();
+ var done=0,failed=[],last=null;
+ return runUiOperation('tiles',label,'Launcher',null,function(mark){
+  return items.reduce(function(p,x){return p.then(function(){
+   return (x.icon?libraryPng(x.icon):Promise.resolve(null)).then(function(png){return api('/plugins/launcher/api/picture?key='+encodeURIComponent(x.key),png?libraryBody(png,x.icon):{png:null})}).then(function(r){
+    if(!r||r.ok!==true||!Array.isArray(r.tiles))throw Error(r&&r.error||'not confirmed');last=r;done++})
+    .catch(function(err){failed.push(x.name+': '+err.message)})})},Promise.resolve()).then(function(){
+   if(last&&dockData){dockData.tiles=last.tiles;if(last.looks)dockData.looks=last.looks}
+   if(!done)throw Error(failed.join('; '));
+   var message=(failed.length?'Saved '+done+' of '+items.length+' pictures on the TV. Not saved: '+failed.join('; ')+'.':label+': saved on the TV.')+(dockData&&dockData.mode==='vetro'?' The launcher shows them the next time it opens.':'');
+   mark(message,failed.length?'Partly saved':'Saved');return {state:failed.length?'warning':'success',resultLabel:failed.length?'Partly saved':'Saved',message:message};
+  })}).then(function(ok){packNote=ok?null:failed.length&&done?'Some pictures were not saved. See the activity log for why.':'The pictures were not saved. See the activity log for why.';if(done){after();tileIconRev++;loadDock()}})
+  .finally(function(){tileBusy=false;renderTiles()});
+}
+function packPanelMarkup(d,dis){
+ var many=iconLibPacks>1,pick=many?'<div class="row icon-lib-packs"><span>Pack</span>'+packSelect('data-pack-choice',packChosen(),false,dis)+'</div>':'';
+ var intro='<p>Gives each tile on the row, and each input, the icon of the same name from '+(many?'one pack':'the <a href="https://github.com/andrearicci93/vetro-icons" target="_blank" rel="noopener">Vetro icon library</a>')+'.</p>';
+ var body;
+ if(packFinding)body='<p class="section-note">Reading the library…</p>';
+ else if(!packPlan)body=(iconLibError&&!iconLib?'<p class="quick-callout">'+esc(iconLibError)+'</p>':'')+'<div class="quick-actions"><button data-pack-find'+dis+'>Find icons</button></div>';
+ else if(!packPlan.items.length)body='<p class="section-note">No tile matches an icon in '+(many?esc(packNameOf(packPlan.pack)):'the library')+'.</p><div class="quick-actions"><button data-pack-cancel'+dis+'>Close</button></div>';
+ else{
+  var base=iconLibUrl(),info=rowTileInfo(d),n=packPlan.items.filter(function(x){return x.on}).length;
+  body='<ul class="pack-plan">'+packPlan.items.map(function(x,i){return '<li><label><input type="checkbox" data-pack-item="'+i+'"'+(x.on?' checked':'')+dis+' aria-label="'+esc('Use the '+x.icon.label+' icon for '+x.name)+'">'+rowIcon(info[x.key]||{key:x.key})+'<span class="pack-arrow" aria-hidden="true">→</span><img class="tile-pic pack-new" alt="" src="'+esc(base+x.icon.file)+'"><span class="pack-name">'+esc(x.name)+'<small>'+esc(x.icon.label)+(lookOf(x.key).picture?' · has its own picture':'')+'</small></span></label></li>'}).join('')+'</ul>'+
+   '<div class="quick-actions"><button class="primary" data-pack-apply'+(dis||!n?' disabled':'')+'>'+(n?'Use '+n+(n===1?' icon':' icons'):'Use the icons')+'</button><button data-pack-cancel'+dis+'>Cancel</button></div>';
+ }
+ return '<section class="quick-group" aria-labelledby="rowIconsTitle"><h2 class="section-title" id="rowIconsTitle">${sectionIcon('icons')}Icon library</h2><div class="quick-item" data-quick-item="icon-pack"><div><h3>'+(many?'One pack for every tile':'Icons for every tile')+'</h3>'+intro+pick+body+(packNote?'<p class="quick-callout">'+esc(packNote)+'</p>':'')+'</div></div>'+packPicturesMarkup(dis)+'</section>';
+}
+// The pictures the tiles have now: library icons with a newer copy in the library (Check for updates, then Update), and one button that
+// puts back every original picture.
+function packPicturesMarkup(dis){
+ var pics=packPictureKeys().length,lib=packLibraryLooks().length;if(!pics)return '';
+ var text=pics+(pics===1?' tile has':' tiles have')+' a picture of '+(pics===1?'its':'their')+' own'+(lib?(lib===pics?', all from the library':', '+lib+' from the library'):'')+'.',upd='',acts='';
+ if(lib){
+  if(iconLibLoading&&!packFinding)upd='<p class="section-note">Reading the library…</p>';
+  else if(!iconLib)acts+='<button data-pack-check'+dis+'>Check for updates</button>';
+  else{var ups=packUpdates();
+   if(ups.length){upd='<p class="section-note">The library has a newer icon for '+esc(ups.map(function(x){return x.name}).join(', '))+'.</p>';acts+='<button class="primary" data-pack-update'+dis+'>Update '+ups.length+(ups.length===1?' icon':' icons')+'</button>'}
+   else upd='<p class="section-note">The library icons are up to date.</p>'}
+ }
+ acts+='<button data-pack-reset'+dis+'>Use the original pictures</button>';
+ return '<div class="quick-item" data-quick-item="icon-pictures"><div><h3>Pictures on the tiles</h3><p>'+text+'</p>'+upd+'<div class="quick-actions">'+acts+'</div></div></div>';
+}
+var TILE_ACTIONS=[['key','Switch input or press a key'],['launch','Open an app'],['mqtt','Send an MQTT message']];
+var TILE_KEY_OPTIONS=${JSON.stringify(keyOptions())},TILE_KEY_LABELS=${JSON.stringify(sendKeyLabels)};
+// Names and pictures are kept by the tile's row key (app:, live:, source:, tile:), so the same upload serves an app, an input or a custom tile.
+function pictureUrl(key){return '/plugins/launcher/api/picture?key='+encodeURIComponent(key)+'&v='+tileIconRev}
+function lookOf(key){return dockData&&dockData.looks&&dockData.looks[key]||{}}
+function tileActionText(a){return a.type==='key'?(TILE_KEY_LABELS[a.key]||a.key):a.type==='launch'?'Open '+customName(a.appId):'MQTT to '+a.topic}
+function tileActionRow(a,i,count){
+ var type='<select data-tile-action-type="'+i+'" aria-label="Action '+(i+1)+'">'+TILE_ACTIONS.map(function(t){return '<option value="'+t[0]+'"'+(a.type===t[0]?' selected':'')+'>'+t[1]+'</option>'}).join('')+'</select>';
+ var value=a.type==='key'?'<select data-tile-key="'+i+'" aria-label="Key for action '+(i+1)+'"><option value="">Select a key…</option>'+TILE_KEY_OPTIONS+'</select>'
+  :a.type==='launch'?'<select data-tile-app="'+i+'" aria-label="App for action '+(i+1)+'">'+$('targetApp').innerHTML+'</select>'
+  :'<input data-tile-topic="'+i+'" aria-label="MQTT topic for action '+(i+1)+'" placeholder="Topic, for example vetro/tiles" maxlength="120" value="'+esc(a.topic||'')+'"><input data-tile-payload="'+i+'" aria-label="MQTT payload for action '+(i+1)+'" placeholder="Payload (optional)" maxlength="256" value="'+esc(a.payload||'')+'">';
+ return '<div class="row tile-action">'+type+value+(count>1?'<button type="button" data-tile-action-remove="'+i+'">Remove</button>':'')+'</div>';
+}
+// What the editor holds now, read from its fields: adding or removing an action draws the editor again, and nothing typed is lost.
+function tileFormRead(){
+ var box=$('dockRow');if(!tileEdit||!box||!box.querySelector)return;var n=box.querySelector('[data-tile-name]');if(n)tileEdit.label=n.value;
+ tileEdit.actions=tileEdit.actions.map(function(a,i){
+  var t=box.querySelector('[data-tile-action-type="'+i+'"]'),type=t?t.value:a.type,o={type:type},f;
+  if(type==='key'){f=box.querySelector('[data-tile-key="'+i+'"]');o.key=f?f.value:a.key||''}
+  else if(type==='launch'){f=box.querySelector('[data-tile-app="'+i+'"]');o.appId=f?f.value:a.appId||''}
+  else{f=box.querySelector('[data-tile-topic="'+i+'"]');o.topic=f?f.value.trim():a.topic||'';f=box.querySelector('[data-tile-payload="'+i+'"]');o.payload=f?f.value:a.payload||''}
+  return o});
+}
+function renderTiles(){
+ markDrafts();
+ var d=dockData;
+ if(!d){['dockRow','dockApps'].forEach(function(id){paint($(id),'<div class="panel"><p class="notice">'+esc(dockError||'Reading…')+'</p></div>')});return}
+ renderRow(d);if(dockTab==='apps')renderApps(d);
+}
+function bindTileIcons(box){
+ // A tile with no icon file (the launcher draws its letter then): the same letter here, not a broken picture.
+ if(box.querySelectorAll)Array.prototype.forEach.call(box.querySelectorAll('img[data-letter]'),function(img){img.onerror=function(){var sp=document.createElement('span');sp.className='tile-pic';sp.setAttribute('aria-hidden','true');sp.textContent=img.dataset.letter||'?';if(img.parentNode)img.parentNode.replaceChild(sp,img)}});
+}
+// One tile change through the service; the answer carries the saved list, which the page then shows.
+function tileCall(label,body,url){
+ if(tileBusy)return;tileBusy=true;tileNote=null;renderTiles();
+ return runUiOperation('tiles',label,'Launcher',null,function(mark){return api(url||'/plugins/launcher/api/tiles',body).then(function(d){
+  if(!d||d.ok!==true||!Array.isArray(d.tiles))throw Error(d&&d.error||'The tile change was not confirmed');
+  if(dockData){dockData.tiles=d.tiles;if(d.looks)dockData.looks=d.looks}
+  var message=label+': saved on the TV.'+(dockData&&dockData.mode==='vetro'?' The launcher shows it the next time it opens.':'');
+  mark(message,'Saved');return {state:'success',resultLabel:'Saved',message:message};
+ })}).then(function(ok){if(ok){tileEdit=null;tileAsk=null;if(url==='/plugins/launcher/api/name')lookEdit=null;tileIconRev++;loadDock()}else tileNote='The change was not saved. See the activity log for why.';return ok}).finally(function(){tileBusy=false;renderTiles()});
+}
+function saveTileForm(){
+ tileFormRead();var t=tileEdit;if(!t)return;
+ if(!t.label.trim()){tileNote='Give the tile a name.';return renderTiles()}
+ var bad=t.actions.filter(function(a){return a.type==='key'?!a.key:a.type==='launch'?!a.appId:!a.topic});
+ if(bad.length){tileNote='Every action needs a key, an app or an MQTT topic.';return renderTiles()}
+ var body={action:'save',tile:{label:t.label.trim(),actions:t.actions}};if(t.id)body.tile.id=t.id;
+ return tileCall(t.id?'Save tile '+t.label.trim():'Add tile '+t.label.trim(),body);
+}
+function uploadPicture(key,file){
+ if(!file)return;
+ if(file.size>524288){tileNote=file.name+' is larger than 512 KB.';return renderTiles()}
+ var rd=new FileReader();
+ rd.onload=function(){var url=String(rd.result),comma=url.indexOf(',');tileCall('Change the picture',{png:comma>=0?url.slice(comma+1):''},'/plugins/launcher/api/picture?key='+encodeURIComponent(key))};
+ rd.onerror=function(){tileNote='Could not read '+file.name+'.';renderTiles()};
+ rd.readAsDataURL(file);
 }
 function setDock(action,label,extra){
- if(dockBusy)return;dockBusy=true;dockConfirm=false;customConfirm=false;renderDock();renderUi();   // the Overview's and the displays' switches lock too
+ if(dockBusy)return;dockBusy=true;customConfirm=false;renderDock();renderUi();   // the Overview's and the displays' switches lock too
  return runUiOperation('dock',label,'Launcher',null,function(mark){return api('/dock',Object.assign({action:action},extra||{})).then(function(d){
-  dockSeq++;dockData=d;launcherEnabled=launcherOn(d);dockError=null;
-  var message=action==='appStore'?'All apps now opens '+(d.appStore==='samsung'?'Samsung’s store':'TV-Store')+(d.enabled?'; the launcher was restarted.':'.'):action==='enableCustom'?'Custom launcher on'+(d.running?' and running':'')+'. Press Home on the remote to open it.':action==='disableCustom'?'Custom launcher off. Home opens Samsung Home.':action==='enable'?'Launcher on'+(d.running?' and running':'')+'. Press Home on the remote to open it.':action==='disable'?'Launcher off. Home opens Samsung Home.':action==='showHomeSources'||action==='useSourceImages'?'Source preference saved; '+(d.enabled?'the launcher was restarted.':'the preview was updated.'):action==='fixTizenTube'?'Fix TizenTube '+(d.fixTizenTube?'on':'off')+(d.enabled?'; the launcher was restarted with the new list.':'; it applies when the launcher is on.'):action==='noMotion'?'Reduce motion '+(d.noMotion?'on':'off')+(d.enabled?'; the launcher was restarted.':'; it applies when the launcher is on.'):action==='resetRow'?'Samsung’s row is back'+(d.enabled?'; the launcher was restarted.':'.'):action==='cards'?'Control center: '+(dockCards(d).length?dockCards(d).map(function(c){return cardInfo(c,d).name}).join(', '):'off')+(d.enabled?'; the launcher was restarted.':d.mode==='custom'?'; it shows in the Vetro launcher only.':'; it applies when the launcher is on.'):action==='volumePill'?'Volume bar '+(d.volumePill?'on.':'off: Samsung’s bar is back.'):action==='numberPad'?'Number pad '+(d.numberPad?'on.':'off: Samsung’s pad is back.'):action==='volumeEdge'?(d.volumeEdge==='hidden'?'The volume bar is hidden: Vol changes the level without a bar':'The volume bar moves to the '+(d.volumeEdge||'left')+' edge')+(d.enabled?'; the launcher was restarted.':'.'):'App list rebuilt and the launcher restarted.';
-  mark(message,'Service confirmed');return {state:'success',resultLabel:'Service confirmed',message:message};
- })}).then(function(ok){if(!ok)return loadDock()}).finally(function(){dockBusy=false;renderDock();renderQuick();renderUi();if(action==='enableCustom'||action==='disableCustom')loadApps(true)});
+  dockSeq++;dockData=d;launcherEnabled=launcherOn(d);dockError=null;if(action==='cards'){cardsDraft=null;cardsPick=null}if(action==='row')rowDraft=null;if(/^(enable|disable)(Custom)?$/.test(action))homePick=null;
+  var lookName={nameLabels:'Name of the selected tile',showOnWake:'Open at wake',sourcesPage:'Sources page',controlCenterHint:'“Control center” under the bar'}[action];
+  var message=action==='row'?'Row saved on the TV.':action==='allAppsHidden'?'All apps saved on the TV.':action==='clock'?'Clock '+(d.clock==='12'||d.clock==='24'?d.clock+'-hour':'off')+(d.enabled?'; the launcher was restarted.':'; it applies when the launcher is on.'):lookName?lookName+' '+(d[action]!==false&&d[action]!==undefined?'on':'off')+(d.enabled?'; the launcher was restarted.':'; it applies when the launcher is on.'):action==='appStore'?'All apps now opens '+(d.appStore==='samsung'?'Samsung’s store':'TV-Store')+(d.enabled?'; the launcher was restarted.':'.'):action==='enableCustom'?'Custom launcher on'+(d.running?' and running':'')+'. Press Home on the remote to open it.':action==='disableCustom'?'Custom launcher off. Home opens Samsung Home.':action==='enable'?'Launcher on'+(d.running?' and running':'')+'. Press Home on the remote to open it.':action==='disable'?'Launcher off. Home opens Samsung Home.':action==='showHomeSources'||action==='useSourceImages'?'Source preference saved; '+(d.enabled?'the launcher was restarted.':'the preview was updated.'):action==='fixTizenTube'?'Fix TizenTube '+(d.fixTizenTube?'on':'off')+(d.enabled?'; the launcher was restarted with the new list.':'; it applies when the launcher is on.'):action==='noMotion'?'Reduce motion '+(d.noMotion?'on':'off')+(d.enabled?'; the launcher was restarted.':'; it applies when the launcher is on.'):action==='closeIdleHome'?'Close idle Samsung Home '+(d.closeIdleHome!==false?'on':'off')+(d.enabled?'.':'; it applies when the launcher is on.'):action==='resetRow'?'Samsung’s row is back'+(d.enabled?'; the launcher was restarted.':'.'):action==='cards'?'Control center: '+(dockCards(d).length?dockCards(d).map(function(c){return cardInfo(c,d).name}).join(', '):'off')+(d.enabled?'; the launcher was restarted.':d.mode==='custom'?'; it shows in the Vetro launcher only.':'; it applies when the launcher is on.'):action==='customApi'?customName(d.customApp)+(d.customApi?(d.customApiActive?' can control Vetro.':' is allowed; the TV has not applied it yet.'):' no longer controls Vetro.'):action==='receiverVolume'?'Receiver volume '+(d.receiverVolume?'on':'off')+(d.receiverVolume&&!d.receiverVolumeActive?'; it applies once the Volume bar is on and not hidden.':d.enabled||d.mode==='custom'?'; the launcher was restarted.':'.'):action==='bluetoothVolume'?'Bluetooth volume '+(d.bluetoothVolume?'on':'off')+(d.bluetoothVolume&&!d.bluetoothVolumeActive?'. Turn on the Volume bar and choose a visible edge.':'.'):action==='opticalVolume'?'Optical volume '+(d.opticalVolume?'on':'off')+(d.opticalVolume&&!d.opticalVolumeActive?'. Turn on the Volume bar and choose a visible edge.':'.'):action==='volumePill'?'Volume bar '+(d.volumePill?'on.':'off: Samsung’s bar is back.'):action==='numberPad'?'Number pad '+(d.numberPad?'on.':'off: Samsung’s pad is back.'):action==='volumeEdge'?(d.volumeEdge==='hidden'?'The volume bar is hidden: Vol changes the level without a bar':'The volume bar moves to the '+(d.volumeEdge||'left')+' edge')+(d.enabled?'; the launcher was restarted.':'.'):'App list rebuilt and the launcher restarted.';
+  mark(message,'Checked on the TV');return {state:'success',resultLabel:'Checked on the TV',message:message};
+ })}).then(function(ok){if(!ok)return loadDock()}).finally(function(){dockBusy=false;renderDock();renderQuick();renderUi();if(action==='enableCustom'||action==='disableCustom')loadApps(true);if(action==='row'||action==='allAppsHidden')loadDock()});
 }
 var tunerData=null,tunerError=null,tunerBusy=false,tunerSeq=0,tunerConfirm=false;
 function loadTuner(withDock){if(!dockData&&!withDock)loadDock();var mine=++tunerSeq;return api('/tuner').then(function(d){if(mine===tunerSeq){tunerData=d;tunerError=null}}).catch(function(e){if(mine===tunerSeq)tunerError=e.message}).finally(function(){renderTuner();renderUi()})}
@@ -1485,7 +2369,7 @@ function setTuner(action,label,extra){
  return runUiOperation('tuner',label,'Vetro TV Tuner',null,function(mark){return api('/tuner',Object.assign({action:action},extra||{})).then(function(d){
   if(d&&d.installed!==undefined){tunerSeq++;tunerData=d;tunerError=null}
   var message=action==='enable'?'Vetro TV Tuner on'+(d.running?' and running':'')+'. Open live TV on the TV to see it.':action==='disable'?'Vetro TV Tuner off. Samsung’s tuner is back.':'Sent to the TV.';
-  mark(message,'Service confirmed');return {state:'success',resultLabel:'Service confirmed',message:message};
+  mark(message,'Checked on the TV');return {state:'success',resultLabel:'Checked on the TV',message:message};
  })}).then(function(ok){if(!ok)return loadTuner()}).finally(function(){tunerBusy=false;renderTuner();renderUi()});
 }
 // --- Vetro UI: the launcher, live TV and the on-screen displays (volume bar, number pad) as one page with a tab each. ---
@@ -1500,7 +2384,7 @@ var showState={},uiShowKey=null;
 function showreel(id,slides,label){
  var st=showState[id]||(showState[id]={i:0,paused:false,at:Date.now()});if(st.i>=slides.length)st.i=0;
  return '<div class="tshow" data-show="'+id+'" data-count="'+slides.length+'" role="group" aria-roledescription="slideshow" aria-label="'+esc(label)+'"><div class="tshow-stage">'+slides.map(function(sl,i){
-  return '<figure class="tuner-shot tshow-slide'+(i===st.i?' is-on':'')+'" data-ms="'+(sl.ms||6000)+'"'+(i===st.i?'':' aria-hidden="true"')+'>'+sl.svg+'<figcaption><strong>'+esc(sl.title)+'</strong>'+(sl.keys?'<span class="tuner-opens">'+sl.keys+'</span>':'')+'<span>'+esc(sl.text)+'</span></figcaption></figure>'}).join('')+
+  return '<figure class="tuner-shot tshow-slide'+(i===st.i?' is-on':'')+'" data-ms="'+(sl.ms||6000)+'"'+(i===st.i?'':' aria-hidden="true"')+'>'+sl.svg+'<figcaption><strong>'+esc(sl.title)+'</strong>'+(sl.keys?'<span class="tuner-opens">'+sl.keys+'</span>':'')+(sl.text?'<span>'+esc(sl.text)+'</span>':'')+'</figcaption></figure>'}).join('')+
   '</div><div class="tshow-bar"><button type="button" class="tshow-pause" data-show-pause aria-pressed="'+(st.paused?'true':'false')+'" aria-label="'+(st.paused?'Play':'Pause')+' the slideshow">'+(st.paused?'<svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></svg>':'<svg viewBox="0 0 16 16"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg>')+'</button>'+
   slides.map(function(sl,i){return '<button type="button" class="tshow-dot" data-show-go="'+i+'" aria-label="'+esc(sl.title)+'" aria-current="'+(i===st.i?'true':'false')+'"></button>'}).join('')+'</div></div>';
 }
@@ -1535,6 +2419,7 @@ function showUiTab(id){
  uiTab=UI_TABS.indexOf(id)>=0?id:'overview';
  document.querySelectorAll('[data-ui-tab]').forEach(function(b){var on=b.dataset.uiTab===uiTab;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1});
  UI_TABS.forEach(function(k){var p=$('uiPanel-'+k);if(p)p.hidden=k!==uiTab});
+ revealTab($('utab-'+uiTab));
  if(uiTab==='launcher')setTimeout(fitPreview,0);
  if(uiTab==='tuner')buildTunerShow();
 }
@@ -1550,7 +2435,7 @@ function renderUi(){renderOverview();renderOsd()}
 // A bundled part switched off in Vetro Shards answers \u201c... is not running\u201d: say where to turn it back on.
 function uiErr(m){return /is not running/.test(String(m))?String(m).split(' is not running')[0]+' is switched off in Vetro Shards. Turn it on there to use this part.':m}
 function uiState(d,on){return !d.installed?chip('Not in this package','partial'):on?(d.running===true?chip('On · running','on'):d.running===false?chip('On · not running','partial'):chip('On · state unknown','partial')):chip('Off')}
-function ruleName(r){var a=(r.actions||[])[0]||{};return a.type==='launch'?appLabel(inventory.find(function(x){return x.appId===a.appId})||{appId:a.appId}):a.key||a.type||'?'}
+function ruleName(r){var a=(r.actions||[])[0]||{};return a.type==='launch'?appLabel(inventory.find(function(x){return x.appId===a.appId})||{appId:a.appId}):a.type==='screenoff'?'Turn off screen':a.type==='none'?'Nothing (key off)':a.key||a.type||'?'}
 function uiNeedNotes(part){
  var d=dockData;if(!d)return '';var n=uiNeeds(part,d,uiInput),out='';
  if(n.indexOf('launcher')>=0)out+=chip('Needs a launcher','partial');
@@ -1568,26 +2453,28 @@ function uiRow(id,title,text,state,control,tab,sub){
 // Volume bar does there: one muted sentence, a permanent caveat. A receiver on HDMI and the optical outputs get Vol back from Samsung
 // (OutputPickerModel.VetroSetsLevel): an optical soundbar follows Samsung's universal remote or Q-Symphony, not the TV's level (S95C,
 // S90D, S90F, 2026-11-20).
-var AUDIO_OUTPUT_NAMES={1:'the optical output',5:'Bluetooth headphones or a speaker',6:'two Bluetooth devices',2:'a receiver or soundbar on HDMI',3:'Sound Share',4:'a Wi-Fi speaker',8:'the TV and a receiver on HDMI',9:'the TV and the optical output',10:'the TV and a Wi-Fi speaker',11:'the optical output (centre mode)',12:'a receiver on HDMI (centre mode)',13:'headphones',14:'the line out',15:'a USB headset',16:'the TV and a Wi-Fi speaker',17:'the TV and a receiver on HDMI',18:'the TV and the optical output',19:'Auracast'};
+var AUDIO_OUTPUT_NAMES={1:'the optical output',5:'Bluetooth headphones or a speaker',6:'dual Bluetooth audio',2:'a receiver or soundbar on HDMI',3:'Sound Share',4:'a Wi-Fi speaker',8:'the TV and a receiver on HDMI',9:'the TV and the optical output',10:'the TV and a Wi-Fi speaker',11:'the optical output (centre mode)',12:'a receiver on HDMI (centre mode)',13:'headphones',14:'the line out',15:'a USB headset',16:'the TV and a Wi-Fi speaker',17:'the TV and a receiver on HDMI',18:'the TV and the optical output',19:'Auracast'};
 function audioOutputNote(d){
  var a=d&&d.audioOutput,sel=a&&a.selection,name=AUDIO_OUTPUT_NAMES[sel];if(!name)return null;
  var rest=' The number pad, the launcher and the Control center work as usual.';
- if([2,8,12,17].indexOf(sel)>=0)return {text:'Sound goes to '+name+'. Vol and Mute pass to it through Samsung, so Samsung’s bar shows its level and Vetro’s bar stays away.'+rest};
+ if([2,8,12,17].indexOf(sel)>=0)return {text:sel===2&&d.receiverVolumeActive?'Sound goes to '+name+'. Vol and Mute still pass to it through Samsung. Receiver volume is on (experimental). Vetro shows the current level only if the receiver confirms it. Samsung’s bar may appear first.'+rest:'Sound goes to '+name+'. Vol and Mute pass to it through Samsung, so Samsung’s bar shows its level and Vetro’s bar stays away.'+rest};
+ if(sel===5&&d.bluetoothVolumeActive)return {text:'Sound goes to '+name+'. Vol still passes to Samsung. Bluetooth volume is on (experimental). Vetro shows the level when it changes. Mute stays with Samsung, and Samsung’s bar may appear first.'+rest};
  if(sel===5||sel===6)return {text:'Sound goes to '+name+'. Vol and Mute pass to Samsung, which sets the level of the Bluetooth device, so Samsung’s bar shows and Vetro’s bar stays away.'+rest};
+ if(sel===1&&d.opticalVolumeActive)return {text:'Sound goes to '+name+'. Vol and Mute still pass to Samsung. Optical volume is on (experimental). Vetro shows the level the TV reports, or only + or − when it detects a command. Samsung’s bar may appear first.'+rest};
  if([1,9,11,18].indexOf(sel)>=0)return {text:(sel===9||sel===18?'Sound plays on '+name:'Sound goes to '+name)+'. Vol and Mute pass to Samsung, which drives the soundbar (by infrared or Q-Symphony), so Samsung’s bar shows and Vetro’s bar stays away.'+rest};
  return {text:'Sound goes to '+name+'. Vetro’s bar changes the TV’s own level; whether '+name+' follows it has not been tried. If Vol stops working, turn the Volume bar off.'};
 }
 function audioOutputMarkup(d){var n=audioOutputNote(d);return n?'<p class="notice" data-audio-note>'+esc(n.text)+'</p>':''}
-function edgeText(edge){return edge==='hidden'?'Hidden: Vol changes the level, no bar.':'On the '+edge+' edge.'}
+function edgeText(edge){return edge==='hidden'?'Hidden: Vol changes the level, no bar.':''}
 // The Overview's slideshow: what each part puts on the screen, with the key that brings it up.
 function overviewSlides(d){
  var edge=d&&d.volumeEdge||'left';
  return [
-  {title:'Vetro launcher',keys:remoteKey('home','Home'),text:'Your apps in one row. Up opens Sources.',svg:lpMarkup(d||{},'lp-rise'),ms:6500},
-  {title:'TV guide',keys:remoteKey('pad-up','Up'),text:'Up, while watching live TV.',svg:UI_GUIDE_SCENE,ms:8000},
+  {title:'Vetro launcher',keys:remoteKey('home','Home'),text:(d&&d.sourcesPage===false)?'':'Up opens Sources.',svg:lpMarkup(d||{},'lp-rise'),ms:6500},
+  {title:'TV guide',keys:remoteKey('pad-up','Up'),text:'On live TV.',svg:UI_GUIDE_SCENE,ms:8000},
   {title:'Volume bar',keys:remoteKey('rocker-vol-up','Vol +'),text:edgeText(edge),svg:osdVolumePreview(edge,62)},
-  {title:'Number pad',keys:remoteKey('color-123','123'),text:'Pick a channel by number.',svg:osdPadPreview()},
-  {title:'Control center',keys:remoteKey('pad-down','Down'),text:'Running apps and audio output from the Dock.',svg:osdTasksPreview()}
+  {title:'Number pad',keys:remoteKey('color-123','123'),text:'',svg:osdPadPreview()},
+  {title:'Control center',keys:remoteKey('pad-down','Down'),text:'From the launcher.',svg:osdTasksPreview()}
  ];
 }
 function renderOverview(){
@@ -1596,7 +2483,7 @@ function renderOverview(){
  else{
   var mode=uiLauncherMode(d),what=mode==='vetro'?'the Vetro launcher':mode==='custom'?esc(customName(d.customApp)):'Samsung’s Home';
   home.push(uiRow('launcher','Launcher','The Home key opens '+what+'.',mode==='off'?chip('Samsung’s Home'):uiState(d,true)+(mode==='custom'?chip('Custom launcher'):''),
-   switchMarkup('data-ui-launcher',mode==='vetro',dockBusy||!d.installed,'Vetro launcher'),'launcher',mode==='custom'?'custom':'vetro'));
+   switchMarkup('data-ui-launcher',mode==='vetro',dockBusy||!d.installed,'Vetro launcher'),'launcher','settings'));
  }
  if(!t)rows.push(uiRow('tuner','Live TV','Vetro’s own tuner, guide included.',chip(tunerError?'Not available':'Reading…','partial')+(tunerError?'<p class="quick-callout">'+esc(uiErr(tunerError))+'</p>':''),'','tuner'));
  else{
@@ -1606,7 +2493,7 @@ function renderOverview(){
  }
  if(d){
   var cc=dockCards(d);
-  home.push(uiRow('tasks','Control center','Down on the apps row: up to '+(d.maxCards||3)+' cards'+(cc.length?' ('+cc.map(function(c){return cardInfo(c,d).name}).join(', ')+')':'')+'.',chip(cc.length?'On':'Off',cc.length?'on':'')+(cc.length&&uiLauncherMode(d)!=='vetro'?chip('Needs the Vetro launcher','partial'):''),switchMarkup('data-ui-tasks',cc.length>0,dockBusy||!d.installed,'Control center'),'launcher','cards'));
+  home.push(uiRow('tasks','Control center','Down on the apps row: up to '+(d.maxCards||4)+' cards'+(cc.length?' ('+cc.map(function(c){return esc(cardInfo(c,d).name)}).join(', ')+')':'')+'.',chip(cc.length?'On':'Off',cc.length?'on':'')+(cc.length&&uiLauncherMode(d)!=='vetro'?chip('Needs the Vetro launcher','partial'):''),switchMarkup('data-ui-tasks',cc.length>0,dockBusy||!d.installed,'Control center'),'launcher','cards'));
   rows.push(uiRow('volume','Volume bar','Vol and Mute show Vetro’s bar instead of Samsung’s.',chip(d.volumePill?'On':'Off',d.volumePill?'on':'')+(d.volumePill?uiNeedNotes('volume'):''),switchMarkup('data-ui-osd="volumePill"',!!d.volumePill,dockBusy||!d.installed,'Volume bar'),'osd'));
   rows.push(uiRow('pad','Number pad','123 opens Vetro’s pad instead of Samsung’s.',chip(d.numberPad?'On':'Off',d.numberPad?'on':'')+(d.numberPad?uiNeedNotes('pad'):''),switchMarkup('data-ui-osd="numberPad"',!!d.numberPad,dockBusy||!d.installed,'Number pad'),'osd'));
  }
@@ -1616,7 +2503,7 @@ function renderOverview(){
   '<li><strong>Their keys come through the Remapper’s interception</strong>, which Vetro UI turns on for you.</li>'+
   '<li><strong>Vetro UI comes first:</strong> shortcuts on the same key pause after you confirm.</li>'+
   '<li><strong>Live TV runs on its own.</strong></li></ul></section>';
- var key=d?[d.volumeEdge||'left',(d.entries||[]).length,dockCards(d).join('+'),!!d.noMotion,!!d.useSourceImages].join(','):'none';   // what the pictures show
+ var key=d?[d.volumeEdge||'left',(d.entries||[]).length,dockCards(d).join('+'),!!d.noMotion,!!d.nameLabels,!!d.useSourceImages].join(','):'none';   // what the pictures show
  // Two boxes: what the Home key opens (the launcher and its Control center), then live TV and the on-screen displays.
  var parts='<section class="quick-group" aria-label="Launcher and Control center">'+home.join('')+'</section><section class="quick-group" aria-label="Live TV, Volume bar and Number pad">'+rows.join('')+'</section>';
  if(uiShowKey===key&&box.firstChild&&$('uiParts')){paint($('uiParts'),parts);paint($('uiRel'),rel);return}
@@ -1650,8 +2537,8 @@ function osdConflictMarkup(name){
  return '<div class="inline-confirm" role="group" aria-label="Confirm shortcut conflict"><p><strong>'+(c.length===1?'One of your shortcuts uses':c.length+' of your shortcuts use')+' the same key.</strong> '+c.map(function(x){return 'Key '+esc(x.label)+' ('+esc(x.code)+') opens '+esc(ruleName(x.rule))}).join('; ')+'. While the '+part+' is on, Vetro UI’s keys come first and '+(c.length===1?'this shortcut does':'these shortcuts do')+' not run. '+(c.length===1?'It stays saved and works':'They stay saved and work')+' again when you turn the '+part+' off.</p><div class="row"><button data-osd-cancel>Cancel</button><button class="primary" data-osd-confirm="'+name+'">Turn on anyway</button></div></div>';
 }
 function osdToggle(name,on,confirmed){
- var label=(on?'Turn on the ':'Turn off the ')+(name==='volumePill'?'volume bar':'number pad');
- if(on&&!confirmed&&uiConflicts(uiRules||[],uiKeysOf(name==='volumePill'?'volume':'pad')).length){osdAsk=name;renderUi();if(uiTab!=='osd')showUiTab('osd');var q=document.querySelector('[data-osd-confirm]');if(q)q.focus();return}
+ var label=(on?'Turn on the ':'Turn off the ')+(name==='volumePill'?'volume bar':name==='receiverVolume'?'receiver volume':name==='bluetoothVolume'?'Bluetooth volume':name==='opticalVolume'?'optical volume':'number pad');
+ if(name!=='receiverVolume'&&name!=='bluetoothVolume'&&name!=='opticalVolume'&&on&&!confirmed&&uiConflicts(uiRules||[],uiKeysOf(name==='volumePill'?'volume':'pad')).length){osdAsk=name;renderUi();if(uiTab!=='osd')showUiTab('osd');var q=document.querySelector('[data-osd-confirm]');if(q)q.focus();return}
  osdAsk=null;
  return Promise.resolve(setDock(name,label,{on:!!on})).then(loadUiInput);
 }
@@ -1661,19 +2548,25 @@ function renderOsd(){
  if(!d){osdShowKey=null;box.innerHTML='<div class="panel"><p class="notice">'+esc(uiErr(dockError)||'Reading…')+'</p></div>';return}
  var mode=uiLauncherMode(d),st=uiInput&&uiInput.status,pref=st&&st.preference,anyOn=d.volumePill||d.numberPad;
  var host=mode==='vetro'?'<p class="notice">Drawn by the Vetro launcher.</p>':mode==='custom'?'<p class="notice">Drawn by Vetro while '+esc(customName(d.customApp))+' is the launcher.</p>':
-  '<div class="quick-callout"><p>Turn on a launcher to use these displays.</p><div class="quick-actions"><button data-ui-open="launcher" data-dock-open="vetro">Choose a launcher</button></div></div>';
+  '<div class="quick-callout"><p>Turn on a launcher to use these displays.</p><div class="quick-actions"><button data-ui-open="launcher" data-dock-open="settings">Choose a launcher</button></div></div>';
  var inter=!uiInput?'<p class="notice">'+(uiInputError?'The remote interception could not be read ('+esc(uiInputError)+'). Open this page again to retry.':'Reading the remote interception…')+'</p>':pref&&pref.enabled?'<p class="notice">Remote interception on'+(uiInterception&&uiInterception.auto?', turned on by Vetro UI':'')+(st.policy&&st.policy.connected?'':' (connecting)')+'. Their keys are locked in the Remapper.</p>':
   '<div class="quick-callout"><p>The remote interception is off'+(anyOn?', so Vol and 123 still go to Samsung':'')+'. It turns on when you switch one of these on'+(uiInterception&&uiInterception.problem?'; last try: '+esc(uiInterception.problem):'')+'.</p><div class="quick-actions"><button data-ui-remote>Open the Remapper</button></div></div>';
  var needs='<section class="quick-group" aria-labelledby="osdNeedsTitle"><h2 class="section-title" id="osdNeedsTitle">${sectionIcon('access')}What they need</h2>'+host+inter+'</section>';
  var edge=d.volumeEdge||'left';
- var vol='<div class="quick-item" data-quick-item="volume-pill"><div><h3>Volume bar</h3><p>Vol and Mute show Vetro’s bar instead of Samsung’s. With a receiver on HDMI, a soundbar on optical or Bluetooth headphones, Vol goes to Samsung and its bar shows.</p><div class="quick-state">'+chip(d.volumePill?'On':'Off',d.volumePill?'on':'')+(d.volumePill?uiNeedNotes('volume'):'')+'</div><label class="quick-edge">Position <select data-osd-edge aria-label="Volume bar position"'+(dockBusy||!d.installed?' disabled':'')+'>'+['left','right','top','bottom','hidden'].map(function(e){return '<option value="'+e+'"'+(edge===e?' selected':'')+'>'+e.charAt(0).toUpperCase()+e.slice(1)+'</option>'}).join('')+'</select></label>'+audioOutputMarkup(d)+'</div>'+switchMarkup('data-osd="volumePill"',!!d.volumePill,dockBusy||!d.installed,'Volume bar')+osdConflictMarkup('volumePill')+'</div>';
+ var vol='<div class="quick-item" data-quick-item="volume-pill"><div><h3>Volume bar</h3><p>Vol and Mute show Vetro’s bar instead of Samsung’s. Samsung handles Vol and Mute for HDMI receivers, optical soundbars and Bluetooth headphones.</p><div class="quick-state">'+chip(d.volumePill?'On':'Off',d.volumePill?'on':'')+(d.volumePill?uiNeedNotes('volume'):'')+'</div><label class="quick-edge">Position <select data-osd-edge aria-label="Volume bar position"'+(dockBusy||!d.installed?' disabled':'')+'>'+['left','right','top','bottom','hidden'].map(function(e){return '<option value="'+e+'"'+(edge===e?' selected':'')+'>'+e.charAt(0).toUpperCase()+e.slice(1)+'</option>'}).join('')+'</select></label>'+audioOutputMarkup(d)+'</div>'+switchMarkup('data-osd="volumePill"',!!d.volumePill,dockBusy||!d.installed,'Volume bar')+osdConflictMarkup('volumePill')+'</div>';
+ var rv=d.receiverVolume===true,rvLive=d.receiverVolumeActive===true;
+ var recv='<div class="quick-item" data-quick-item="receiver-volume"><div><h3>Receiver volume <span class="state-chip partial">Experimental</span></h3><p>Show the level of an HDMI ARC or eARC receiver when you press Vol or Mute on the TV remote. Samsung still handles the keys. This switch does not enable Anynet+ (HDMI-CEC). Vetro needs a confirmed level and mute state, so Samsung’s bar may appear first or stay on its own. Use the receiver alone with Voice Guide off.</p><div class="quick-state">'+chip(rv?'On':'Off',rv?'on':'')+(rv&&!rvLive?chip('Waits for the Volume bar','partial'):'')+'</div>'+(rv&&!rvLive?'<p class="notice">It starts working once the Volume bar is on and its position is not Hidden.</p>':'')+'</div>'+switchMarkup('data-osd="receiverVolume"',rv,dockBusy||!d.installed,'Receiver volume')+'</div>';
+ var bv=d.bluetoothVolume===true,bvLive=d.bluetoothVolumeActive===true;
+ var bt='<div class="quick-item" data-quick-item="bluetooth-volume"><div><h3>Bluetooth volume <span class="state-chip partial">Experimental</span></h3><p>Press Vol on the TV remote to see the level reported for one Bluetooth speaker or pair of headphones. Requires absolute volume and Voice Guide off. Samsung still handles Vol and Mute. Samsung’s bar may appear first or stay on screen.</p><div class="quick-state">'+chip(bv?'On':'Off',bv?'on':'')+(bv&&!bvLive?chip('Waits for the Volume bar','partial'):'')+'</div>'+(bv&&!bvLive?'<p class="notice">It starts working once the Volume bar is on and its position is not Hidden.</p>':'')+'</div>'+switchMarkup('data-osd="bluetoothVolume"',bv,dockBusy||!d.installed,'Bluetooth volume')+'</div>';
+ var ov=d.opticalVolume===true,ovLive=d.opticalVolumeActive===true;
+ var opt='<div class="quick-item" data-quick-item="optical-volume"><div><h3>Optical volume <span class="state-chip partial">Experimental</span></h3><p>Use Vol + or Vol − with Optical as the only output and Voice Guide off. With compatible OneControl soundbars, Vetro can show the TV’s reported level. For infrared commands it detects, Vetro shows only + or −. Samsung handles the keys and mute. Its bar may appear first or remain when data is missing.</p><div class="quick-state">'+chip(ov?'On':'Off',ov?'on':'')+(ov&&!ovLive?chip('Waits for the Volume bar','partial'):'')+'</div>'+(ov&&!ovLive?'<p class="notice">It starts working once the Volume bar is on and its position is not Hidden.</p>':'')+'</div>'+switchMarkup('data-osd="opticalVolume"',ov,dockBusy||!d.installed,'Optical volume')+'</div>';
  var pad='<div class="quick-item" data-quick-item="number-pad"><div><h3>Number pad</h3><p>123 opens Vetro’s pad instead of Samsung’s.</p><div class="quick-state">'+chip(d.numberPad?'On':'Off',d.numberPad?'on':'')+(d.numberPad?uiNeedNotes('pad'):'')+'</div></div>'+switchMarkup('data-osd="numberPad"',!!d.numberPad,dockBusy||!d.installed,'Number pad')+osdConflictMarkup('numberPad')+'</div>';
  // The preview beside the switches, as on the other tabs; drawn again only when the bar moves to another edge.
- if(osdShowKey===edge&&box.firstChild&&$('osdParts')){paint($('osdParts'),vol+pad);paint($('osdNeeds'),needs);return}
+ if(osdShowKey===edge&&box.firstChild&&$('osdParts')){paint($('osdParts'),vol+recv+bt+opt+pad);paint($('osdNeeds'),needs);return}
  osdShowKey=edge;
  var slides=[{title:'Volume bar',keys:remoteKey('rocker-vol-up','Vol +')+remoteKey('rocker-vol-down','Vol −')+remoteKey('rocker-vol-press','Mute: press VOL'),text:edgeText(edge),svg:osdVolumePreview(edge,35)},
-  {title:'Number pad',keys:remoteKey('color-123','123'),text:'One row at the bottom.',svg:osdPadPreview()}];
- box.innerHTML='<div class="dock-layout ui-osd"><div class="dock-left panel"><h3>Preview</h3><p class="section-note">The bar follows the position you choose.</p>'+showreel('osd',slides,'The on-screen displays')+'</div><div class="quick-group" id="osdParts">'+vol+pad+'</div><div id="osdNeeds">'+needs+'</div></div>';
+  {title:'Number pad',keys:remoteKey('color-123','123'),text:'',svg:osdPadPreview()}];
+ box.innerHTML='<div class="dock-layout ui-osd"><div class="dock-left panel"><h3>Preview</h3>'+showreel('osd',slides,'The on-screen displays')+'</div><div class="quick-group" id="osdParts">'+vol+recv+bt+opt+pad+'</div><div id="osdNeeds">'+needs+'</div></div>';
 }
 var pluginData=null,pluginError=null,pluginBusy=false;
 var pluginView=null;
@@ -1701,7 +2594,7 @@ function showPluginTab(id,quiet){
  if(!quiet)renderPluginTabs();
 }
 // Arrow keys, Home and End move between tabs of any tablist (activation follows focus).
-document.addEventListener('keydown',function(e){var t=e.target;if(!t||!t.getAttribute||t.getAttribute('role')!=='tab')return;var list=t.parentNode,tabs=[].slice.call(list.querySelectorAll('[role=tab]')),i=tabs.indexOf(t),n=e.key==='ArrowRight'?i+1:e.key==='ArrowLeft'?i-1:e.key==='Home'?0:e.key==='End'?tabs.length-1:null;if(n===null||i<0||!tabs.length)return;e.preventDefault();var next=tabs[(n+tabs.length)%tabs.length];next.focus();next.click()});
+document.addEventListener('keydown',function(e){var t=e.target;if(!t||!t.getAttribute||t.getAttribute('role')!=='tab')return;var list=t.parentNode,tabs=[].slice.call(list.querySelectorAll('[role=tab]')),i=tabs.indexOf(t),n=e.key==='ArrowRight'?i+1:e.key==='ArrowLeft'?i-1:e.key==='Home'?0:e.key==='End'?tabs.length-1:null;if(n===null||i<0||!tabs.length)return;e.preventDefault();var next=tabs[(n+tabs.length)%tabs.length];next.focus();next.click();revealTab(next)});
 var pluginSig='',registryChecked=false;
 function loadPlugins(force){var changed=true;return api('/plugins').then(function(d){if(!d||!Array.isArray(d.plugins))throw Error('The Shard list is unavailable');var sig=JSON.stringify(d);changed=sig!==pluginSig||pluginError!==null;pluginSig=sig;pluginData=d;pluginError=null;var launcher=(d.bundled||[]).concat(d.plugins).filter(function(p){return p.id==='launcher'})[0];if(launcher&&launcher.detail&&typeof launcher.detail.enabled==='boolean')launcherEnabled=launcher.detail.enabled;if(changed){renderQuick();renderPluginTabs();noticeDots()}}).catch(function(e){changed=pluginError!==e.message;pluginError=e.message}).finally(function(){if(changed||force)renderPlugins()})}
 var PLUGIN_WARNING='Plugins are written by third parties, not by the author of Vetro. A plugin runs on your TV with the same access as Vetro itself, and the author takes no responsibility for what any plugin does or for any damage, loss or malfunction that follows. Plugins in the public list are only spot-checked: that is not an audit and does not guarantee that a plugin works, is safe or stays unchanged. A plugin is not sandboxed: whatever permissions it lists, its code runs inside Vetro and can do anything Vetro can, including running commands as root. Permissions are labels that tell you what it says it needs, not limits. A signature from the plugin list shows that the file is the one the list published, not that the code is safe. Install only plugins you trust.';
@@ -1737,7 +2630,7 @@ function renderPlugins(){
   return '<div class="quick-item" data-quick-item="plugin-'+esc(p.id)+'"><div><h3>'+esc(p.name)+' <small>'+esc(p.version||'—')+'</small></h3>'+(p.description?'<p>'+esc(p.description)+'</p>':'')+'<div class="quick-state">'+pluginChip(p)+'<span class="chip">'+esc(trustName(p.trust))+'</span>'+conflict+'</div>'+shardMeta(p.author,p.permissions)+interceptNote(p.intercepts,p.interceptConflicts)+cardNote(p.controlCenter)+err+(acts?'<div class="shard-row-actions">'+acts+'</div>':'')+'</div>'+sw+'</div>';
  }).join('');
  var n=d.plugins.length;
- var installed='<section class="panel" aria-labelledby="pluginInstalledTitle"><div class="shard-card-head"><h2 id="pluginInstalledTitle">Installed'+(n?' <span class="chip">'+n+'</span>':'')+'</h2></div>'+pluginNoteMarkup('installed')+(n?'<div class="shard-list">'+rows+'</div>':'<p class="section-note">None yet. Install one from the catalog; it starts switched off.</p>')+'</section>';
+ var installed='<section class="panel" aria-labelledby="pluginInstalledTitle"><div class="shard-card-head"><h2 id="pluginInstalledTitle">Installed'+(n?' <span class="chip">'+n+'</span>':'')+'</h2></div>'+pluginNoteMarkup('installed')+(n?'<p class="section-note" data-shard-memory>Each Shard that is on uses some of the TV’s memory, more with a Control center card. Keep on only the ones you use.</p>':'')+(n?'<div class="shard-list">'+rows+'</div>':'<p class="section-note">None yet. Install one from the catalog; it starts switched off.</p>')+'</section>';
  replaceControls(box,stale+safe+installed+pluginAddPanel(d),['data-plugin-switch','data-plugin-remove','data-registry-install','data-registry-refresh','data-plugin-developer','data-plugin-file','data-plugin-retry','data-plugin-resume','data-shard-more']);
 }
 var registryData=null,registryError=null,registryLoading=false,pluginNote=null,pluginNoteAt='catalog',pluginNoteOk=null,shardMoreOpen=false;
@@ -1764,7 +2657,7 @@ function pluginAddPanel(d){
    return '<div class="quick-item"><div><h3>'+esc(e.name)+' <small>'+esc(e.version)+'</small></h3>'+(e.description?'<p>'+esc(e.description)+'</p>':'')+shardMeta(e.author,e.permissions,more)+'</div><div class="shard-control">'+ctrl+'</div></div>';
   }).join('')+'</div>':'<p class="section-note">The catalog has no Shards yet.</p>');
  var catalog='<section class="panel" aria-labelledby="pluginCatalogTitle"><div class="shard-card-head"><h2 id="pluginCatalogTitle">Catalog</h2>'+(ready?'<button type="button" class="text-button" data-registry-refresh>Refresh</button>':'')+'</div>'+body+'</section>';
- var more='<details class="shard-more"'+(shardMoreOpen?' open':'')+'><summary data-shard-more>Install from a file or develop a Shard</summary><div class="panel">'+pluginNoteMarkup('file')+'<div class="quick-item"><div><h3>Developer mode</h3><p>Lets you install Shards the catalog has not signed; their code can do anything Vetro can, including running commands as root.'+(d.developerAllowed===false?' Not available in this package: it has no sign-in.':'')+'</p></div>'+switchMarkup('data-plugin-developer',d.developer,pluginBusy||d.developerAllowed===false,'Developer mode')+'</div><label class="file-pick">Shard file (.vplugin) <input type="file" accept=".vplugin,.json" data-plugin-file'+(!d.developer?' disabled':'')+'></label>'+(!d.developer?'<p class="section-note">Turn on Developer mode to choose a file.</p>':'')+'<p class="section-note">To write and package your own Shard, read the <a href="https://github.com/andrearicci93/vetro/blob/main/app/docs/plugins.md" target="_blank" rel="noopener noreferrer">Guide ↗</a>.</p></div></details>';
+ var more='<details class="shard-more"'+(shardMoreOpen?' open':'')+'><summary data-shard-more>Install from a file or develop a Shard</summary><div class="panel">'+pluginNoteMarkup('file')+'<div class="quick-item"><div><h3>Developer mode</h3><p>Lets you install Shards the catalog has not signed; their code can do anything Vetro can, including running commands as root.'+(d.developerAllowed===false?' Not available in this package: it has no sign-in.':'')+'</p></div>'+switchMarkup('data-plugin-developer',d.developer,pluginBusy||d.developerAllowed===false,'Developer mode')+'</div><div class="quick-actions"><label class="file-pick file-button"><input type="file" data-plugin-file'+(!d.developer?' disabled':'')+'><span>Choose a Shard file</span></label></div>'+(!d.developer?'<p class="section-note">Turn on Developer mode to choose a file.</p>':'')+'<p class="section-note">To write and package your own Shard, read the <a href="https://github.com/andrearicci93/vetro/blob/main/app/docs/plugins.md" target="_blank" rel="noopener noreferrer">Guide ↗</a>.</p></div></details>';
  return catalog+more;
 }
 function confirmPlugin(what){return confirm(what+' Third-party code, not audited. Install it only if you trust its author. Continue?')}
@@ -1773,7 +2666,7 @@ function installBundle(text,sha,label,opts){
  var enableUrl=opts.rerun?'/plugins/'+encodeURIComponent(opts.rerun)+'/enable':null;
  return runUiOperation('plugin-install',label,'Vetro Shards',null,function(mark){
   return (opts.rerun?api('/plugins/'+encodeURIComponent(opts.rerun)+'/disable',{}):Promise.resolve()).then(function(){
-   return fetch('/plugins/install',{method:'POST',headers:sigHeader,body:text}).then(function(r){return r.json().then(function(d){if(!r.ok||d.ok===false)throw Error(d.error||'Install failed');if(d.plugin&&d.plugin.state==='invalid')throw Error('Installed, but not valid: '+d.plugin.lastError);return d})});
+   return fetch('/plugins/install',{method:'POST',credentials:'same-origin',headers:sigHeader,body:text}).then(function(r){return r.json().then(function(d){if(!r.ok||d.ok===false)throw Error(d.error||'Install failed');if(d.plugin&&d.plugin.state==='invalid')throw Error('Installed, but not valid: '+d.plugin.lastError);return d})});
   }).then(function(d){
    var same=function(a,b){return JSON.stringify((a||[]).slice().sort())===JSON.stringify((b||[]).slice().sort())};
    var msg=label+' done. SHA-256 '+d.sha256.slice(0,16)+'…';
@@ -1806,7 +2699,7 @@ function setPlugin(id,on,label){
 }
 $('plugins').onchange=function(e){var x=e.target;
  if(x.dataset&&x.dataset.pluginDeveloper!=null){if(pluginBusy)return;pluginNoteAt='file';if(x.checked&&!confirm('Developer mode lets you install Shards the catalog has not signed. Their code can do anything Vetro can, including running commands as root. Turn it on?')){x.checked=false;return}pluginBusy=true;renderPlugins();api('/plugins/developer',{on:x.checked}).then(function(){pluginBusy=false;return loadPlugins(true)}).catch(function(err){pluginBusy=false;pluginNote=err.message;loadPlugins(true)});return}
- if(x.dataset&&x.dataset.pluginFile!=null){var f=x.files&&x.files[0];if(!f)return;x.value='';pluginNoteAt='file';if(f.size>528384){pluginNote=f.name+' is larger than 512 KB, so it is not a Shard file.';return renderPlugins()}var rd=new FileReader();rd.onload=function(){var fm={};try{fm=JSON.parse(String(rd.result)).manifest||{}}catch(x){}if(confirmPlugin('Install '+f.name+' from an unsigned file. The author’s identity is unverified.'+interceptWords(fm.intercepts)+cardWords(fm.controlCenter)))installBundle(String(rd.result),'','Install '+f.name)};rd.onerror=function(){pluginNote='Could not read '+f.name+'.';renderPlugins()};rd.readAsText(f);return}
+ if(x.dataset&&x.dataset.pluginFile!=null){var f=x.files&&x.files[0];if(!f)return;x.value='';pluginNoteAt='file';if(!/\\.(vplugin|json)$/i.test(f.name||'')){pluginNote=f.name+' is not a Shard file: choose a .vplugin file.';return renderPlugins()}if(f.size>528384){pluginNote=f.name+' is larger than 512 KB, so it is not a Shard file.';return renderPlugins()}var rd=new FileReader();rd.onload=function(){var fm={};try{fm=JSON.parse(String(rd.result)).manifest||{}}catch(x){}if(confirmPlugin('Install '+f.name+' from an unsigned file. The author’s identity is unverified.'+interceptWords(fm.intercepts)+cardWords(fm.controlCenter)))installBundle(String(rd.result),'','Install '+f.name)};rd.onerror=function(){pluginNote='Could not read '+f.name+'.';renderPlugins()};rd.readAsText(f);return}
  if(!x.dataset||x.dataset.pluginSwitch==null)return;var p=(pluginData.plugins||[]).filter(function(q){return q.id===x.dataset.pluginSwitch})[0];setPlugin(x.dataset.pluginSwitch,x.checked,(x.checked?'Turn on ':'Turn off ')+(p?p.name:x.dataset.pluginSwitch));};
 $('pluginTabs').onclick=function(e){var b=e.target.closest&&e.target.closest('[data-plugin-tab]');if(b)showPluginTab(b.dataset.pluginTab)};
 $('plugins').onclick=function(e){var t=e.target,ds=t.dataset||{};
@@ -1818,32 +2711,267 @@ $('plugins').onclick=function(e){var t=e.target,ds=t.dataset||{};
  if(e.target.dataset&&e.target.dataset.pluginResume!=null){if(pluginBusy)return;pluginBusy=true;renderPlugins();api('/plugins/resume',{}).then(function(){pluginBusy=false;return loadPlugins(true)}).catch(function(err){pluginBusy=false;pluginError=err.message;renderPlugins()})}};
 setInterval(function(){var a=document.activeElement;if(currentPanel==='plugins'&&!document.hidden&&!pluginBusy&&!(a&&a.dataset&&a.dataset.pluginFile!=null))loadPlugins()},5000);
 $('dock').onchange=function(e){var x=e.target;if(!x.dataset)return;
+ if(x.dataset.picture!=null){var tf=x.files&&x.files[0];x.value='';return uploadPicture(x.dataset.picture,tf)}
+ if(x.dataset.tileActionType!=null){tileFormRead();return renderTiles()}
+ if(x.dataset.libraryPack!=null){iconLibPack=x.value;return renderTiles()}
+ if(x.dataset.packChoice!=null){packPick=x.value;if(packPlan){packPlanBuild()}return renderTiles()}
+ if(x.dataset.packItem!=null){var pi=packPlan&&packPlan.items[+x.dataset.packItem];if(pi)pi.on=!!x.checked;return renderTiles()}
  if(x.dataset.quickToggle!=null)return $('quick').onchange(e);
- if(x.dataset.customApp!=null){customChoice=x.value;customConfirm=false;renderCustom();return}
- if(x.dataset.customSwitch!=null){if(x.checked){x.checked=false;customConfirm=true;renderCustom();var c=document.querySelector('[data-custom-confirm]');if(c)c.focus();return}return setDock('disableCustom','Turn off the custom launcher')}
+ if(x.dataset.customApp!=null){customChoice=x.value;customConfirm=false;launcherSwitchAsk=null;renderSettings();return}
+ if(x.dataset.appVisible!=null){var vk=x.dataset.appVisible,hk=(Array.isArray((dockData||{}).allAppsHidden)?dockData.allAppsHidden:[]).map(function(e){return e.key}).filter(function(k){return k&&k!==vk});if(!x.checked)hk.push(vk);
+  var vn=rowName(vk,rowTileInfo(dockData));return setDock('allAppsHidden',(x.checked?'Show ':'Hide ')+vn+(x.checked?' in All apps':' from All apps'),{keys:hk})}
  if(x.dataset.dockFix!=null)return setDock('fixTizenTube',x.checked?'Turn on Fix TizenTube':'Turn off Fix TizenTube',{on:!!x.checked});
  if(x.dataset.dockCard!=null){var card=x.dataset.dockCard,name=cardInfo(card).name;return setDock('cards',(x.checked?'Turn on the ':'Turn off the ')+name+' card',{cards:cardsWith(dockData||{},card,!!x.checked)})}
  if(x.dataset.dockStore!=null)return setDock('appStore',x.checked?'Use TV-Store in All apps':'Use Samsung’s store in All apps',{store:x.checked?'tvstore':'samsung'});
+ if(x.dataset.dockClockOn!=null)return setDock('clock',x.checked?'Turn on the clock':'Turn off the clock',{clock:x.checked?clockDefault():'off'});
+ if(x.dataset.dockCardsHint!=null)return setDock('controlCenterHint',x.checked?'Show the Control center name':'Hide the Control center name',{on:!!x.checked});
+ if(x.dataset.dockSourcesPage!=null)return setDock('sourcesPage',x.checked?'Turn on the Sources page':'Turn off the Sources page',{on:!!x.checked});
+ if(x.dataset.dockNames!=null)return setDock('nameLabels',x.checked?'Show the name of the selected tile':'Hide the name of the selected tile',{on:!!x.checked});
  if(x.dataset.dockStill!=null)return setDock('noMotion',x.checked?'Turn on Reduce motion':'Turn off Reduce motion',{on:!!x.checked});
- if(x.dataset.dockSourceOption!=null)return setDock(x.dataset.dockSourceOption,(x.checked?'Turn on ':'Turn off ')+(x.dataset.dockSourceOption==='showHomeSources'?'HDMI sources on Home':'HDMI source images'),{on:!!x.checked});
- if(x.dataset.dockSwitch==null)return;
- if(x.checked){x.checked=false;dockConfirm=true;renderDock();var c=document.querySelector('[data-dock-confirm]');if(c)c.focus();return}
- return setDock('disable','Turn off the launcher');
+ if(x.dataset.dockWake!=null)return setDock('showOnWake',x.checked?'Turn on Open at wake':'Turn off Open at wake',{on:!!x.checked});
+ if(x.dataset.customApi!=null)return setDock('customApi',(x.checked?'Let ':'Stop ')+customName(dockData&&dockData.customApp)+(x.checked?' control Vetro':' controlling Vetro'),{on:!!x.checked});
+ if(x.dataset.dockIdleHome!=null)return setDock('closeIdleHome',x.checked?'Turn on Close idle Samsung Home':'Turn off Close idle Samsung Home',{on:!!x.checked});
+ if(x.dataset.dockSourceOption!=null)return setDock(x.dataset.dockSourceOption,(x.checked?'Turn on ':'Turn off ')+({useSourceImages:'Samsung’s pictures for HDMI tiles',connectedSourcesOnly:'Only connected inputs',hideTvSource:'Hide TV'}[x.dataset.dockSourceOption]),{on:!!x.checked});
 };
+// The search boxes of All apps and Add tile hide the items that do not match; the lists are not drawn again.
+$('dock').oninput=function(e){var x=e.target;if(!x.dataset)return;
+ if(x.dataset.lookName!=null){lookEdit={key:rowSel,value:x.value};return}
+ if(x.dataset.filterList==null)return;var q=x.value.trim().toLowerCase(),box=x.closest&&x.closest('[role="tabpanel"]');
+ if(x.dataset.filterList==='add')addQuery=q;else appsQuery=q;
+ if(box&&box.querySelectorAll)Array.prototype.forEach.call(box.querySelectorAll('.ap-item'),function(n){n.hidden=!listHit(n.getAttribute('data-name')||'',q)});
+};
+// A move in the row's draft: what changed is said in the status line, and the focus goes back to the control that moved it.
+function focusRow(focus){
+ var target=focus&&document.querySelector(focus);
+ if(!target||target.disabled)target=document.querySelector('.rs-tile.is-sel')||document.querySelector('[data-row-add-open]');
+ if(target)target.focus({preventScroll:true});
+}
+function setRowDraft(keys,say,focus){
+ rowDraft=JSON.stringify(keys)===JSON.stringify(rowSaved(dockData))?null:keys;
+ renderTiles();focusRow(focus);$('rowAnnouncement').textContent=say;
+}
+function moveTile(key,to,focus){
+ var keys=rowNow(dockData);
+ if(!rowCanMove()||keys.indexOf(key)<0||!keys[to]||keys[to]===key)return;
+ rowSel=key;rowAdd=null;
+ setRowDraft(rowReorder(keys,key,to),rowName(key,rowTileInfo(dockData))+' moved to position '+(to+1)+'.',focus);
+}
+// The row's strip: drag a tile to another place. A mouse or a pen drags after a few pixels; a finger holds the tile first (0.28 s),
+// so a swipe still scrolls the strip on a phone.
+var rowDrag=null,rowDragSkip=0;
+function rowReorder(keys,from,to){var out=keys.slice(),i=out.indexOf(from);if(i<0)return out;out.splice(i,1);out.splice(Math.max(0,Math.min(to,out.length)),0,from);return out}
+function rowCanMove(){return !!dockData&&homeMode(dockData)==='vetro'&&!dockBusy&&!tileBusy&&!tileEdit&&rowNow(dockData).length>1}
+function rowDragMarks(st){if(st.row)[].slice.call(st.row.querySelectorAll('li')).forEach(function(li){li.classList.remove('drop-before');li.classList.remove('drop-after')})}
+// Where the tile would go: before the first other tile whose middle is right of the pointer. The strip scrolls near its ends.
+function rowDragOver(st,x){
+ if(st.bar){var r=st.bar.getBoundingClientRect();if(x<r.left+40)st.bar.scrollLeft-=12;else if(x>r.right-40)st.bar.scrollLeft+=12}
+ var others=[].slice.call(st.row.querySelectorAll('[data-row-select]')).filter(function(b){return b!==st.el}),to=others.length,k;
+ for(k=0;k<others.length;k++){var q=others[k].getBoundingClientRect();if(x<q.left+q.width/2){to=k;break}}
+ rowDragMarks(st);
+ if(others.length)others[Math.min(to,others.length-1)].parentNode.classList.add(to<others.length?'drop-before':'drop-after');
+ st.to=to;
+}
+function rowDragStart(st){st.on=true;st.el.classList.add('is-dragging')}
+function rowDragMove(st,x){st.el.style.transform='translateX('+Math.round(x-st.x)+'px)';rowDragOver(st,x)}   // along the strip only: it scrolls, and clips what leaves it
+function rowDragEnd(st,drop){
+ rowDrag=null;clearTimeout(st.timer);rowDragMarks(st);
+ if(st.el){st.el.classList.remove('is-dragging');st.el.classList.remove('is-grabbed');st.el.style.transform=''}
+ if(!st.on||st.to==null)return;
+ rowDragSkip=Date.now()+400;   // the click that follows a drag does not select
+ if(drop)moveTile(st.key,st.to);
+}
+(function(box){
+ if(!box||!box.addEventListener||!document.addEventListener)return;
+ function tileAt(e){var t=e.target;return t&&t.closest?t.closest('.rs-tile[data-row-select]'):null}
+ function begin(e,x,y){var b=tileAt(e);if(!b||!rowCanMove())return null;return {el:b,key:b.getAttribute('data-row-select'),x:x,y:y,row:b.closest('.rs-row'),bar:b.closest('.rs-bar'),on:false,to:null,timer:0}}
+ box.addEventListener('pointerdown',function(e){if(e.pointerType==='touch'||e.button!==0)return;var st=begin(e,e.clientX,e.clientY);if(st){st.id=e.pointerId;rowDrag=st}});
+ document.addEventListener('pointermove',function(e){var st=rowDrag;if(!st||st.touch||st.id!==e.pointerId)return;if(!st.on){if(Math.abs(e.clientX-st.x)+Math.abs(e.clientY-st.y)<6)return;rowDragStart(st)}rowDragMove(st,e.clientX)});
+ document.addEventListener('pointerup',function(e){var st=rowDrag;if(st&&!st.touch&&st.id===e.pointerId)rowDragEnd(st,true)});
+ document.addEventListener('pointercancel',function(e){var st=rowDrag;if(st&&!st.touch&&st.id===e.pointerId)rowDragEnd(st,false)});
+ box.addEventListener('touchstart',function(e){if(e.touches.length!==1)return;var t=e.touches[0],st=begin(e,t.clientX,t.clientY);if(!st)return;st.touch=true;rowDrag=st;
+  st.timer=setTimeout(function(){if(rowDrag!==st)return;rowDragStart(st);st.el.classList.add('is-grabbed');try{if(navigator.vibrate)navigator.vibrate(15)}catch(err){}},280)},{passive:true});
+ box.addEventListener('touchmove',function(e){var st=rowDrag;if(!st||!st.touch)return;var t=e.touches[0];
+  if(!st.on){if(Math.abs(t.clientX-st.x)>10||Math.abs(t.clientY-st.y)>10){clearTimeout(st.timer);rowDrag=null}return}
+  e.preventDefault();rowDragMove(st,t.clientX)},{passive:false});
+ box.addEventListener('touchend',function(){var st=rowDrag;if(st&&st.touch)rowDragEnd(st,true)});
+ box.addEventListener('touchcancel',function(){var st=rowDrag;if(st&&st.touch)rowDragEnd(st,false)});
+ box.addEventListener('contextmenu',function(e){if(tileAt(e))e.preventDefault()});
+})($('dock'));
 $('dock').onclick=function(e){var b=e.target.closest?e.target.closest('button'):null;if(!b)return;var ds=b.dataset;
- if(ds.dockTab!=null)return showDockTab(ds.dockTab);
+ if(ds.dockTab!=null){showDockTab(ds.dockTab);if(!(b.getAttribute&&b.getAttribute('role')==='tab'))focusTab($('dtab-'+dockTab));return}
+ if(ds.tileNew!=null){tileEdit={id:null,label:'',actions:[{type:'key',key:''}]};tileAsk=null;tileNote=null;renderTiles();var tn=document.querySelector('[data-tile-name]');if(tn)tn.focus();return}
+ if(ds.tileEdit!=null){var te=(dockData&&dockData.tiles||[]).filter(function(t){return t.id===ds.tileEdit})[0];if(!te)return;tileEdit={id:te.id,label:te.label,actions:te.actions.map(function(a){return Object.assign({},a)})};tileAsk=null;tileNote=null;renderTiles();var tf=document.querySelector('[data-tile-name]');if(tf)tf.focus();return}
+ if(ds.tileEditCancel!=null){tileEdit=null;tileNote=null;return renderTiles()}
+ if(ds.rowSelect!=null){if(Date.now()<rowDragSkip)return;rowSel=ds.rowSelect;rowAdd=null;tileAsk=null;tileNote=null;if(iconLibFor&&iconLibFor!==rowSel)iconLibFor=null;renderTiles();var ps=document.querySelector('[data-row-select="'+rowSel+'"]');if(ps)ps.focus();return}
+ if(ds.rowSelectClose!=null){var was=rowSel;rowSel=null;iconLibFor=null;renderTiles();var pc=was&&document.querySelector('[data-row-select="'+was+'"]');if(pc)pc.focus();return}
+ if(ds.rowAddOpen!=null){rowAdd=rowAdd?null:'apps';tileNote=null;renderTiles();var pa=document.querySelector(rowAdd?'[data-row-add-kind="apps"]':'[data-row-add-open]');if(pa)pa.focus();return}
+ if(ds.rowAddKind!=null){rowAdd=ds.rowAddKind;renderTiles();var pk2=document.querySelector('[data-row-add-kind="'+rowAdd+'"]');if(pk2)pk2.focus();return}
+ if(ds.rowAddClose!=null){rowAdd=null;renderTiles();var po=document.querySelector('[data-row-add-open]');if(po)po.focus();return}
+ if(ds.rowStep!=null)return moveTile(rowSel,rowNow(dockData).indexOf(rowSel)+Number(ds.rowStep),'[data-row-step="'+ds.rowStep+'"]');
+ if(ds.rowOut!=null||ds.rowAdd!=null){
+  var rk=rowNow(dockData).slice(),ri=rk.indexOf(rowSel),rn=rowName(ds.rowAdd||rowSel,rowTileInfo(dockData));
+  if(ds.rowOut!=null&&ri>=0&&rk.length>1){rk.splice(ri,1);rowSel=rk[Math.min(ri,rk.length-1)];return setRowDraft(rk,rn+' removed from the row.')}
+  if(ds.rowAdd!=null&&rk.indexOf(ds.rowAdd)<0&&rk.length<MAX_ROW_TILES){rk.push(ds.rowAdd);rowSel=ds.rowAdd;return setRowDraft(rk,rn+' added at the end of the row.','[data-row-add-kind="'+(rowAdd||'apps')+'"]')}
+  return}
+ if(ds.rowCancel!=null)return setRowDraft(rowSaved(dockData),'Row changes canceled.');
+ if(ds.rowSave!=null){if(!rowDraft||dockBusy)return;focusRow();return setDock('row','Save the launcher row',{row:rowDraft})}
+ if(ds.appsFilter!=null){appsFilter=ds.appsFilter;renderTiles();var af=document.querySelector('[data-apps-filter="'+appsFilter+'"]');if(af)af.focus();return}
+ if(ds.homeChoice!=null){var hc=ds.homeChoice,cur=dockData?homeMode(dockData):'samsung';homePick=hc===cur?null:hc;customConfirm=false;launcherSwitchAsk=hc==='vetro'&&cur==='custom'?'vetro':null;renderSettings();var hf=document.querySelector('[data-dock-confirm],[data-launcher-switch-confirm],[data-custom-app],[data-home-samsung]');if(!hf||!homePick)hf=document.querySelector('[data-home-choice="'+hc+'"]');if(hf)hf.focus();return}
+ if(ds.homeCancel!=null){homePick=null;customConfirm=false;launcherSwitchAsk=null;renderSettings();var hb=document.querySelector('.home-choice [aria-pressed="true"]');if(hb)hb.focus();return}
+ if(ds.homeCustomGo!=null){if(!customChosen)return;if(dockData&&homeMode(dockData)==='vetro')launcherSwitchAsk='custom';else customConfirm=true;renderSettings();var hg=document.querySelector('[data-launcher-switch-confirm],[data-custom-confirm]');if(hg)hg.focus();return}
+ if(ds.homeSamsung!=null){homePick=null;return setDock(dockData&&homeMode(dockData)==='custom'?'disableCustom':'disable',dockData&&homeMode(dockData)==='custom'?'Turn off the custom launcher':'Turn off the launcher')}
+ if(ds.tileActionAdd!=null){tileFormRead();tileEdit.actions.push({type:'mqtt',topic:'',payload:''});return renderTiles()}
+ if(ds.tileActionRemove!=null){tileFormRead();tileEdit.actions.splice(+ds.tileActionRemove,1);return renderTiles()}
+ if(ds.tileSave!=null)return saveTileForm();
+ if(ds.tileDelete!=null){tileAsk=ds.tileDelete;return renderTiles()}
+ if(ds.tileCancel!=null){tileAsk=null;return renderTiles()}
+ if(ds.tileDeleteConfirm!=null)return tileCall('Delete a tile',{action:'delete',id:ds.tileDeleteConfirm});
+ if(ds.pictureRemove!=null)return tileCall('Remove the picture',{png:null},'/plugins/launcher/api/picture?key='+encodeURIComponent(ds.pictureRemove));
+ if(ds.lookLibrary!=null){iconLibFor=ds.lookLibrary;tileNote=null;if(!iconLib&&!iconLibLoading)return loadIconLib();return renderTiles()}
+ if(ds.libraryClose!=null){iconLibFor=null;return renderTiles()}
+ if(ds.libraryRetry!=null){iconLib=null;return loadIconLib()}
+ if(ds.libraryPick!=null)return useLibraryIcon(ds.libraryKey,ds.libraryPick);
+ if(ds.packFind!=null){if(tileBusy)return;packNote=null;if(iconLib){packPlanBuild();return renderTiles()}packFinding=true;iconLib=null;return loadIconLib()}
+ if(ds.packCancel!=null){packPlan=null;packNote=null;return renderTiles()}
+ if(ds.packApply!=null)return packPlanRun();
+ if(ds.packCheck!=null){if(!iconLib&&!iconLibLoading)return loadIconLib();return renderTiles()}
+ if(ds.packUpdate!=null){var ups=packUpdates();return picturesRun(ups,'Update '+ups.length+(ups.length===1?' icon':' icons')+' from the icon library',function(){})}
+ if(ds.packReset!=null)return packReset();
+ if(ds.lookNameSave!=null){var lv=document.querySelector('[data-look-name]'),nv=lv?lv.value.trim():'';if(!nv){tileNote='Give the tile a name, or use the original one.';return renderTiles()}return tileCall('Rename '+nv,{key:ds.lookNameSave,name:nv},'/plugins/launcher/api/name')}
+ if(ds.lookNameReset!=null)return tileCall('Use the original name',{key:ds.lookNameReset,name:null},'/plugins/launcher/api/name');
  if(ds.launcherSwitch!=null){launcherSwitchAsk=ds.launcherSwitch;renderDock();var q=document.querySelector('[data-launcher-switch-confirm]');if(q)q.focus();return}
- if(ds.launcherSwitchCancel!=null){launcherSwitchAsk=null;renderDock();return}
+ if(ds.launcherSwitchCancel!=null){launcherSwitchAsk=null;homePick=null;renderDock();var lc=document.querySelector('.home-choice [aria-pressed="true"]');if(lc)lc.focus();return}
  if(ds.launcherSwitchConfirm!=null)return switchLauncher(launcherSwitchAsk);
- if(ds.quickCancel!=null||ds.quickConfirm!=null||ds.quickApp!=null||ds.appsRetry!=null)return $('quick').onclick(e);   // the Samsung Home switch of the Custom launcher tab
- if(ds.customCancel!=null){customConfirm=false;renderCustom();var sw=document.querySelector('[data-custom-switch]');if(sw)sw.focus();return}
+ if(ds.quickCancel!=null||ds.quickConfirm!=null||ds.quickApp!=null||ds.appsRetry!=null)return $('quick').onclick(e);   // the Samsung Home switch of Home and sources
+ if(ds.customCancel!=null){customConfirm=false;homePick=null;renderSettings();var sw=document.querySelector('.home-choice [aria-pressed="true"]');if(sw)sw.focus();return}
  if(ds.customConfirm!=null||ds.customChange!=null){var id=customChosen;if(!id)return;return setDock('enableCustom',ds.customChange!=null?'Change the custom launcher app':'Turn on the custom launcher',{appId:id})}
- if(ds.dockCancel!=null){dockConfirm=false;renderDock();var s=document.querySelector('[data-dock-switch]');if(s)s.focus();return}
+ if(ds.dockCancel!=null){homePick=null;renderDock();var s=document.querySelector('.home-choice [aria-pressed="true"]');if(s)s.focus();return}
  if(ds.dockConfirm!=null)return setDock('enable','Turn on the launcher');
  if(ds.dockRebuild!=null)return setDock('refresh','Rebuild the launcher app list');
  if(ds.dockResetRow!=null)return setDock('resetRow','Put Samsung’s Home row back in the launcher');
+ if(ds.dockSlot!=null){
+  var slot=ds.dockSlot;if(dockBusy||Date.now()<cardsTouchSkipClick)return;
+  if(!cardsPick){cardsPick=slot;renderDock();return}
+  if(cardsPick===slot){cardsPick=null;renderDock();return}
+  return setCardDraft(cardsReorder(activeCardOrder(dockData||{}),cardsPick,slot));
+ }
+ if(ds.dockCardsCancel!=null){cardsDraft=null;cardsPick=null;renderDock();return}
+ if(ds.dockCardsApply!=null){
+  var next=activeCardOrder(dockData||{});
+  if(!cardsDirty(dockData||{}))return;
+  return setDock('cards','Apply Control center card order',{cards:next});
+ }
+ if(ds.dockClock!=null){if(dockBusy||(dockData||{}).clock===ds.dockClock)return;return setDock('clock',ds.dockClock==='12'?'Use the 12-hour clock':'Use the 24-hour clock',{clock:ds.dockClock})}
  if(ds.dockReload!=null)return loadDock();
 };
+(function(dockEl){
+ if(!dockEl)return;
+ function clearSlotMarks(){
+  if(!dockEl.querySelectorAll)return;
+  [].slice.call(dockEl.querySelectorAll('[data-dock-slot]')).forEach(function(n){if(n.classList){n.classList.remove('is-over');n.classList.remove('is-dragging');n.classList.remove('is-grabbed')}});
+ }
+ dockEl.ondragstart=function(e){
+  var b=e.target&&e.target.closest?e.target.closest('[data-dock-slot]'):null;
+  if(!b||dockBusy){if(e.preventDefault)e.preventDefault();return}
+  cardsDrag=b.dataset.dockSlot;cardsPick=null;
+  if(e.dataTransfer){e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',cardsDrag)}catch(err){}}
+  if(b.classList)b.classList.add('is-dragging');
+ };
+ dockEl.ondragover=function(e){
+  if(!cardsDrag)return;
+  var b=e.target&&e.target.closest?e.target.closest('[data-dock-slot]'):null;
+  if(!b)return;
+  if(e.preventDefault)e.preventDefault();
+  if(e.dataTransfer)e.dataTransfer.dropEffect='move';
+  if(dockEl.querySelectorAll)[].slice.call(dockEl.querySelectorAll('[data-dock-slot].is-over')).forEach(function(n){if(n!==b&&n.classList)n.classList.remove('is-over')});
+  if(b.dataset.dockSlot!==cardsDrag&&b.classList)b.classList.add('is-over');
+ };
+ dockEl.ondragleave=function(e){
+  var b=e.target&&e.target.closest?e.target.closest('[data-dock-slot]'):null;
+  if(b&&b.classList)b.classList.remove('is-over');
+ };
+ dockEl.ondrop=function(e){
+  if(!cardsDrag)return;
+  var b=e.target&&e.target.closest?e.target.closest('[data-dock-slot]'):null;
+  var from=cardsDrag;cardsDrag=null;clearSlotMarks();
+  if(!b)return;
+  if(e.preventDefault)e.preventDefault();
+  var to=b.dataset.dockSlot;
+  if(to&&to!==from)setCardDraft(cardsReorder(activeCardOrder(dockData||{}),from,to));
+ };
+ dockEl.ondragend=function(){cardsDrag=null;clearSlotMarks()};
+ dockEl.oncontextmenu=function(e){if(e.target&&e.target.closest&&e.target.closest('[data-dock-slot]')&&e.preventDefault)e.preventDefault()};
+ function dockTouchClear(){
+  if(!cardsTouch)return null;
+  var st=cardsTouch;cardsTouch=null;clearTimeout(st.timer);
+  if(st.el){if(st.el.classList)st.el.classList.remove('is-grabbed');if(st.el.style)st.el.style.transform=''}
+  clearSlotMarks();
+  return st;
+ }
+ function dockTouchStart(e){
+  if(dockBusy||!e||!e.touches||e.touches.length!==1)return;
+  var b=e.target&&e.target.closest?e.target.closest('[data-dock-slot]'):null;
+  if(!b||b.disabled)return;
+  dockTouchClear();
+  var t=e.touches[0],from=b.dataset.dockSlot;
+  var st={from:from,el:b,x:t.clientX,y:t.clientY,armed:false,over:null,timer:0};
+  st.timer=setTimeout(function(){
+   if(cardsTouch!==st)return;
+   st.armed=true;cardsPick=null;
+   if(b.classList)b.classList.add('is-grabbed');
+   try{if(typeof navigator!=='undefined'&&navigator.vibrate)navigator.vibrate(15)}catch(err){}
+  },260);
+  cardsTouch=st;
+ }
+ function dockTouchMove(e){
+  var st=cardsTouch;
+  if(!st||!e||!e.touches||!e.touches.length)return;
+  var t=e.touches[0],dx=t.clientX-st.x,dy=t.clientY-st.y;
+  if(!st.armed){
+   if(Math.abs(dx)>10||Math.abs(dy)>10)dockTouchClear();
+   return;
+  }
+  if(e.preventDefault)e.preventDefault();
+  if(st.el&&st.el.style)st.el.style.transform='translate('+Math.round(dx)+'px,'+Math.round(dy)+'px)';
+  var hit=document.elementFromPoint?document.elementFromPoint(t.clientX,t.clientY):null;
+  var b=hit&&hit.closest?hit.closest('[data-dock-slot]'):null;
+  if(dockEl.querySelectorAll)[].slice.call(dockEl.querySelectorAll('[data-dock-slot].is-over')).forEach(function(n){if(n!==b&&n.classList)n.classList.remove('is-over')});
+  if(b&&b.dataset.dockSlot!==st.from&&b.classList)b.classList.add('is-over');
+  st.over=b&&b.dataset?b.dataset.dockSlot:null;
+ }
+ function dockTouchEnd(){
+  var st=dockTouchClear();
+  if(!st||!st.armed)return;
+  cardsTouchSkipClick=Date.now()+400;
+  if(st.over&&st.over!==st.from)setCardDraft(cardsReorder(activeCardOrder(dockData||{}),st.from,st.over));
+  else renderDock();
+ }
+ function dockTouchCancel(){dockTouchClear()}
+ if(dockEl.addEventListener){
+  try{dockEl.addEventListener('touchstart',dockTouchStart,{passive:true});dockEl.addEventListener('touchmove',dockTouchMove,{passive:false})}
+  catch(err){dockEl.addEventListener('touchstart',dockTouchStart,false);dockEl.addEventListener('touchmove',dockTouchMove,false)}
+  dockEl.addEventListener('touchend',dockTouchEnd,false);dockEl.addEventListener('touchcancel',dockTouchCancel,false);
+ }else{
+  dockEl.ontouchstart=dockTouchStart;dockEl.ontouchmove=dockTouchMove;dockEl.ontouchend=dockTouchEnd;dockEl.ontouchcancel=dockTouchCancel;
+ }
+ dockEl.onkeydown=function(e){
+  var b=e.target&&e.target.closest?e.target.closest('[data-dock-slot]'):null;
+  if(!b)return;
+  var slot=b.dataset.dockSlot;
+  if(e.key==='Escape'&&cardsPick){cardsPick=null;renderDock();return}
+  if(cardsPick===slot&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+   if(e.preventDefault)e.preventDefault();
+   var cur=activeCardOrder(dockData||{}),idx=cur.indexOf(slot),step=e.key==='ArrowLeft'?-1:1;
+   if(idx>=0&&idx+step>=0&&idx+step<cur.length){
+    var next=cardsReorder(cur,slot,cur[idx+step]);
+    var saved=dockCards(dockData||{});
+    cardsDraft=next.join(',')===saved.join(',')?null:next;
+    cardsPick=slot;
+    renderDock();
+   }
+  }
+ };
+})($('dock'));
 $('tuner').onchange=function(e){var x=e.target;if(!x.dataset)return;
  if(x.dataset.tunerSwitch==null)return;
  if(x.checked){x.checked=false;tunerConfirm=true;renderTuner();var c=document.querySelector('[data-tuner-confirm]');if(c)c.focus();return}
@@ -1857,7 +2985,7 @@ $('tuner').onclick=function(e){var b=e.target.closest?e.target.closest('button')
 };
 $('uiTabs').onclick=function(e){var b=e.target.closest&&e.target.closest('[data-ui-tab]');if(b)showUiTab(b.dataset.uiTab)};
 function uiClick(e){var b=e.target.closest?e.target.closest('button'):null;if(!b)return;var ds=b.dataset;
- if(ds.uiOpen!=null){showUiTab(ds.uiOpen);if(ds.dockOpen!=null)showDockTab(ds.dockOpen);return}
+ if(ds.uiOpen!=null){showUiTab(ds.uiOpen);if(ds.dockOpen!=null)showDockTab(ds.dockOpen);focusTab($(ds.dockOpen!=null&&uiTab==='launcher'?'dtab-'+dockTab:'utab-'+uiTab));return}
  if(ds.uiRemote!=null)return switchPanel('remote');
  if(ds.osdCancel!=null){osdAsk=null;renderUi();return}
  if(ds.osdConfirm!=null)return osdToggle(ds.osdConfirm,true,true);
@@ -1870,17 +2998,33 @@ function uiChange(e){var x=e.target;if(!x.dataset)return;
  if(x.dataset.uiTuner!=null){if(x.checked){x.checked=false;tunerConfirm=true;showUiTab('tuner');renderTuner();var c=document.querySelector('[data-tuner-confirm]');if(c)c.focus();return}return setTuner('disable','Turn off Vetro TV Tuner')}
  if(x.dataset.uiLauncher!=null){
   if(!x.checked)return setDock('disable','Turn off the launcher');
-  x.checked=false;showUiTab('launcher');showDockTab('vetro');
+  x.checked=false;showUiTab('launcher');showDockTab('settings');homePick='vetro';
   if(dockData&&uiLauncherMode(dockData)==='custom'){launcherSwitchAsk='vetro';renderDock();var q=document.querySelector('[data-launcher-switch-confirm]');if(q)q.focus();return}
-  dockConfirm=true;renderDock();var k=document.querySelector('[data-dock-confirm]');if(k)k.focus();return;
+  renderDock();var k=document.querySelector('[data-dock-confirm]');if(k)k.focus();return;
  }
 }
 $('uiOverview').onclick=uiClick;$('uiOverview').onchange=uiChange;$('osd').onclick=uiClick;$('osd').onchange=uiChange;
 if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('resize',function(){clearTimeout(fitTimer);fitTimer=setTimeout(function(){if(currentPanel==='vetroui'&&uiTab==='launcher')fitPreview()},120)});
-var updateState=null,updateIndex=null,updateBusy=false,updateArmed=false;
-function updateText(m){var el=$('updateStatus');if(el)el.textContent=m}
-function updateButtons(){var s=updateState||{};$('checkUpdate').disabled=updateBusy||!s.configured;$('rollbackUpdate').hidden=!s.canRollBack;$('rollbackUpdate').disabled=updateBusy;$('applyUpdate').disabled=updateBusy}
-function loadUpdate(){return api('/update').then(function(s){updateState=s;$('updateVersion').textContent='Installed: Vetro '+s.version+(s.configured?'':' · no update key for this build');if(s.last&&s.last.state==='rolled-back')updateText('The last update did not start, so Vetro went back to '+s.last.to+'.');updateButtons()}).catch(function(e){$('updateVersion').textContent='Update information unavailable.';updateText(e.message+'. Reload this page to try again.')})}
+var updateState=null,updateIndex=null,updateBusy=false,updateArmed=false,updateWatch=null;
+function updateText(m){var el=$('updateStatus');if(el&&el.textContent!==m)el.textContent=m}
+function updateButtons(){
+ var s=updateState||{};
+ $('checkUpdate').disabled=updateBusy||!s.configured;
+ $('rollbackUpdate').hidden=!s.canRollBack;
+ $('rollbackUpdate').disabled=updateBusy&&!updateWatch;
+ $('applyUpdate').disabled=updateBusy;
+}
+function showUpdateVersion(s){
+ updateState=s;
+ $('updateVersion').textContent=(s.pending?'Running: Vetro ':'Installed: Vetro ')+s.version+(s.configured?'':' · updates are installed with Apps2Samsung');
+ updateButtons();
+}
+function rollbackText(version){return 'Vetro went back to '+version+'.'}
+function loadUpdate(){return api('/update').then(function(s){
+ if(s.pending)return waitForVersion(s.pending.to,0,s);
+ showUpdateVersion(s);
+ if(s.last&&s.last.state==='rolled-back'&&s.last.to===s.version)updateText(rollbackText(s.version));
+}).catch(function(e){$('updateVersion').textContent='Update information unavailable.';updateText(e.message+'. Reload this page to try again.')})}
 function updateFetch(url,kind){return fetch(url,{cache:'no-store'}).then(function(r){if(!r.ok)throw Error(r.status===404&&kind==='update list'?'No update has been published yet.':'GitHub answered '+r.status+' for the '+kind);return kind==='update list'?r.json():r.text()})}
 var updateAvail=null,AUTO_KEY='vetro.autoUpdateCheck',AUTO_EVERY=6*3600000;
 function showUpdateIndex(ix,quiet){if(!ix||!SHA256_RE.test(ix.sha256||'')||!UPDATE_FILE_RE.test(ix.file||''))throw Error('Unexpected update list');updateIndex=ix;updateAvail=null;updateArmed=false;$('applyUpdate').hidden=true;if(!verNewer(ix.version,updateState.version)){if(!quiet)updateText('Vetro '+updateState.version+' is the latest version.');return}if(ix.shell>updateState.shell){updateAvail='reinstall';updateText('Vetro '+ix.version+' changes the package itself. Install it again with Apps2Samsung.');return}updateAvail='apply';updateText('Vetro '+ix.version+' is available.');$('applyUpdate').textContent='Update to '+ix.version;$('applyUpdate').hidden=false}
@@ -1891,14 +3035,58 @@ function autoNotices(){if(!autoCheckOn())return;if(updateState&&updateState.conf
 $('autoUpdateCheck').checked=autoCheckOn();
 $('autoUpdateCheck').onchange=function(){var on=this.checked,note=$('autoUpdateNote');try{localStorage.setItem(AUTO_KEY,on?'1':'0')}catch(e){this.checked=false;note.textContent='This browser does not allow saving the setting.';return}note.textContent=on?'On for this browser. Looking now…':'Off. Check for update contacts GitHub.';if(on)autoNotices()};
 $('checkUpdate').onclick=function(){updateBusy=true;updateArmed=false;$('applyUpdate').hidden=true;updateButtons();updateText('Asking GitHub…');updateFetch(updateState.source+'update-index.json','update list').then(function(ix){showUpdateIndex(ix,false);noticeDots()}).catch(function(e){updateText('Could not check: '+e.message)}).finally(function(){updateBusy=false;updateButtons()})};
-function waitForVersion(v,tries){fetch('/status',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){if(d&&d.app&&d.app.version===v){updateText('Updated to Vetro '+v+'.');setTimeout(function(){location.reload()},1500);return}throw Error('old')}).catch(function(){if(tries>100){updateBusy=false;updateButtons();updateText('Vetro did not come back with the new version yet. If it does not, it puts the old one back by itself: reload this page in a minute.');return}setTimeout(function(){waitForVersion(v,(tries||0)+1)},3000)})}
-$('applyUpdate').onclick=function(){var ix=updateIndex;if(!ix||updateAvail!=='apply')return;if(!updateArmed){updateArmed=true;this.textContent='Confirm: update to '+ix.version+' and restart Vetro';return}updateArmed=false;updateBusy=true;$('applyUpdate').hidden=true;updateButtons();updateText('Downloading the update…');updateFetch(updateState.source+ix.file,'update').then(function(text){updateText('Sending it to the TV…');return fetch('/update/apply',{method:'POST',headers:{'Content-Type':'text/plain','x-vetro-sha256':ix.sha256},body:text})}).then(function(r){return r.json().then(function(d){if(!r.ok||!d.ok)throw Error(d.error||'The TV refused the update');return d})}).then(function(){updateText('Updating… Vetro restarts in a few seconds.');waitForVersion(ix.version,0)}).catch(function(e){updateBusy=false;updateButtons();updateText('Update failed: '+e.message)})};
-$('rollbackUpdate').onclick=function(){updateBusy=true;updateButtons();updateText('Putting the previous version back…');api('/update/rollback',{}).then(function(d){updateText('Restarting with Vetro '+d.to+'…');setTimeout(function(){location.reload()},15000)}).catch(function(e){updateBusy=false;updateButtons();updateText(e.message)})};
+// A running service can still be rolled back. Only the updater records confirmation.
+function waitForVersion(v,tries,initial){
+ // Leave a minute after the four-minute watchdog for the previous service to return.
+ var watch={deadline:Date.now()+300000};
+ updateWatch=watch;
+ updateBusy=true;
+ updateButtons();
+ function stop(message){
+  updateWatch=null;updateBusy=false;updateButtons();updateText(message);
+ }
+ function retry(){
+  if(updateWatch!==watch)return;
+  if(++tries>100||Date.now()>=watch.deadline){stop('Vetro could not confirm the update. Reload this page to check which version is running.');return}
+  setTimeout(poll,3000);
+ }
+ function read(s){
+  if(updateWatch!==watch)return;
+  if(!s||!s.version){retry();return}
+  showUpdateVersion(s);
+  var last=s.last;
+  if(!s.pending&&last&&last.to===s.version){
+   if(last.state==='updated'&&s.version===v){
+    updateWatch=null;updateButtons();updateText('Updated to Vetro '+v+'.');
+    setTimeout(function(){location.reload()},1500);return;
+   }
+   if(last.state==='rolled-back'&&last.from===v){stop(rollbackText(s.version));return}
+  }
+  if(s.pendingExpired){stop('Vetro could not confirm the update. Check the running version before trying again.');return}
+  if(s.pending||s.version===v)updateText('Waiting for confirmation of Vetro '+v+'…');
+  retry();
+ }
+ function poll(){if(updateWatch===watch)api('/update').then(read,retry)}
+ if(initial)read(initial);else poll();
+}
+$('applyUpdate').onclick=function(){var ix=updateIndex;if(!ix||updateAvail!=='apply')return;if(!updateArmed){updateArmed=true;this.textContent='Confirm: update to '+ix.version+' and restart Vetro';return}updateArmed=false;updateBusy=true;$('applyUpdate').hidden=true;updateButtons();updateText('Downloading the update…');updateFetch(updateState.source+ix.file,'update').then(function(text){updateText('Sending it to the TV…');return fetch('/update/apply',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'text/plain','x-vetro-sha256':ix.sha256},body:text})}).then(function(r){return r.json().then(function(d){if(!r.ok||!d.ok)throw Error(d.error||'The TV refused the update');return d})}).then(function(){updateText('Updating… Vetro restarts in a few seconds.');waitForVersion(ix.version,0)}).catch(function(e){updateBusy=false;updateButtons();updateText('Update failed: '+e.message)})};
+$('rollbackUpdate').onclick=function(){
+ // Ignore late poll responses once a manual restore takes over.
+ var interrupted=updateWatch&&updateState.pending;
+ updateWatch=null;updateBusy=true;updateButtons();updateText('Putting the previous version back…');
+ api('/update/rollback',{}).then(function(d){
+  updateText('Restarting with Vetro '+d.to+'…');setTimeout(function(){location.reload()},15000);
+ }).catch(function(e){
+  updateBusy=false;updateButtons();
+  if(interrupted){waitForVersion(interrupted.to,0,updateState);say(e.message)}
+  else updateText(e.message);
+ });
+};
 // The live countdown is not drawn while the page is hidden; it is right again as soon as the page shows.
 document.addEventListener('visibilitychange',function(){if(!document.hidden)liveStatus()});
 // The shortcut list is read when the Remapper or Home Assistant opens (both read it again there), not at start.
 // Listening ends after LIVE_MS even in a hidden tab (a forgotten tab is how it stays on); a stop that fails is tried again LIVE_MS later.
 function listenExpired(){if(!inputListening||!(listenSince>0)||Date.now()-listenSince<LIVE_MS||uiOperationBusy.rules)return;listenSince=Date.now();return Promise.resolve($('observe').onclick()).then(function(ok){if(ok)say('Listening stopped after 2 minutes. Start it again to capture another key.')})}
-if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('pagehide',function(){if(!inputListening)return;try{fetch('/input',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(listenStopBody()),keepalive:true}).catch(function(){})}catch(e){}});
+if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('pagehide',function(){if(!inputListening)return;try{fetch('/input',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(listenStopBody()),keepalive:true}).catch(function(){})}catch(e){}});
 var bootUpdate=loadUpdate();loadApps();liveStatus();loadQuick();Promise.all([bootUpdate,loadPlugins()]).then(autoNotices);setInterval(autoNotices,AUTO_EVERY);setInterval(function(){listenExpired();if(currentPanel==='remote'&&inputListening&&!document.hidden)pollInput()},1500);setInterval(function(){if(liveUntil){if(Date.now()>=liveUntil)liveUntil=0;if(!document.hidden)liveStatus();}if(currentPanel==='dashboard'||currentPanel==='processes'||currentPanel==='apps')pollMonitor()},1000);
 </script></body></html>`;};

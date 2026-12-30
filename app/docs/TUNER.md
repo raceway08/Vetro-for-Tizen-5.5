@@ -2,7 +2,7 @@
 
 Vetro TV Tuner is Vetro's own live TV screen: a channel banner, a channel list, a number pad, a TV guide and an audio switch, drawn in front of the picture. While it is on, it is shown in place of Samsung's tuner. In the dashboard it is the **Live TV** tab of [Vetro UI](VETRO-UI.md), with the remote buttons and a preview of each screen.
 
-**Status: new and not tried on a TV by this release.** The tuner itself was developed and run on one Q80A with an antenna (DVB-T). The way it is wired into Vetro (start at boot, takeover, restart after an update) is covered by tests on the computer, not yet by a run on a TV. Subtitles, teletext and the TV's other sources (HDMI, cable, satellite, apps) are not covered.
+**Status:** The tuner was developed and tested on a Q80A with an antenna (DVB-T). The way it is wired into Vetro (start at boot, takeover, restart after an update) is covered by tests on the computer. See Known limits for subtitles and other sources.
 
 ## What "replaces Samsung's tuner" means
 
@@ -35,24 +35,28 @@ It starts again by itself after a restart or a crash (back-off from 30 s up to 5
 | Button | What it does |
 | --- | --- |
 | CH +, CH − | Next and previous channel, with the banner |
-| OK | Opens the channel list; in the list it tunes; on the number pad it presses the key |
-| Up | Opens the TV guide; moves in lists and the guide |
-| Left | Switches the audio track and shows the Audio toast (while it is up, Down switches the subtitles); jumps a page back in the list |
+| OK | Opens the channel list. In a list it tunes, on the number pad it presses the key, and in the Audio toast it changes the focused row |
+| Up / Down | Move in lists and the guide. In the Audio toast, Up selects Audio and Down selects Subtitles. With no panel open, Up opens the TV guide |
+| Left | Opens the Audio toast on the current audio track. In the channel list it jumps a page back |
 | Right | Opens the number pad; jumps a page on in the list |
 | Back | Closes what is open, then clears the banner, then goes to the channel you were watching before (and back again on the next Back), as Samsung's tuner does. The tuner stays up, so Samsung's tuner does not appear |
 | Home | The tuner steps aside for the TV's own screen, and comes back when you return to live TV |
 | 123 | The launcher's osd 123 when it is on; otherwise Samsung's own pad opens and the tuner closes what it had open and leaves the keys to it |
 | Digits (remotes that have them) | Open the number pad with the digit; 2 s later it tunes, OK tunes at once |
-| Guide / EPG | Opens and closes the TV guide (remotes that have the key) |
+| Guide / EPG | Opens and closes the TV guide (remotes that have the key). Held for a second, Samsung's Guide key opens Samsung's channel list, as it does without Vetro: the tuner steps aside first |
 | Info | Opens the info panel at the top: programme with times and progress, its description, the clock and date, the tuner and the audio track. Any key closes it (Back and Info only close it); it closes by itself after ten seconds. Remotes that have an Info key; the Smart Control 2016 has none |
+| Teletext (TTX/MIX) | The tuner steps aside and Samsung's teletext opens. While a page is open, CH+ and CH− turn its pages, no key brings the tuner back and the osd 123 types page numbers; the tuner comes back by itself when the page closes. Remotes that have the key ([#369](https://github.com/andrearicci93/vetro/issues/369)) |
+| Subtitles (SUBT, AD/SUBT) | The tuner steps aside and Samsung's subtitle menu opens. While the subtitles are on it stays away until CH+, CH−, Info or Guide, and comes back by itself when they are turned off. Remotes that have the key ([#369](https://github.com/andrearicci93/vetro/issues/369)) |
 
 The same list, with a picture of every screen, is on the Live TV tab of Vetro UI.
+
+While the Audio toast is open, the tuner handles Up, Down, OK and Back. It ignores keys for its other panels. Vetro's osd 123 also stays closed. Home and Power still go to the system.
 
 ## The info panel and the launcher's 123 pad
 
 The tuner opens the info panel on the Info key (evdev code 358) or on `info` written to the control pipe (`echo info > /tmp/vetro-tuner.ctl`). An Info key injected with `input_keyevent XF86Info` (what the launcher's 123 pad sends) does **not** reach the tuner: it goes to `tv-viewer`, which draws its own panel. For the pad's Info key to open Vetro's panel, the launcher has to write `info` to the pipe while the tuner is on screen (the file `/tmp/vetro-tuner.ctl.shown` says so; see `tuner/README.md` for the exact command). Samsung's panel is not covered: when a remote's real Info key is pressed, both panels may appear.
 
-The pad's colour keys and teletext belong to Samsung's live TV app (HbbTV, teletext). Sent by name they go to the window that has the focus, which with the tuner on screen is the tuner's own and would lose them; so the pad first sends the tuner away (`hide`) and then the key, and CH+ or CH− bring the tuner back afterwards. The same holds for the Remapper: a shortcut that sends a key the tuner answers (the arrows, OK, Back, Info, the guide, the channel list, digits) gives it to the tuner while it is on screen (`key CODE` on its pipe), and Home or Menu send it away first.
+The pad's colour keys and teletext belong to Samsung's live TV app (HbbTV, teletext). Sent by name they go to the window that has the focus, which with the tuner on screen is the tuner's own and would lose them; so the pad first sends the tuner away (`hide`) and then the key, and CH+ or CH− bring the tuner back afterwards. The same holds for the Remapper: a shortcut that sends a key the tuner answers (the arrows, OK, Back, Info, the guide, the channel list, digits) gives it to the tuner while it is on screen (`key CODE` on its pipe), and Home or Menu send it away first. A real remote's own colour keys now take that same route ([#369](https://github.com/andrearicci93/vetro/issues/369)): while the tuner is switched on and the remote interception holds the remote, the bridge keeps 59-62 (`XF86Red`, `XF86Green`, `XF86Yellow`, `XF86Blue` in `tizen_key_layout`), the service asks the tuner to hide and then sends the key to Samsung by name, so Red (the broadcaster's HbbTV page) and Blue (start the programme from the beginning) work with the tuner on. A user's own Remapper rule on one of those keys wins: the key is not held back then. Without the interception the tuner's window still keeps them — its own step-aside list (`tuner/src/Program.cs`: `SystemKeys`, which holds Home, Menu, Home page and Power, then the teletext key 192 and the subtitle keys 207 and 213) is the other half of this.
 
 The panel does not show resolution, audio format, subtitle or teletext badges, or the programme's genre: the tuner has not read them from the TV service yet, and it shows nothing rather than guess.
 
@@ -66,7 +70,7 @@ The panel does not show resolution, audio format, subtitle or teletext badges, o
 | `app/service/plugin-tuner.js` | bundled plugin `tuner` | The dashboard routes `GET /tuner` (state) and `POST /tuner` (`{action: enable, disable, show, hide, toggle, guide}`), behind the same pairing as the rest of the API, and the supervision timer |
 | `app/service/tuner-page.js` | dashboard | The key table and the five previews |
 
-Runtime files: state `/opt/usr/home/owner/share/vetro-tuner.json`, process id `/home/owner/vetro-tuner.pid`, log `/home/owner/vetro-tuner.log`, control pipe `/tmp/vetro-tuner.ctl` (`show`, `hide`, `toggle`, `guide`, `info`, `list`, `tune N`; `resume` from the launcher when it closes, `rescan` from the service when its remote bridge has made a new forwarding node, `key CODE` for a Remapper shortcut). Next to it, `.shown` while the tuner is on screen and `.tv` while live TV has the keys (the osd 123 sends its digits to the tuner only then). The process runs as root in its own systemd unit, `vetro-tuner`. Vetro updates replace `native/tuner/` like `native/dock/` and restart both. Restore the TV switches the tuner off.
+Runtime files: state `/opt/usr/home/owner/share/vetro-tuner.json`, process id `/home/owner/vetro-tuner.pid`, the channel on screen for MQTT's Channel sensor `/home/owner/vetro-tuner-channel.json` (number, name, TV Plus, the tuner's pid; rewritten whole at each change, removed when the tuner ends), log `/home/owner/vetro-tuner.log`, control pipe `/tmp/vetro-tuner.ctl` (`show`, `hide`, `toggle`, `guide`, `info`, `list`, `tune N`; `resume` from the launcher when it closes, `rescan` from the service when its remote bridge has made a new forwarding node, `key CODE` for a Remapper shortcut). Next to it, `.shown` while the tuner is on screen and `.tv` while live TV has the keys (the osd 123 sends its digits to the tuner only then). The process runs as root in its own systemd unit, `vetro-tuner`. Vetro updates replace `native/tuner/` like `native/dock/` and restart both. Restore the TV switches the tuner off.
 
 Diagnostic reports include only counts and flags about the tuner, which of its four prerequisites exist and the version numbers of Samsung's TV client, never its log.
 
@@ -96,6 +100,7 @@ Because the client folder and the service cannot be seen in the old reports, **d
 ## Known limits
 
 - One TV tried (Q80A, DVB-T). Cable, satellite and other regions are untested.
-- Subtitles (Down in the Audio toast) were written from an analysis of the firmware and have not been tried on a TV yet. No teletext. Audio: switching works; listing tracks does not.
+- Samsung TV Plus channels are in the channel list, but their programmes come from Samsung's TV Plus service, not from the broadcast: the guide, the Banner and Info do not show them and point to Samsung TV Plus instead.
+- In the Audio toast, select Subtitles with Down and cycle Off and the available tracks with OK. On the Q80A, track selection works, but Samsung draws the subtitles only when its own live TV window has focus. Audio switching cycles the available tracks.
 - The takeover polling, the key wake, Home, Power and Source while the tuner is shown, still need runs on a TV.
 - Not yet seen on a TV (2026-11-12): whether the tuner's notification window reports the keyboard focus reliably and how soon after another window takes it, what the window manager names as the focused app while the launcher, Samsung's 123 pad or YouTube are open, the HDMI step-aside, the launcher's `resume`. The log (`/home/owner/vetro-tuner.log`) records every change: `focus:`, `front:`, `input:` and `takeover:` lines, and each key with the input node it came from.

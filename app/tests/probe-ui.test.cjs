@@ -12,7 +12,7 @@ const GOOD = {version: '0.3.5', port: 8099, address: '192.168.1.42', root: {mode
 // screen: the /screen body (null: the service answers nothing); probeResponse: the /probe reply.
 async function run(options) {
   const o = Object.assign({probeResponse: {ok: true, persisted: true}, screen: GOOD, failFetch: null, appVersion: '0.3.5', hangLaunch: false, pending: {code: null}}, options || {});
-  const sent = [], timers = [], intervals = [], listeners = {}, windowListeners = {}, exits = [], launched = [];
+  const sent = [], timers = [], intervals = [], listeners = {}, windowListeners = {}, exits = [], launched = [], controlled = [];
   const screen = {innerHTML: ''}, stage = {style: {}};
   function XHR() {}
   XHR.prototype.open = function (method, url) { this.method = method; this.url = url; };
@@ -51,9 +51,11 @@ async function run(options) {
     fetch: async () => { if (o.failFetch && o.failFetch.n-- > 0) throw new Error('refused'); if (o.refused) return {status: o.refused.status, json: async () => o.refused.body}; return {status: 200}; },
     tizen: {
       tvinputdevice: {getSupportedKeys: () => [{name: 'VolumeUp'}]},
-      application: {launch: (id, ok) => { launched.push(id); if (!o.hangLaunch) ok(); }, getAppsInfo: ok => { if (!o.hangApps) ok([{id: 'vetrotvapp.app', packageId: 'vetrotvapp'}]); },
+      ApplicationControl: function (operation) { this.operation = operation; },
+      application: {launch: (id, ok, ko) => { launched.push(id); if (o.failLaunch) return ko(new Error(o.failLaunch)); if (!o.hangLaunch) ok(); },
+        launchAppControl: (control, id, ok, ko) => { controlled.push([control.operation, id]); if (o.failAppControl) return ko(new Error(o.failAppControl)); ok(); }, getAppsInfo: (ok, ko) => { if (o.failApps) ko(new Error('denied')); else if (typeof o.hangApps === 'function') o.hangApps(ok); else if (o.apps) ok(o.apps); else if (!o.hangApps) ok([{id: 'vetrotvapp.app', packageId: 'vetrotvapp'}]); },
         getCurrentApplication: () => ({exit: () => exits.push(1), appInfo: {version: o.appVersion}})},
-      package: {getPackagesInfo: ok => { if (!o.hangPackages) ok([{id: 'vetrotvapp', version: '0.1.0'}]); }},
+      package: {getPackagesInfo: ok => { if (o.hangPackages) return o.hangPackages(ok); ok([{id: 'vetrotvapp', version: '0.1.0'}]); }},
       systeminfo: {getPropertyValue: (name, ok) => { if (o.lan && name === 'WIFI_NETWORK') return ok({ipAddress: o.lan}); if (!o.hangBuild) ok({model: 'TV'}); }}
     }, webapis: {productinfo: {getModel: () => 'QE55Q80A', getFirmware: () => '2310.0'}},
     btoa: s => Buffer.from(s).toString('base64'), clearTimeout, clearInterval: () => {}, setInterval: (f, ms) => { intervals.push({f, ms}); return intervals.length; },
@@ -63,7 +65,7 @@ async function run(options) {
   // run() is not awaited by the page: let its promise chain settle.
   for (let i = 0; i < 40; i++) await new Promise(r => setImmediate(r));
   const settle = async () => { for (let i = 0; i < 40; i++) await new Promise(r => setImmediate(r)); };
-  const r = {settle, intervals, sent, timers, exits, launched, listeners, windowListeners, screen, stage, context};
+  const r = {settle, intervals, sent, timers, exits, launched, controlled, listeners, windowListeners, screen, stage, context};
   // The tiles are the main view; the checks list and the support line are behind Details. Most checks below read those.
   if (o.details !== false) await openDetails(r);
   return r;
@@ -92,19 +94,31 @@ async function openDetails(r) {
   const noReturn = await run({Service: function () { this.start = () => {}; }});
   assert.equal(noReturn.sent.find(s => s.method === 'POST').body.probe.serviceLaunch.ok, true);
   assert.equal(noReturn.launched.length, 0);
+  assert.equal(noReturn.controlled.length, 0);
+  // A start() that fails (#427) is followed by the service AppControl, then application.launch.
+  const started427 = r => r.sent.find(s => s.method === 'POST').body.probe.serviceLaunch;
+  const SERVICE = ['http://tizen.org/appcontrol/operation/service', 'vetrotvapp.svc'];
   for (const synchronous of [false, true]) {
-    const refused = await run({screen: null, Service: function () {
+    const Service = function () {
       this.start = () => { if (synchronous) throw new Error('refused <start>'); return Promise.reject(new Error('refused <start>')); };
-    }});
-    assert.equal(refused.launched.length, 0);
-    assert.equal(refused.sent.find(s => s.method === 'POST').body.probe.serviceLaunch.error, 'launch failed (wrt:service: refused <start>)');
-    assert.ok(refused.screen.innerHTML.includes('launch failed (wrt:service: refused &lt;start&gt;)'));
+    };
+    const viaControl = await run({Service});
+    assert.deepEqual(viaControl.controlled, [SERVICE]);
+    assert.equal(viaControl.launched.length, 0);
+    assert.equal(started427(viaControl).ok, true);
+    const viaLaunch = await run({Service, failAppControl: 'no control'});
+    assert.deepEqual(viaLaunch.launched, ['vetrotvapp.svc']);
+    assert.equal(started427(viaLaunch).ok, true);
+    const refused = await run({screen: null, Service, failAppControl: 'no control', failLaunch: 'no launch'});
+    assert.equal(started427(refused).error, 'launch failed (wrt:service: refused <start>; appcontrol: no control; launch: no launch)');
+    assert.ok(refused.screen.innerHTML.includes('launch failed (wrt:service: refused &lt;start&gt;; appcontrol: no control'));
   }
   // Missing/unsupported module on an older runtime leaves the legacy launcher available.
   const older = await run({readyState: 'loading'});
   older.listeners.DOMContentLoaded();
   await older.settle();
   assert.deepEqual(older.launched, ['vetrotvapp.svc']);
+  assert.equal(older.controlled.length, 0);
   // Healthy TV: the probe report is still sent, and the screen says so.
   const good = await run();
   const posts = good.sent.filter(s => s.method === 'POST');
@@ -135,6 +149,10 @@ async function openDetails(r) {
   const last = posts[posts.length - 1].body;
   assert.equal(last.probe.packages.ok, true);
   assert.equal(last.packages[0].id, 'vetrotvapp', 'the package list goes out once it is read');
+  assert.deepEqual(last.apps, verdict.apps, 'the final report still includes the app list');
+  assert.equal(good.context.report.apps.length + good.context.report.packages.length, 0, 'the screen releases both lists');
+  assert.equal(good.context.report.probe.apps.value, 1);
+  assert.equal(good.context.report.probe.packages.value, 1);
   assert.deepEqual(good.launched, ['vetrotvapp.svc'], 'the page starts the background service itself');
   assert.ok(good.sent.some(s => s.method === 'GET' && s.url === 'http://127.0.0.1:8099/screen'));
   assert.ok(good.screen.innerHTML.includes('Running in the background'));
@@ -160,6 +178,9 @@ async function openDetails(r) {
   key(good, 13);
   for (let i = 0; i < 40; i++) await new Promise(r => setImmediate(r));
   assert.equal(good.sent.filter(s => s.method === 'POST').length, 6, 'OK runs the checks again (three reports each time)');
+  const repeated = good.sent.filter(item => item.method === 'POST').pop().body;
+  assert.deepEqual(repeated.apps, last.apps);
+  assert.deepEqual(repeated.packages, last.packages);
   key(good, 10009);
   assert.equal(good.exits.length, 0, 'Back from the details goes to the tiles');
   assert.ok(/class="tiles"/.test(good.screen.innerHTML));
@@ -181,6 +202,10 @@ async function openDetails(r) {
   assert.ok(old.includes('Not available on this TV') && old.includes('Vetro works with app-only features') && old.includes('Reinstalling will not help'));
   assert.ok(!old.includes('reinstall the root package'), 'an old TV is not told to reinstall');
   assert.ok(old.includes('ROOT N/A old-tv') && old.includes('Running with limits'), 'a warning, not a failure');
+  const firmwareRoot = await rootAs('firmware');
+  assert.ok(firmwareRoot.includes('Not supported on this firmware') && firmwareRoot.includes('blocks the way Vetro gets root access') && firmwareRoot.includes('Restarting or reinstalling will not help'));
+  assert.ok(!firmwareRoot.includes('too old') && !firmwareRoot.includes('reinstall the root package') && !firmwareRoot.includes('Press OK to try again'), 'a firmwareRoot firmware is not called old, and nothing to try is suggested');
+  assert.ok(firmwareRoot.includes('ROOT N/A firmware') && firmwareRoot.includes('Running with limits'), 'a warning, not a failure');
   const sdbDown = await rootAs('sdb', 'sdbClosed');
   assert.ok(sdbDown.includes('Developer Mode is on and Host PC IP is 127.0.0.1') && sdbDown.includes('off at the wall'));
   assert.ok(sdbDown.includes('<em>ROOT DOWN sdbClosed</em>'), 'the connection code is in the support line');
@@ -274,16 +299,92 @@ async function openDetails(r) {
   assert.equal(unreachable.sent.filter(s => s.method === 'POST').length, 2, 'only the verdict report and the package one are tried');
   assert.ok(unreachable.screen.innerHTML.includes('SVC DOWN (reach: refused)'));
   // The package list is slow: the verdict does not wait for it, then it is drawn when it times out.
-  const pk = await run({hangPackages: true});
+  let latePackages;
+  const pk = await run({hangPackages: callback => { latePackages = callback; }});
   assert.ok(pk.screen.innerHTML.includes('Running in the background'), 'the verdict is there before the package list');
   assert.ok(pk.screen.innerHTML.includes('package list: reading'));
   pk.timers.find(t => t.ms === 30000).f();
   await pk.settle();
   await openDetails(pk);
-  assert.ok(pk.screen.innerHTML.includes('Not available: packages. No answer in time: Package list.'));
+  assert.ok(pk.screen.innerHTML.includes('No answer in time: Package list.'));
   assert.ok(pk.screen.innerHTML.includes('API packages SLOW packages'));
+  // A missing API is named as the person reads it on the TV; the support line keeps the short code.
+  const nw = await run({failApps: true});
+  await nw.settle(); await openDetails(nw);
+  assert.ok(nw.screen.innerHTML.includes('Not available: Installed apps.') && nw.screen.innerHTML.includes('API apps'), 'step names on screen, codes in the support line');
   const pkLast = pk.sent.filter(s => s.method === 'POST').pop().body;
   assert.ok(/^no answer in 30 s/.test(pkLast.probe.packages.error), 'the report says so too');
+  latePackages([{id: 'late'}]); await pk.settle();
+  assert.equal(pk.context.report.packages.length, 0, 'a late callback cannot refill a finished report');
+  // getAppsInfo answering after its 8 s limit. The step keeps its timeout (the verdict does not wait), but while the same
+  // report has not gone out for the last time the answer is kept, so the package report hands the service the list and
+  // not an empty one. Every report goes through the service's carry() as on the TV, starting from a stored valid list.
+  const probeStore = require('../service/probe.js');
+  const OLD = {probe: {apps: {ok: true, value: 1}, packages: {ok: true, value: 1}}, apps: [{id: 'old.app'}], packages: [{id: 'old'}]};
+  const stored = r => r.sent.filter(s => s.method === 'POST' && /\/probe$/.test(s.url)).reduce((state, s) => probeStore.carry(state, JSON.parse(JSON.stringify(s.body))), OLD);
+  const LATE = [{id: 'late.app', name: 'Late', packageId: 'late', show: true}];
+  const expire = async r => { r.timers.filter(t => t.ms === 8000).forEach(t => t.f()); await r.settle(); };
+  {
+    let lateApps, latePk;
+    const slow = await run({details: false, hangApps: cb => { lateApps = cb; }, hangPackages: cb => { latePk = cb; }});
+    await expire(slow);
+    const verdictPost = slow.sent.filter(s => s.method === 'POST').pop().body;
+    assert.equal(verdictPost.progress.partial, false);
+    assert.match(verdictPost.probe.apps.error, /^no answer in 8 s/, 'the step still ran out of time');
+    lateApps(LATE); await slow.settle();
+    assert.equal(slow.sent.filter(s => s.method === 'POST').length, 3, 'a late answer sends nothing by itself');
+    latePk([{id: 'late', version: '1.0.0'}]); await slow.settle();
+    const pkPost = slow.sent.filter(s => s.method === 'POST').pop().body;
+    assert.deepEqual(pkPost.apps, LATE.map(a => ({id: a.id, name: a.name, packageId: a.packageId, show: a.show})), 'the package report carries the late list');
+    assert.match(pkPost.probe.apps.error, /^no answer in 8 s/, 'and still says the step was slow');
+    assert.equal(pkPost.probe.apps.late, 1, 'with how many apps came late');
+    assert.deepEqual(stored(slow).apps.map(a => a.id), ['late.app'], 'the service ends with the late list, not an empty one');
+    assert.equal(slow.context.report.apps.length + slow.context.report.packages.length, 0, 'both lists are released after that report');
+  }
+  {
+    // After the last report has gone out the lists are released: an answer that late is dropped (as before 0.7.6) and
+    // nothing is sent that would empty the package list on the service.
+    let lateApps;
+    const slow = await run({details: false, hangApps: cb => { lateApps = cb; }});
+    await expire(slow);
+    const n = slow.sent.filter(s => s.method === 'POST').length;
+    lateApps(LATE); await slow.settle();
+    assert.equal(slow.sent.filter(s => s.method === 'POST').length, n, 'nothing more is sent');
+    assert.equal(slow.context.report.apps.length, 0, 'the released report is not refilled');
+    assert.equal(slow.context.report.probe.apps.late, undefined);
+  }
+  {
+    // An answer from the previous round of checks (OK pressed again) never reaches the new report.
+    const callbacks = [];
+    const twice = await run({details: false, hangApps: cb => { callbacks.push(cb); }});
+    await expire(twice); await openDetails(twice);
+    key(twice, 13); await twice.settle();
+    assert.equal(callbacks.length, 2, 'the second round asks again');
+    callbacks[0](LATE); await twice.settle();
+    assert.equal(twice.context.report.apps.length, 0, 'the old answer is dropped');
+    assert.equal(twice.context.report.probe.apps, undefined, 'and the new step is still open');
+    callbacks[1]([{id: 'new.app', name: 'New', packageId: 'new', show: true}]); await twice.settle();
+    const last = twice.sent.filter(s => s.method === 'POST').pop().body;
+    assert.deepEqual(last.apps.map(a => a.id), ['new.app']);
+    assert.deepEqual(last.probe.apps, {ok: true, value: 1});
+  }
+  {
+    // No answer at all: the report says the step failed and carries no list; the service shows that (unchanged policy).
+    const silent = await run({details: false, hangApps: true});
+    await expire(silent);
+    const last = silent.sent.filter(s => s.method === 'POST').pop().body;
+    assert.match(last.probe.apps.error, /^no answer in 8 s/);
+    assert.deepEqual(last.apps, []);
+    assert.deepEqual(stored(silent).apps, [], 'a step that ran and failed is not hidden by older data');
+    // A real empty list is a success with nothing in it.
+    const none = await run({details: false, apps: []});
+    const lastNone = none.sent.filter(s => s.method === 'POST').pop().body;
+    assert.deepEqual(lastNone.probe.apps, {ok: true, value: 0});
+    assert.deepEqual(stored(none).apps, []);
+    // And the usual case: the list read in time is what the service keeps.
+    const usual = await run({details: false});
+    assert.deepEqual(stored(usual).apps.map(a => a.id), ['vetrotvapp.app']);
+  }
   // Loopback blocked (The Frame 2025, #122): the page finds the TV's own address and uses it for the report and the pairing poll.
   const lan = await run({loopbackBlocked: true, lan: '192.168.1.42'});
   const lanPosts = lan.sent.filter(s => s.method === 'POST');
@@ -407,7 +508,7 @@ async function openDetails(r) {
   assert.equal(posted(t).length, 0); assert.equal(t.context.toastText, 'Not available: Needs root access');
   // A launcher that is on but not running is a problem tile, and OK tries again instead of turning it off.
   t = await tilesOf({screen: Object.assign({}, GOOD, {launcher: {installed: true, enabled: true, running: false, failures: 3, hasError: true}})});
-  assert.ok(t.screen.innerHTML.includes('PROBLEM') && t.screen.innerHTML.includes('Failed to start (tried 3 times). Press OK to try again.') && t.screen.innerHTML.includes('Not running'));
+  assert.ok(!t.screen.innerHTML.includes('PROBLEM') && t.screen.innerHTML.includes('Failed to start (tried 3 times). Press OK to try again.') && t.screen.innerHTML.includes('Not running'));
   key(t, 13); assert.deepEqual(posted(t), [{id: 'launcher', on: true}]);
   // The strip opens the details (checks list and support line); Back returns to the tiles; Back again closes.
   t = await tilesOf();

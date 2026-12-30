@@ -2,6 +2,7 @@
 // Local authenticated evdev bridge. The optional integration supplies the native
 // helper; this feature never acquires privileges or uses the LAN remote API.
 var net = require('net'), crypto = require('crypto'), path = require('path');
+var dotnet = require('./dotnet.js');
 // Regular expressions compiled once at module load, not on every call.
 var QUOTE_RE = /'/g;
 var BLANK_LINE_RE = /\n\s*\n/;
@@ -13,8 +14,21 @@ var NOT_REMOTE_NAME_RE = /keyboard|mouse|panel/i;
 // Marks Vetro's own forwarding device; must match ForwardedPhys in rooting/payload/SamsungTvRemoteInputAgent.cs.
 var FORWARDED_PHYS = 'vetro-forwarded-remote';
 var DEVICE_PHYS_RE = /^P: Phys=(.*)$/m;
+// A kernel that refuses the copy's Phys (#417, QN900A) gets the copy marked by a file instead: COPY_MARK + its sysfs name ("inputN"),
+// holding the pid of the live helper that made it (MarkCopy / IsMarkedCopy in the helper). The inventory lists the marks whose helper
+// still runs after the device list, below COPIES_LINE, so such a copy is not offered as a second remote. The exit status is the
+// device list's alone: a stale mark (a helper killed with -9, which only the next helper cleans up) must not fail the inventory
+// that has to run before that helper can start, and a failed read of the list must still fail it.
+var COPY_MARK = '/tmp/vetro-remote-copy.';
+var COPIES_LINE = '#vetro-remote-copies';
+var INVENTORY_COMMAND = 'cat /proc/bus/input/devices && { echo; echo \'' + COPIES_LINE + '\'; for f in ' + COPY_MARK + 'input*; do ' +
+    '[ -f "$f" ] || continue; p=$(cat "$f" 2>/dev/null); case "$p" in ""|*[!0-9]*) continue;; esac; ' +
+    'if grep -q SamsungTvRemoteInputAgent "/proc/$p/cmdline" 2>/dev/null; then echo "${f##*.}"; fi; done; true; }';
+var COPY_NAME_RE = /^input\d{1,6}$/;
+var DEVICE_SYSFS_RE = /^S: Sysfs=.*\/(input\d{1,6})\s*$/m;
 var DEVICE_EV_RE = /^B: EV=([0-9a-f]+)$/mi;
 var DEVICE_KEY_RE = /^B: KEY=(.*)$/m;
+var DEVICE_BUS_RE = /^I: Bus=([0-9a-f]{4})\b/mi;
 var NON_ZERO_HEX_RE = /[1-9a-f]/i;
 var KEY_CODE_RE = /^\d{1,3}$/;
 var MAC_HEX_RE = /^[a-f0-9]{64}$/;
@@ -26,18 +40,42 @@ function blockHasKeys(block) {
     if (ev) return (parseInt(ev[1].slice(-8), 16) & 2) !== 0;
     return true;
 }
+// A node that also moves a pointer (EV_REL or EV_ABS): the helper's copy of a remote has keys only (UinputForwarder), so holding such
+// a node would stop its pointer and scroll. On the Q80A the Smart Control 2016 has one beside its key node (uhid, mouse2, REL=fe03).
+// Relative motion is only a pointer where the kernel made a mouse device for the node: on an S95B (QE65S95BATXXH, T-PTMDEUC-1720.7,
+// 2026-12-15) the IR receiver's node and the "Smart Control" node of the Bluetooth remote (both bus 0006) declare EV_REL with
+// "Handlers=kbd eventN" and no mouse handler, and no cursor moves on them. Read that way the two are ordinary key nodes, which is
+// what that TV has to hold; the uhid node with mouse2 stays the TV's as before.
+var POINTER_REL_BIT = 4, POINTER_ABS_BIT = 8;
+var MOUSE_HANDLER_RE = /\bmouse\d+\b/;
+function blockHasPointer(block) {
+    var ev = DEVICE_EV_RE.exec(block);
+    if (!ev) return false;
+    var bits = parseInt(ev[1].slice(-8), 16);
+    if (bits & POINTER_ABS_BIT) return true;
+    if ((bits & POINTER_REL_BIT) === 0) return false;
+    var handlers = DEVICE_HANDLERS_RE.exec(block);
+    return !!handlers && MOUSE_HANDLER_RE.test(handlers[1]);
+}
 function devices(text) {
-    return String(text).split(BLANK_LINE_RE).map(function (block) {
+    var parts = String(text).split(COPIES_LINE), copies = (parts[1] || '').split('\n').map(function (l) { return l.trim(); })
+        .filter(function (l) { return COPY_NAME_RE.test(l); });
+    return parts[0].split(BLANK_LINE_RE).map(function (block) {
         var n = DEVICE_NAME_RE.exec(block), h = DEVICE_HANDLERS_RE.exec(block);
         var node = h && EVENT_NODE_RE.exec(h[1]);
-        var phys = DEVICE_PHYS_RE.exec(block);
-        if (phys && phys[1] === FORWARDED_PHYS) {
+        var phys = DEVICE_PHYS_RE.exec(block), sysfs = DEVICE_SYSFS_RE.exec(block);
+        if ((phys && phys[1] === FORWARDED_PHYS) || (sysfs && copies.indexOf(sysfs[1]) >= 0)) {
             return null;
         }
+        // bus: the kernel's bus type of the node (linux/input.h), as 4 hex digits: 0005 Bluetooth, 0003 USB; on the Q80A the IR receiver's
+        // nodes are 0006 (virtual) and 0019 (host). Which kind of remote the interception holds, for the diagnostics (busKind).
+        var bus = DEVICE_BUS_RE.exec(block);
         return n && node ? {
             name: n[1],
             node: '/dev/input/' + node[0],
-            selectable: REMOTE_NAME_RE.test(n[1]) && !NOT_REMOTE_NAME_RE.test(n[1]) && blockHasKeys(block)
+            selectable: REMOTE_NAME_RE.test(n[1]) && !NOT_REMOTE_NAME_RE.test(n[1]) && blockHasKeys(block),
+            pointer: blockHasPointer(block),
+            bus: bus ? bus[1].toLowerCase() : null
         } : null;
     }).filter(Boolean).map(function (d, i, all) {
         d.unique = all.filter(function (x) {return (d.selectable ? x.selectable : true) && x.name === d.name;}).length === 1;
@@ -55,7 +93,7 @@ function Bridge(execute, onEvent, hooks) {
 }
 function callHook(fn, arg){if(typeof fn==='function'){try{fn(arg);}catch(e){}}}
 Bridge.prototype.inventory = function () {
-    return this.execute('cat /proc/bus/input/devices',10000).then(function(r){
+    return this.execute(INVENTORY_COMMAND,10000).then(function(r){
         if (r.exit_code || r.timed_out) throw new Error('input inventory unavailable');
         return devices(r.stdout);
     });
@@ -71,8 +109,10 @@ Bridge.prototype.stop = function (reason) {
     if(server)server.close();
     callHook(this.hooks.onStop,reason?{reason:reason,connected:connected}:null);
 };
+// A helper whose remote is gone: stop it and drop its last error, which no longer describes a remote.
+Bridge.prototype.retire = function () {this.stop(); this.lastError=null;};
 // list (optional): the device list the caller has just read (restoreInput, Vetro UI), so it is not read a second time.
-Bridge.prototype.start = function (device, mode, tokens, list) {
+Bridge.prototype.start = function (device, mode, tokens, list, hdmiVolume) {
     var self=this;
     if (mode==='off') {self.stop(); return Promise.resolve(self.status());}
     if (mode!=='observe' && mode!=='filter') return Promise.reject(new Error('invalid input mode'));
@@ -83,6 +123,9 @@ Bridge.prototype.start = function (device, mode, tokens, list) {
         if(requestGeneration!==self.generation)throw new Error('input request cancelled');
         var selected=list.find(function(d){return (d.node===device || d.unique && d.name===device) && d.selectable;});
         if (!selected) throw new Error('select a unique physical remote device');
+        return dotnet.confirmCli(self.execute).then(function(){return selected;});
+    }).then(function(selected){
+        if(requestGeneration!==self.generation)throw new Error('input request cancelled');
         self.stop(); self.events=[]; self.lastError=null; var generation=self.generation, secret=crypto.randomBytes(32), nonce=crypto.randomBytes(32), seq=0, authenticated=false;
         self.current={mode:mode,device:selected.name,node:selected.node,connected:false,blocked:mode==='filter'?tokens:[]};
         return new Promise(function(resolve,reject){
@@ -133,15 +176,35 @@ Bridge.prototype.start = function (device, mode, tokens, list) {
                 var args=['127.0.0.1',String(address.port),token,selected.name+'@'+selected.node,'evdev','TV',mode,mode==='filter'?tokens.join(','):''];
                 // A filter helper still running from an earlier start (another service run, a bridge that was never told to stop) keeps the
                 // remote grabbed: every new helper then fails EVIOCGRAB with EBUSY and the interception never connects (S95B on 1720.7,
-                // static analysis 2026-11-19). Before a filter start any other filter helper is ended; observers (listen) are left alone.
-                // The pattern does not rely on the argument separators: the Q80A's tr leaves the NULs and the shell drops them.
-                var stale=mode==='filter'?'for d in /proc/[0-9]*; do [ "$(head -c 15 $d/cmdline 2>/dev/null)" = /usr/bin/dotnet ] || continue; case "$(tr \'\\0\' \' \' < $d/cmdline 2>/dev/null)" in *SamsungTvRemoteInputAgent.dll*filter*) kill -9 "${d#/proc/}" 2>/dev/null;; esac; done; ':'';
-                // The last helper's words are kept one start longer (vetro-input.prev.log): a helper that ended on its own (the remote went
-                // away, an exception) is followed within seconds by a new start, whose log would otherwise replace them.
-                var command=stale+'umask 077; mv -f /tmp/vetro-input.log /tmp/vetro-input.prev.log 2>/dev/null; printf %s '+quote(secret.toString('base64'))+' > '+quote(token)+'; nohup /usr/bin/dotnet '+quote(helper)+' '+args.map(quote).join(' ')+' </dev/null >/tmp/vetro-input.log 2>&1 &';
+                // static analysis 2026-11-19). Before a filter start any other filter helper on the same node is ended; helpers holding
+                // other remotes (one per remote, main.js fillFilter) and observers (listen) are left alone.
+                // The command holds no backslash: root agents before 0.7.6 passed each one on doubled (#423), so `\ evdev` reached the
+                // shell as a syntax error and every helper start failed on the Q80A (2026-12-09), and `tr '\0'` became a tr of the
+                // backslash and the digit 0. The agent now passes the command unchanged; reading with cat stays, it needs no tr and gives
+                // the same result with either agent. The shell drops the NULs between the arguments
+                // ($(...) does, bash 3.2 on the Q80A), so the node is followed by "evdev" at once, and event1 never matches event10's
+                // helper. The node is /dev/input/eventN, so it needs no quoting; bash 4.4 and later warn about the NULs, hence 2>/dev/null.
+                var at='*SamsungTvRemoteInputAgent.dll*@'+selected.node;
+                var stale=mode==='filter'?'{ for d in /proc/[0-9]*; do [ "$(head -c 15 $d/cmdline 2>/dev/null)" = /usr/bin/dotnet ] || continue; case "$(cat $d/cmdline 2>/dev/null)" in '+at+'evdev*filter*) kill -9 "${d#/proc/}";; esac; done; } 2>/dev/null; ':'';
+                // Each node's helper writes its own log (/tmp/vetro-input-eventN.log): with one helper per remote, a shared file would be
+                // moved aside by every other start. The last helper's words on that node are kept one start longer (.prev.log): a helper
+                // that ended on its own (the remote went away, an exception) is followed within seconds by a new start, whose log would
+                // otherwise replace them. The node is /dev/input/eventN (devices()), so the name needs no quoting.
+                var log=helperLog(selected.node);
+                if(!log){fail(new Error('invalid input node'));return;}
+                var audioEnv=mode==='filter'&&hdmiVolume===true?'VETRO_HDMI_VOLUME=1 ':'';
+                var command=stale+'umask 077; mv -f '+log+' '+log.replace(LOG_SUFFIX_RE,'.prev.log')+' 2>/dev/null; printf %s '+quote(secret.toString('base64'))+' > '+quote(token)+'; '+audioEnv+'DOTNET_EnableDiagnostics=0 COMPlus_EnableDiagnostics=0 nohup '+dotnet.command()+' '+quote(helper)+' '+args.map(quote).join(' ')+' </dev/null >'+log+' 2>&1 &';
                 self.execute(command,5000,active).then(function(r){if(r.exit_code||r.timed_out)fail(new Error('input helper launch failed'));}).catch(fail);
             });
         });
     });
 };
-module.exports={Bridge:Bridge,devices:devices};
+// The log of the helper on one node; main.js reads them all for the diagnostics (HELPER_LOGS, HELPER_PREV_LOGS: the newest first).
+var LOG_SUFFIX_RE = /\.log$/;
+var LOG_NODE_RE = /^\/dev\/input\/(event\d{1,6})$/;
+function helperLog(node) { var m = LOG_NODE_RE.exec(node); return m ? '/tmp/vetro-input-' + m[1] + '.log' : null; }
+var HELPER_LOGS = '/tmp/vetro-input-event*[0-9].log', HELPER_PREV_LOGS = '/tmp/vetro-input-event*.prev.log';
+// The bus of an input node as a fixed word (the diagnostics never carry a remote's name, which can be personal).
+var BUS_KINDS = {'0003': 'usb', '0005': 'bluetooth', '0006': 'virtual', '0019': 'host'};
+function busKind(bus) { return typeof bus === 'string' ? (Object.prototype.hasOwnProperty.call(BUS_KINDS, bus) ? BUS_KINDS[bus] : 'other') : null; }
+module.exports={Bridge:Bridge,devices:devices,busKind:busKind,INVENTORY_COMMAND:INVENTORY_COMMAND,COPY_MARK:COPY_MARK,helperLog:helperLog,HELPER_LOGS:HELPER_LOGS,HELPER_PREV_LOGS:HELPER_PREV_LOGS};

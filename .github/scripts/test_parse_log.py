@@ -19,6 +19,17 @@ class ParserTests(unittest.TestCase):
         self.assertIn('Unknown; requires a new cold boot',s)
         self.assertIn('single tested TV',s)
 
+    def test_boot_start_key_and_registry_version_rows(self):
+        s = p.markdown(p.analyze(self.report(platform={'running':True,'serviceMetadata':'added','rootAgent':{'connected':True,'uid':0}},
+            selfUpdate={'registry':{'ok':True,'changed':True,'version':'0.7.4'}})))
+        self.assertIn('Boot-start key in the TV registry | Added by Vetro',s)
+        self.assertIn('Version in the TV registry | Written (0.7.4), changed',s)
+        old = p.markdown(p.analyze(self.report(platform={'running':True,'rootAgent':{'connected':True,'uid':0}})))
+        self.assertNotIn('Boot-start key',old,'reports from before 0.7.4 have no such row')
+        self.assertNotIn('selfUpdate',old,'and a missing selfUpdate section is not a problem')
+        bad = p.markdown(p.analyze(self.report(platform={'serviceMetadata':'<script>'},selfUpdate={'registry':{'ok':False,'version':'<b>'}})))
+        self.assertNotIn('<script>',bad);self.assertNotIn('<b>',bad)
+
     def test_service_read_firmware_and_component_details(self):
         s = p.markdown(p.analyze(self.report(
             device={'realModel':'GU75CU7179','firmware':'T-KSU2EBDEUC-1720.7','firmwareSource':'service-read','tizenVersion':'6.5.0'},
@@ -34,6 +45,15 @@ class ParserTests(unittest.TestCase):
         self.assertNotIn('com.someone.private',s)
         self.assertNotIn('<script>',s)
         self.assertNotIn('unrecognised)',s,'launcher, quickWins and components are known sections')
+
+    def test_input_switch_and_teletext_rows(self):
+        s = p.markdown(p.analyze(self.report(launcher={'inputSwitch':{'via':'key-then-launcher','ok':True,'ms':2330,'ageSeconds':5}},
+            tuner={'events':[{'ms':1,'line':"teletext: no page after the press, XF86TTXMIX passed on to Samsung's app rc=0"},{'ms':2,'line':'teletext: not passed on (mode 1, front Tv)'}]})))
+        self.assertIn("Last input switch through Vetro | Confirmed by the launcher's request after the TV's key was not confirmed, 2330 ms", s)
+        self.assertIn('Teletext key passed on by the tuner | 1 time(s) (return codes 0); 1 time(s) not needed or not possible', s)
+        old = p.markdown(p.analyze(self.report(launcher={'inputSwitch':{'via':'<b>','ok':True}}, tuner={'events':[{'line':'shown'}]})))
+        self.assertNotIn('Last input switch', old)
+        self.assertNotIn('Teletext key', old)
 
     def test_tizen_version_two_parts_and_unknown(self):
         s = p.markdown(p.analyze(self.report(device={'realModel':'QE65S95D','firmware':'T-PTMDDEUC-0090-2130.0','tizenVersion':'9.0','tizenVersionSource':'widget-capability'})))

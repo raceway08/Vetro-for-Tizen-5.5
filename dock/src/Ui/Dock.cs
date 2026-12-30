@@ -18,6 +18,7 @@ namespace Launcher.Ui
         // One family per font, no ",Sans" fallback list: Evas 1.25 gives the whole string to fontconfig as one family name, so with the
         // list every weight fell back to SamsungOneUI 400 on the TV (Q80A, 2026-11-11). fontconfig falls back by itself.
         private const string Font = "SamsungOneUI 500";
+        private const string FontBold = "SamsungOneUI 600";   // a tile's name under it (Names under icons): names are 600
 
         private readonly IntPtr _win, _evas;
         private readonly DockLayout _layout;
@@ -25,7 +26,7 @@ namespace Launcher.Ui
         private readonly string _assets;
         private readonly Action<string> _log;
 
-        private IntPtr _rim, _pill, _clip, _appsClip, _highlight, _highlight2, _ring, _ring2, _clock, _divider;
+        private IntPtr _rim, _pill, _clip, _appsClip, _highlight, _highlight2, _ring, _ring2, _clock, _divider, _topClock;
         // Two name labels cross-fade (see LabelFader): the name under the icon being left and the one being reached.
         private readonly IntPtr[] _label = new IntPtr[2];
         private readonly LabelFader _fader = new LabelFader();
@@ -35,6 +36,11 @@ namespace Launcher.Ui
         // an optional second one below the apps pill.
         private NavHint _hint;
         private readonly NavHint _hintBelow;
+        // Moving a tile: its own key hint takes the line under the bar (the page's hints step aside meanwhile). Set before Build.
+        private NavHint _moveHint;
+        /// <summary>The words and keys of the hint while a tile moves (<see cref="RowEdit.MoveKeys"/>); set before <see cref="Build"/>.</summary>
+        public string[] MoveHint { set { _moveHint = value == null ? null : new NavHint(value, false); } }
+
         private Box _dividerBox;
         private int _dividerAlpha = -1;
         private readonly IntPtr[] _icon;
@@ -45,6 +51,7 @@ namespace Launcher.Ui
 
         private readonly Box[] _iconBox;
         private readonly int[] _iconAlpha;
+        private readonly int[] _iconInk;   // the colour a pinned pill is tinted with (white, slate on the ice capsule)
         private Box _rimBox, _pillBox, _hlBox, _hlBox2, _ringBox, _ringBox2;
         private int _chromeAlpha = -1, _hlAlpha = -1, _hlAlpha2 = -1, _clockAlpha = -1, _ringAlpha = -1, _ringAlpha2 = -1;
         private int _hlRgb = -1, _hlRgb2 = -1;
@@ -52,6 +59,7 @@ namespace Launcher.Ui
         private readonly int[] _glowRgb;
         private bool _hlRound, _hlRound2;      // which outline each glow object currently shows
         private int _clockW, _clockX = int.MinValue, _clockY = int.MinValue;
+        private int _topClockW, _topClockX = int.MinValue, _topClockY = int.MinValue, _topClockAlpha = -1;
         private int _current = -1;
         private bool _clipSet;
 
@@ -71,7 +79,7 @@ namespace Launcher.Ui
             if (keyHint != null) _hint = new NavHint(keyHint, hintUp);
         }
 
-        /// <param name="hintBelow">Word of a second hint under the pill, with a down chevron ("Task manager"), or null.
+        /// <param name="hintBelow">Word of a second hint under the pill, with a down chevron ("Control center", or the one card's title), or null.
         /// Only used with an up hint, and the layout needs <see cref="DockLayout.BelowBand"/> to have room for it.</param>
         public Dock(IntPtr win, DockLayout layout, AppEntry[] items, string assetsDir, Action<string> log, string hint, bool hintUp, string hintBelow)
         {
@@ -86,6 +94,7 @@ namespace Launcher.Ui
             _iconKey = new string[items.Length];
             _iconBox = new Box[items.Length];
             _iconAlpha = new int[items.Length];
+            _iconInk = new int[items.Length];
             _glowRgb = new int[items.Length];
             for (int i = 0; i < items.Length; i++) { _iconBox[i].W = -1; _iconAlpha[i] = -1; _glowRgb[i] = Design.GlowColor; }
             _rimBox.W = _pillBox.W = _hlBox.W = _hlBox2.W = _ringBox.W = _ringBox2.W = -1;
@@ -136,15 +145,30 @@ namespace Launcher.Ui
                 _dividerBox.W = -1;
             }
 
-            if (Design.ShowLabels)
+            if (DockLayout.NameLabels)
                 for (int k = 0; k < 2; k++)
                 {
                     _label[k] = Efl.evas_object_text_add(_evas);
-                    Efl.evas_object_text_font_set(_label[k], Font, 26);
+                    Efl.evas_object_text_font_set(_label[k], FontBold, 26);
+                    // 0.0 keeps the start of a name wider than the bar and ends it in "…" (1.0 keeps the end: "…uTube" on the Q80A, 2026-12-04).
+                    Efl.evas_object_text_ellipsis_set(_label[k], 0.0);
+                    Efl.evas_object_resize(_label[k], _nameMaxW, DockLayout.LabelH);
                     SoftShadow(_label[k]);
                     TintText(_label[k], 0);
                     Efl.evas_object_show(_label[k]);
                 }
+
+            // The clock above the bar (Clock option): on every page whose bar sits on the apps bar's line (a lifted bar takes that band).
+            if (DockLayout.ClockMode != 0 && !_layout.Lifted)
+            {
+                _topClock = Efl.evas_object_text_add(_evas);
+                Efl.evas_object_text_font_set(_topClock, Font, 26);
+                Efl.evas_object_text_text_set(_topClock, "--:--");
+                _topClockW = Efl.evas_object_text_horiz_advance_get(_topClock);
+                SoftShadow(_topClock);
+                TintText(_topClock, 0);
+                Efl.evas_object_show(_topClock);
+            }
 
             if (Design.ShowClock)
             {
@@ -158,21 +182,69 @@ namespace Launcher.Ui
 
             if (_hint != null) BuildHint(_hint);
             if (_hintBelow != null) BuildHint(_hintBelow);
+            if (_moveHint != null) { _moveHint.Hidden = true; BuildHint(_moveHint); }
+            if (DockLayout.NameLabels) _nameDy = BandBase - AscentOf(Efl.evas_object_text_vert_advance_get(_label[0])) - 1 - (DockLayout.CapsuleH - DockLayout.LabelH) / 2;
+            ArrangeHints();
         }
 
-        private const int HintChev = 24, HintGap = 4;
-        // A key hint's parts, as in the Control center cards' footer (CardChrome): keys 34 px, 2 px between two keys, 8 between a key and its
-        // word, 40 between two groups. Keys at 85% and words at 90%, the dock's other hints' strength.
-        private const int HintKey = 34, HintKeyGap = 2, HintInner = 8, HintGroup = 40;
+        /// <summary>
+        /// The line under the bar has one baseline, <see cref="BandBase"/> px under the hints' top: the name (26 px) and the hints' words
+        /// (24 px) both stand on it, never each centred by its own box (they were 4 px apart). As on the cards (CardChrome.HeaderBase).
+        /// </summary>
+        private const int BandBase = 25;
+        private int _nameDy;
+        /// <summary>How far under its top a text's baseline is: 0.775 of its line height in the TV's font (CardChrome.AscentOf).</summary>
+        private static int AscentOf(int lineHeight) { return (int)Math.Round(lineHeight * 0.775); }
 
         /// <summary>
-        /// The parts of a key hint for Sources and All apps: hold OK adds the entry to the row or takes it out, Down or Back go back to the row.
-        /// <paramref name="canAdd"/> false (a Sources list without row keys, written by an older Vetro): only the way back.
+        /// The band under the bar: the hints end at its right ("Source" then "Control center", or a page's keys), the name starts at its left
+        /// and may reach up to the hints, ending in "…" when longer. Run after any hint changes its words.
+        /// </summary>
+        private void ArrangeHints()
+        {
+            // Under a narrow bar (Sources with a few inputs) the band runs on past the bar's right end, inside the window, so a name keeps
+            // NameRoom beside the keys and still starts under the first icon.
+            int hintsW = 0;
+            foreach (NavHint h in new[] { _moveHint, _hintBelow, _hint }) if (h != null && h.W > 0) hintsW += (hintsW > 0 ? HintGroup : 0) + h.W;
+            int left = _layout.NameLeft, right = _layout.HintRight;
+            int need = (DockLayout.NameLabels ? NameRoom + HintGroup : 0) + hintsW, extra = need - (right - left);
+            if (extra > 0) right = Math.Min(_layout.WinW - DockLayout.Margin, left + need);
+            _nameLeft = left;
+            foreach (NavHint h in new[] { _moveHint, _hintBelow, _hint })
+            {
+                if (h == null) continue;
+                h.X = right - h.W;
+                h.Y = int.MinValue;      // placed again on the next frame
+                if (h.W > 0) right = h.X - HintGroup;
+            }
+            int nameW = Math.Max(1, right - left);
+            if (nameW != _nameMaxW) { _nameMaxW = nameW; _nameBoxDirty = true; }
+            _labelX[0] = _labelX[1] = int.MinValue;
+        }
+        /// <summary>The least room a name keeps beside the hints, in pixels: "HDMI 1" and a short device name. Kept small so the line stays
+        /// under a short Sources bar; a longer name ends in "...".</summary>
+        private const int NameRoom = 200;
+        private int _nameMaxW = 1, _nameLeft;
+        private bool _nameBoxDirty = true;
+
+        private const int HintChev = 24, HintGap = 4;
+        // chev_up / chev_down leave 2 px empty at their right: the hints end that much further right, so the chevron's tip stands on
+        // the bar's right edge like the clock's last digit and the pills (it stood 3 px short, preview 2026-12-10).
+        private const int ChevInset = 2;
+        // A key hint's parts, as in the Control center cards' footer (CardChrome): keys 34 px, 2 px between two keys, 8 between a key and its
+        // word, 40 between two groups. Keys at 85% and words at 90%, the dock's other hints' strength. Words at 24 px, the label size:
+        // at 22 they faded over a light picture.
+        private const int HintKey = 34, HintKeyGap = 2, HintInner = 8, HintGroup = 40, HintWord = 24;
+
+        /// <summary>
+        /// The parts of a key hint for Sources and All apps: hold OK adds the entry to the row or takes it out. The way back (Down or Back)
+        /// is not written: with it the line ran past a short Sources bar, and Back is the key everyone tries first.
+        /// <paramref name="canAdd"/> false (a Sources list without row keys, written by an older Vetro): only the way back, the line's one hint.
         /// </summary>
         public static string[] KeyHint(bool canAdd)
         {
             return canAdd
-                ? new[] { "Hold", "key_ok", "add or take out", "|", "key_down", "key_back", "return" }
+                ? new[] { "Hold", "key_ok", "add or take out" }
                 : new[] { "key_down", "key_back", "return" };
         }
 
@@ -197,15 +269,19 @@ namespace Launcher.Ui
             public readonly List<HintPart> Parts = new List<HintPart>();
             public HintPart Lead;            // the first word: it carries a word said for a while
             public int W, X, Alpha = -1, Y = int.MinValue;
-            public bool ShowChev, Override;
+            public bool ShowChev, Override, Hidden;
             public NavHint(string[] spec, bool up)
             {
                 Spec = spec; Up = up;
                 foreach (string s in spec) if (s.StartsWith("key_", StringComparison.Ordinal)) HasKeys = true;
-                ShowChev = !HasKeys;
+                // An empty word (the apps page with Sources off): nothing shown until a word is said for a while (moving a tile).
+                ShowChev = !HasKeys && !Idle;
             }
 
-            public bool Shown(HintPart p) { return !Override || p == Lead; }
+            /// <summary>True for a hint with no words of its own: only a word said for a while shows.</summary>
+            public bool Idle { get { return Spec.Length == 1 && Spec[0].Length == 0; } }
+
+            public bool Shown(HintPart p) { return !Hidden && (!Override || p == Lead); }
 
             public IEnumerable<IntPtr> Objects()
             {
@@ -219,13 +295,15 @@ namespace Launcher.Ui
                 int w = 0, last = -1;
                 for (int i = 0; i < Parts.Count; i++) if (Shown(Parts[i])) last = i;
                 for (int i = 0; i <= last; i++) if (Shown(Parts[i])) w += Parts[i].W + (i < last && !Override ? Parts[i].Gap : 0);
-                if (ShowChev) w += HintGap + HintChev;
-                W = w;
+                if (ShowChev && !Hidden) w += HintGap + HintChev - ChevInset;
+                W = Hidden ? 0 : w;
                 X = layout.HintLeft(w);
             }
         }
 
-        private const int ShadowAlpha = 150;
+        // Every text of the dock stands on the video with no panel under it: a darker halo keeps the clock, the name and the hints
+        // readable over a light picture (150 was too faint there).
+        private const int ShadowAlpha = 200;
 
         /// <summary>Text opacity (0..255). The shadow has its own colour and must fade with the text, or a faded or
         /// vanished name would leave its shadow behind as a halo.</summary>
@@ -264,12 +342,12 @@ namespace Launcher.Ui
                 else
                 {
                     p.Obj = Efl.evas_object_text_add(_evas);
-                    Efl.evas_object_text_font_set(p.Obj, Font, 22);
+                    Efl.evas_object_text_font_set(p.Obj, Font, HintWord);
                     Efl.evas_object_text_text_set(p.Obj, s);
                     // No backing shape: a soft dark shadow keeps the word readable over bright video.
                     SoftShadow(p.Obj);
                     p.W = Efl.evas_object_text_horiz_advance_get(p.Obj);
-                    p.Dy = (DockLayout.CapsuleH - Efl.evas_object_text_vert_advance_get(p.Obj)) / 2 - 1;
+                    p.Dy = BandBase - AscentOf(Efl.evas_object_text_vert_advance_get(p.Obj)) - 1;   // on the line's baseline
                     if (h.Lead == null) h.Lead = p;
                 }
                 Efl.evas_object_show(p.Obj);
@@ -298,8 +376,8 @@ namespace Launcher.Ui
         /// </summary>
         public void SetVisible(bool visible)
         {
-            var top = new List<IntPtr> { _rim, _pill, _clip, _label[0], _label[1], _clock };
-            foreach (NavHint h in new[] { _hint, _hintBelow }) if (h != null) top.AddRange(h.Objects());
+            var top = new List<IntPtr> { _rim, _pill, _clip, _label[0], _label[1], _clock, _topClock };
+            foreach (NavHint h in new[] { _hint, _hintBelow, _moveHint }) if (h != null) top.AddRange(h.Objects());
             foreach (IntPtr o in top)
             {
                 if (o == IntPtr.Zero) continue;
@@ -315,6 +393,21 @@ namespace Launcher.Ui
         {
             SetHint(_hint, main, chevron);
             SetHint(_hintBelow, below, true);
+            ArrangeHints();
+        }
+
+        /// <summary>Moving a tile (true): the move hint takes the line under the bar and the page's hints step aside; false puts them back.</summary>
+        public void SetMoving(bool on)
+        {
+            if (_moveHint == null) return;
+            foreach (NavHint h in new[] { _hint, _hintBelow, _moveHint })
+            {
+                if (h == null) continue;
+                h.Hidden = h == _moveHint ? !on : on;
+                h.Measure(_layout);
+                h.Y = int.MinValue; h.Alpha = -1;   // placed and tinted again on the next frame
+            }
+            ArrangeHints();
         }
 
         private void SetHint(NavHint h, string word, bool chevron)
@@ -324,7 +417,7 @@ namespace Launcher.Ui
             h.Lead.W = Efl.evas_object_text_horiz_advance_get(h.Lead.Obj);
             // A key hint says the other words alone: its keys and its other words step aside until its own words come back.
             h.Override = word != null && (h.HasKeys || h.Parts.Count > 1);
-            h.ShowChev = !h.HasKeys && (word == null || chevron);
+            h.ShowChev = !h.HasKeys && (word == null ? !h.Idle : chevron);
             h.Measure(_layout);
             h.Y = int.MinValue; h.Alpha = -1;   // placed and tinted again on the next frame
         }
@@ -394,10 +487,10 @@ namespace Launcher.Ui
         /// <summary>Deletes every object of the page (the row was rebuilt with other tiles); the page is not used again.</summary>
         public void Destroy()
         {
-            var all = new List<IntPtr> { _rim, _pill, _highlight, _highlight2, _ring, _ring2, _divider, _label[0], _label[1], _clock, _appsClip, _clip };
+            var all = new List<IntPtr> { _rim, _pill, _highlight, _highlight2, _ring, _ring2, _divider, _label[0], _label[1], _clock, _topClock, _appsClip, _clip };
             all.AddRange(_icon); all.AddRange(_initials);
             if (_badge != null) { all.AddRange(_badge); all.AddRange(_badgeBg); }
-            foreach (NavHint h in new[] { _hint, _hintBelow }) if (h != null) all.AddRange(h.Objects());
+            foreach (NavHint h in new[] { _hint, _hintBelow, _moveHint }) if (h != null) all.AddRange(h.Objects());
             foreach (IntPtr x in all) if (x != IntPtr.Zero) Efl.evas_object_del(x);
         }
 
@@ -410,17 +503,31 @@ namespace Launcher.Ui
 
         public void SetClock(string text)
         {
+            if (_topClock != IntPtr.Zero)
+            {
+                Efl.evas_object_text_text_set(_topClock, text);
+                _topClockW = Efl.evas_object_text_horiz_advance_get(_topClock);
+                _topClockX = int.MinValue;   // re-place on the next frame: "9:59 AM" and "10:00 AM" differ in width
+            }
             if (_clock == IntPtr.Zero) return;   // this design shows no clock
             Efl.evas_object_text_text_set(_clock, text);
             _clockW = Efl.evas_object_text_horiz_advance_get(_clock);
             _clockX = int.MinValue;   // re-place on the next frame: the width may have changed
         }
 
+        /// <summary>
+        /// What the light behind the focus is: the soft glow behind an icon, or under a pinned pill the ice capsule (pill_cap nine-sliced
+        /// to the pill, as in the osd 123 and the Control center: "one focus", DESIGN.md). The pill's own outline and word turn slate on it.
+        /// Until 2026-12-10 a pill had a white glow whose middle showed through the outline as a grey fill.
+        /// </summary>
         private void GlowShape(IntPtr img, ref bool round, bool wantRound)
         {
             if (round == wantRound) return;
             round = wantRound;
-            Efl.evas_object_image_file_set(img, Path.Combine(_assets, (round ? "dock_glow_pill" : "dock_glow") + ".png"), null);
+            Efl.evas_object_image_file_set(img, Path.Combine(_assets, (round ? "pill_cap" : "dock_glow") + ".png"), null);
+            int border = round ? Design.CapSlice : 0;
+            Efl.evas_object_image_border_set(img, border, border, border, border);
+            Efl.evas_object_image_border_scale_set(img, round ? DockLayout.PillItemH / 2.0 / Design.CapSlice : 1.0);
         }
 
         /// <summary>The focus ring image: a white outline that is scaled to the icon's box, so its corners keep the icon's proportions.</summary>
@@ -494,7 +601,7 @@ namespace Launcher.Ui
                 string why;
                 PreparedIcon p = PutRegistryIcon(img, e.IconPath, IconPrep.MaxSide, true, out _iconKey[idx], out why);
                 if (p == null) { _log("registry icon " + why + ": " + e.Slug); return false; }
-                if (p.Hue >= 0) _glowRgb[idx] = p.Hue;
+                if (p.Hue >= 0) _glowRgb[idx] = GlowFor(p.Hue);
                 if (DumpIconsTo != null) _log("dump " + e.Slug + ": " + (Efl.evas_object_image_save(img, Path.Combine(DumpIconsTo, e.Slug + ".png"), null, "compress=5") ? "ok" : "failed"));
                 return true;
             }
@@ -574,14 +681,23 @@ namespace Launcher.Ui
                 IntPtr data = Efl.evas_object_image_data_get(img, false);
                 if (data == IntPtr.Zero) return;
                 int hue = IconPrep.DominantColor(ReadPixels(data, Efl.evas_object_image_stride_get(img), w, h), w, h);
-                if (hue >= 0) _glowRgb[idx] = hue;
+                if (hue >= 0) _glowRgb[idx] = GlowFor(hue);
             }
             catch (Exception ex) { _log("glow colour unavailable (" + _items[idx].Slug + "): " + ex.Message); }
         }
 
+        /// <summary>The glow for an icon's dominant colour: lifted into a light (<see cref="IconPrep.GlowLight"/>), the ice glow for a grey.</summary>
+        private static int GlowFor(int dominant)
+        {
+            int light = IconPrep.GlowLight(dominant);
+            return light >= 0 ? light : Design.GlowColor;
+        }
+
+        /// <summary>The colour of the light behind item <paramref name="i"/>: the ice capsule under a pinned pill, else the icon's glow.</summary>
         private int GlowRgb(int i)
         {
-            return i < 0 || _layout.IsPinned(i) || !DockLayout.GlowFromIcon ? Design.GlowColor : _glowRgb[i];
+            if (i >= 0 && _layout.IsPinned(i)) return Design.RingColor;
+            return i < 0 || !DockLayout.GlowFromIcon ? Design.GlowColor : _glowRgb[i];
         }
 
         internal static uint[] ReadPixels(IntPtr data, int stride, int w, int h)
@@ -628,6 +744,17 @@ namespace Launcher.Ui
         /// <summary>Premultiplied white at the given opacity (0..255).</summary>
         private static void Tint(IntPtr o, int a) { Efl.evas_object_color_set(o, a, a, a, a); }
 
+        /// <summary>0xRRGGBB from <paramref name="from"/> to <paramref name="to"/> at <paramref name="t"/> (0..1).</summary>
+        private static int Mix(int from, int to, float t)
+        {
+            if (t <= 0f) return from;
+            if (t >= 1f) return to;
+            int r = (int)Math.Round(((from >> 16) & 0xFF) + (((to >> 16) & 0xFF) - ((from >> 16) & 0xFF)) * t);
+            int g = (int)Math.Round(((from >> 8) & 0xFF) + (((to >> 8) & 0xFF) - ((from >> 8) & 0xFF)) * t);
+            int b = (int)Math.Round((from & 0xFF) + ((to & 0xFF) - (from & 0xFF)) * t);
+            return (r << 16) | (g << 8) | b;
+        }
+
         /// <summary>Premultiplied colour (0xRRGGBB) at the given opacity: tints a white image.</summary>
         private static void TintRgb(IntPtr o, int a, int rgb)
         {
@@ -637,7 +764,7 @@ namespace Launcher.Ui
         public void Apply(Controller c)
         {
             int slide = c.Slide;
-            int presence = (int)Math.Round(255f * c.Presence);
+            int presence = (int)Math.Round(255f * c.ChromePresence);   // the glass and rim; the items follow Presence (ItemPresence)
             float fp = c.FocusPos, scroll = c.Scroll;
 
             // Backdrop: moves only while the dock slides in or out.
@@ -670,16 +797,18 @@ namespace Launcher.Ui
             Place(_highlight, ref _hlBox, _layout.GlowBox(g1, scroll, c.ItemSlide(g1)));
             Place(_highlight2, ref _hlBox2, _layout.GlowBox(g2, scroll, c.ItemSlide(g2)));
             int ga1 = (int)Math.Round(255f * c.ItemPresence(g1) * (1f - w2)), ga2 = (int)Math.Round(255f * c.ItemPresence(g2) * w2);
+            int ca1 = pin1 ? (int)Math.Round(ga1 * Design.FocusFillAlpha) : ga1, ca2 = pin2 ? (int)Math.Round(ga2 * Design.FocusFillAlpha) : ga2;
             int gc1 = GlowRgb(g1), gc2 = GlowRgb(g2);
-            if (ga1 != _hlAlpha || gc1 != _hlRgb) { _hlAlpha = ga1; _hlRgb = gc1; TintRgb(_highlight, ga1, gc1); }
-            if (ga2 != _hlAlpha2 || gc2 != _hlRgb2) { _hlAlpha2 = ga2; _hlRgb2 = gc2; TintRgb(_highlight2, ga2, gc2); }
+            if (ca1 != _hlAlpha || gc1 != _hlRgb) { _hlAlpha = ca1; _hlRgb = gc1; TintRgb(_highlight, ca1, gc1); }
+            if (ca2 != _hlAlpha2 || gc2 != _hlRgb2) { _hlAlpha2 = ca2; _hlRgb2 = gc2; TintRgb(_highlight2, ca2, gc2); }
 
             // The focus ring hugs the selected icon (never a pill) and grows with it, so it keeps the icon's own corner radius.
             Place(_ring, ref _ringBox, _layout.RingBox(g1, fp, scroll, c.ItemSlide(g1)));
             Place(_ring2, ref _ringBox2, _layout.RingBox(g2, fp, scroll, c.ItemSlide(g2)));
             int ra1 = pin1 ? 0 : ga1, ra2 = pin2 ? 0 : ga2;
-            if (ra1 != _ringAlpha) { _ringAlpha = ra1; TintRgb(_ring, ra1, Design.RingColor); }
-            if (ra2 != _ringAlpha2) { _ringAlpha2 = ra2; TintRgb(_ring2, ra2, Design.RingColor); }
+            // dock_ring.png is already drawn in the ring's ice (make-glass.cjs): tinted white, or the two multiply to #CCE6FF.
+            if (ra1 != _ringAlpha) { _ringAlpha = ra1; Tint(_ring, ra1); }
+            if (ra2 != _ringAlpha2) { _ringAlpha2 = ra2; Tint(_ring2, ra2); }
 
             for (int i = 0; i < _icon.Length; i++)
             {
@@ -691,10 +820,12 @@ namespace Launcher.Ui
                 float amount = DockLayout.Amount(fp, i);
                 float dim = _layout.IsPinned(i) ? Design.PillDim : Design.IconDim;
                 int a = (int)Math.Round(255f * c.ItemPresence(i) * (dim + (1f - dim) * amount));
-                if (a != _iconAlpha[i])
+                // A pinned pill on the ice capsule: its white outline and word turn slate as the focus reaches it.
+                int ink = _layout.IsPinned(i) ? Mix(0xFFFFFF, Design.ShellColor, amount) : 0xFFFFFF;
+                if (a != _iconAlpha[i] || ink != _iconInk[i])
                 {
-                    _iconAlpha[i] = a;
-                    Tint(_icon[i], a);
+                    _iconAlpha[i] = a; _iconInk[i] = ink;
+                    TintRgb(_icon[i], a, ink);
                     if (_initials[i] != IntPtr.Zero) Efl.evas_object_color_set(_initials[i], a, a, a, a);
                 }
                 // The letters follow their tile: moved only when the tile moved (Swap forgets the tile's box, so a swapped tile moves them too).
@@ -729,10 +860,13 @@ namespace Launcher.Ui
                 if (da != _dividerAlpha) { _dividerAlpha = da; Tint(_divider, da); }
             }
 
-            if (Design.ShowLabels) ApplyLabels(c, slide, presence, scroll);
+            if (DockLayout.NameLabels) ApplyLabels(c, slide, presence, scroll);
             if (Design.ShowClock) ApplyClock(slide, presence);
-            if (_hint != null && _hint.Parts.Count > 0) ApplyHint(_hint, _layout.HintTop(slide), presence);
+            if (_topClock != IntPtr.Zero) ApplyTopClock(slide, presence);
+            // Every hint is on the line under the bar, in its right corner (the name has the left one): the bar itself never grows.
+            if (_hint != null && _hint.Parts.Count > 0) ApplyHint(_hint, _layout.HintBelowTop(slide), presence);
             if (_hintBelow != null && _hintBelow.Parts.Count > 0) ApplyHint(_hintBelow, _layout.HintBelowTop(slide), presence);
+            if (_moveHint != null && _moveHint.Parts.Count > 0) ApplyHint(_moveHint, _layout.HintBelowTop(slide), presence);
         }
 
         private static void ApplyHint(NavHint h, int y, int presence)
@@ -755,13 +889,26 @@ namespace Launcher.Ui
             {
                 h.Alpha = presence;
                 int a = presence * 9 / 10, ka = presence * 85 / 100;
-                if (h.Chev != IntPtr.Zero) Tint(h.Chev, h.ShowChev ? a : 0);
+                if (h.Chev != IntPtr.Zero) Tint(h.Chev, h.ShowChev && !h.Hidden ? a : 0);
                 foreach (HintPart p in h.Parts)
                 {
                     if (p.Key) Tint(p.Obj, h.Shown(p) ? ka : 0);
                     else TintText(p.Obj, h.Shown(p) ? a : 0);
                 }
             }
+        }
+
+        private void ApplyTopClock(int slide, int presence)
+        {
+            int x = _layout.ClockX(_topClockW), y = _layout.ClockTop(slide);
+            if (x != _topClockX || y != _topClockY)
+            {
+                _topClockX = x; _topClockY = y;
+                Efl.evas_object_move(_topClock, x, y);
+            }
+            // As quiet as the hints: there to be glanced at (90%, the hints' words; 80% faded over a light picture).
+            int a = presence * 9 / 10;
+            if (a != _topClockAlpha) { _topClockAlpha = a; TintText(_topClock, a); }
         }
 
         private void ApplyClock(int slide, int presence)
@@ -782,24 +929,29 @@ namespace Launcher.Ui
         private void ApplyLabels(Controller c, int slide, int presence, float scroll)
         {
             _fader.Update(c.FocusTarget, c.FocusPos);
-            int y = _layout.LabelTop(slide);
-            bool moveY = y != _labelY;
-            _labelY = y;
+            int y = _layout.NameTop(slide) + _nameDy;   // on the line's baseline, with the hints' words
+            bool moveY = y != _labelY, box = _nameBoxDirty;
+            _labelY = y; _nameBoxDirty = false;
             for (int k = 0; k < 2; k++)
             {
                 int idx = _fader.Index[k];
-                if ((_fader.Dirty & (1 << k)) != 0 && idx >= 0)
+                if (((_fader.Dirty & (1 << k)) != 0 || box) && idx >= 0)
                 {
                     // A pill carries its own name; nothing is written under it.
                     string text = _layout.IsPinned(idx) ? "" : idx == _moving ? "\u2039  " + _items[idx].Label + "  \u203a" : idx == _current ? _items[idx].Label + "  \u00b7  current" : _marked != null && _marked.Contains(idx) ? _items[idx].Label + "  \u00b7  in the row" : _items[idx].Label;
                     Efl.evas_object_text_text_set(_label[k], text);
-                    _labelW[k] = Efl.evas_object_text_horiz_advance_get(_label[k]);
+                    // The box keeps the bar's inner width: an ellipsised text is cut at its box, and Evas sizes a text object to its text on every
+                    // set, so without this the next, longer name was cut to the last one's width (Q80A, 2026-12-04). Set again after each text, like
+                    // the cards' rows. _labelW is where the letters end, for centring.
+                    Efl.evas_object_resize(_label[k], _nameMaxW, DockLayout.LabelH);
+                    _labelW[k] = Math.Min(Efl.evas_object_text_horiz_advance_get(_label[k]), _nameMaxW);
                     _labelX[k] = int.MinValue;   // placed again below
                 }
                 int a = idx < 0 ? 0 : (int)Math.Round(presence * _fader.Weight[k]);
                 if (idx >= 0)
                 {
-                    int x = _layout.LabelLeft(idx, scroll, _labelW[k]);
+                    // Always the bar's bottom left corner: the name no longer follows its icon, so a long name never meets the hints.
+                    int x = _nameLeft;
                     if (x != _labelX[k] || moveY) { _labelX[k] = x; Efl.evas_object_move(_label[k], x, y); }
                 }
                 if (a != _labelAlpha[k]) { _labelAlpha[k] = a; TintText(_label[k], a); }

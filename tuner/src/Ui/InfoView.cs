@@ -70,7 +70,7 @@ namespace Tuner.Ui
         public bool GroupFade { get { return false; } }
 
         public bool Visible { get { return _s.Visible; } }
-        public void Hide() { _s.Hide(); _veil.SetInfo(false); }
+        public void Hide() { _s.Hide(); _veil.SetInfo(false); _shownSource = _shownAudio = _shownDesc = ""; }
 
         // The description is wrapped by measuring longer and longer beginnings on a hidden probe. Not remembered: each programme brings new words.
         private readonly Func<string, int> _measure;
@@ -108,19 +108,41 @@ namespace Tuner.Ui
             Theme.MoveHalo(_name, nameX, Theme.TopOf(NameTop, NameSize, Theme.HaloPad));
             Theme.MoveHalo(_num, X0, Theme.TopFor(Theme.Baseline(NameTop, NameSize), NumSize, Theme.HaloPad));   // the number stands on the name's baseline
             if (d.Logo != null) _logo.Show(d.Logo, LogoX, LogoY, LogoSize); else _logo.Hide();
-            if (d.NoProgram) { Texts.Set(_title, ""); Surface.SetFitted(_none, "No programme information", Right - X0); Efl.evas_object_show(_none); }
+            if (d.NoProgram) { Texts.Set(_title, ""); Surface.SetFitted(_none, GuideScene.NoProgrammeFor(d.TvPlus), Right - X0); Efl.evas_object_show(_none); }
             else { Efl.evas_object_hide(_none); Surface.SetFitted(_title, d.Title, Right - X0); }
             if (d.Fraction == null) _progress.Clear();
             else _progress.Set(X0, Col, TimesTop, LineY, d.Start, d.End, d.Left, d.Fraction.Value);
             RightAt(_clock, d.Clock, ClockRight, ClockTop, ClockSize);
             RightAt(_date, d.Date, Right, DateTop, SideSize);
+            bool onScreen = _s.Visible;
+            string audio = d.Audio.Length > 0 ? "Audio: " + d.Audio : "";
             RightAt(_source, d.Source, Right, SourceTop, SideSize);
-            RightAt(_audio, d.Audio.Length > 0 ? "Audio: " + d.Audio : "", Right, AudioTop, SideSize);
+            RightAt(_audio, audio, Right, AudioTop, SideSize);
             var lines = InfoText.Wrap(d.Description, Col - X0, DescriptionLines, _measure);
             for (int i = 0; i < _desc.Length; i++) Texts.Set(_desc[i], i < lines.Count ? lines[i] : "");
+            // What the worker reads after the panel came (the description, the tuner, the audio track) fades in instead of appearing at once.
+            Arrive(ref _shownSource, d.Source, _source, "info:source", onScreen);
+            Arrive(ref _shownAudio, audio, _audio, "info:audio", onScreen);
+            Arrive(ref _shownDesc, d.Description, IntPtr.Zero, "info:desc", onScreen);
             DrawNext(d.NextStart, d.NextTitle);
             _veil.SetInfo(true);
             _s.Show();
+        }
+
+        private string _shownSource = "", _shownAudio = "", _shownDesc = "";
+
+        /// <summary>
+        /// A text that was empty and now has words, on a panel already on screen: it comes in over <see cref="Motion.FadeSeconds"/> (the
+        /// description's lines when <paramref name="t"/> is IntPtr.Zero). The same text drawn again, or a panel coming in (its own entrance), changes nothing.
+        /// </summary>
+        private void Arrive(ref string shown, string now, IntPtr t, string key, bool onScreen)
+        {
+            now = now ?? "";
+            bool fresh = onScreen && shown.Length == 0 && now.Length > 0;
+            shown = now;
+            if (!fresh) { if (now.Length == 0) Anim.Cancel(key); return; }
+            if (t != IntPtr.Zero) Anim.Run(key, Motion.FadeSeconds, 0, Motion.Linear, p => Theme.TintHalo(t, (int)Math.Round(Theme.VeilMuted * p)));
+            else Anim.Run(key, Motion.FadeSeconds, 0, Motion.Linear, p => { foreach (IntPtr line in _desc) Theme.TintHalo(line, (int)Math.Round(Theme.VeilMuted * p)); });
         }
     }
 }

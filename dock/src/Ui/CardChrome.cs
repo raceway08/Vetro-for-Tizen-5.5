@@ -38,6 +38,7 @@ namespace Launcher.Ui
         // frame. _version moves on with every change of a text or of the rows, so a placement made for the old ones is not kept.
         private int _version, _titleW, _titleAsc, _subH, _subAsc, _emptyW, _emptyH, _footTotal;
         private bool _clipPlaced;
+        private bool? _shown;
         // What the panel, the capsule and the rows were last placed for: a frame with the same values (the card at rest, or another card's
         // selection moving) moves and resizes nothing.
         private PlaceKey _chromeAt, _plateAt, _barAt;
@@ -49,6 +50,24 @@ namespace Launcher.Ui
         }
 
         public TaskLayout Layout { get { return _layout; } }
+
+        /// <summary>Horizontal carousel scroll offset in pixels; invalidates cached placement when changed.</summary>
+        public void SetShiftX(int shiftX)
+        {
+            if (_layout.ShiftX == shiftX) return;
+            _layout.ShiftX = shiftX;
+            Changed();
+        }
+
+        /// <summary>True when any pixel of this card (including its rim) overlaps the visible card viewport.</summary>
+        public bool IsInViewport()
+        {
+            int left = _layout.PanelX - Design.ShellBorderW;
+            int right = _layout.PanelX + _layout.PanelW + Design.ShellBorderW;
+            int clipLeft = _layout.ViewportLeft - Design.ShellBorderW;
+            int clipRight = clipLeft + _layout.ViewportW + 2 * Design.ShellBorderW;
+            return right > clipLeft && left < clipRight;
+        }
 
         /// <summary>
         /// How far under its top a text's baseline is. This binding has no ascent getter, so it is taken from the line height: ascent is 0.775 of
@@ -206,8 +225,11 @@ namespace Launcher.Ui
             return img;
         }
 
+        /// <summary>Shows or hides the card. The launcher asks on every frame of the Control center; only a change reaches Evas.</summary>
         public void SetVisible(bool visible)
         {
+            if (_clip == IntPtr.Zero || _shown == visible) return;
+            _shown = visible;
             if (visible) Efl.evas_object_show(_clip); else Efl.evas_object_hide(_clip);
         }
 
@@ -257,15 +279,17 @@ namespace Launcher.Ui
         protected int ApplyChrome(TaskController c, int n, bool focused, out bool retint, bool capsule = true)
         {
             int slide = c.Slide;
-            int a = (int)Math.Round(255f * c.Presence);
+            int a = (int)Math.Round(255f * c.Presence), ga = (int)Math.Round(255f * c.ChromePresence);   // the texts, the glass
             int rows = _layout.Rows(n);
 
             if (!_clipPlaced)
             {
-                // The card's clipper covers the whole window, always.
+                // The card's clipper covers the visible card viewport (including its 2 px rim), so off-screen carousel cards never bleed over the chevrons.
                 _clipPlaced = true;
-                Efl.evas_object_move(_clip, 0, 0);
-                Efl.evas_object_resize(_clip, _layout.WinW, _layout.WinH);
+                int clipX = Math.Max(0, _layout.ViewportLeft - Design.ShellBorderW);
+                int clipW = Math.Min(_layout.WinW - clipX, _layout.ViewportW + 2 * Design.ShellBorderW);
+                Efl.evas_object_move(_clip, clipX, 0);
+                Efl.evas_object_resize(_clip, clipW, _layout.WinH);
             }
             if (!_chromeAt.Same(slide, n, rows, _version, 0f, 0f))
             {
@@ -299,13 +323,13 @@ namespace Launcher.Ui
                 }
             }
 
-            int key = a * 4 + (focused ? 1 : 0) + (n == 0 ? 2 : 0);
+            int key = (a * 256 + ga) * 4 + (focused ? 1 : 0) + (n == 0 ? 2 : 0);
             retint = key != _chromeKey;
             if (retint)
             {
                 _chromeKey = key;
-                TintRgb(_rim, (int)Math.Round(a * Design.ShellBorderAlpha), Design.ShellBorderColor);
-                TintRgb(_bg, (int)Math.Round(a * Design.VolumeAlpha), Design.ShellColor);
+                TintRgb(_rim, (int)Math.Round(ga * Design.ShellBorderAlpha), Design.ShellBorderColor);
+                TintRgb(_bg, (int)Math.Round(ga * Design.VolumeAlpha), Design.ShellColor);
                 TintText(_title, a);
                 TintText(_sub, a * 6 / 10);
                 // The hint is the focused card's: on the others it steps back.

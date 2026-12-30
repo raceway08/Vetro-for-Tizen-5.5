@@ -29,22 +29,42 @@ var TUNER_KEYS = {
     '1': 'key 2', '2': 'key 3', '3': 'key 4', '4': 'key 5', '5': 'key 6', '6': 'key 7', '7': 'key 8', '8': 'key 9', '9': 'key 10', '0': 'key 11'
 };
 // Keys that send the tuner away on the real remote (its SystemKeys): it steps aside first, then the key goes to the system as before.
-var TUNER_STEPS_ASIDE = {XF86Home: true, XF86Menu: true};
+// The colour keys join them for a key sent by name and for the bridge's copy of a real press (#369): Red opens the broadcaster's HbbTV
+// page and Blue restarts the programme, both answered by Samsung's live TV app, which cannot see them while the tuner's window holds
+// the focus. Same order as the osd pad's colour keys (TUNER.md): away with the tuner, then the key.
+var TUNER_STEPS_ASIDE = {XF86Home: true, XF86Menu: true, XF86Red: true, XF86Green: true, XF86Yellow: true, XF86Blue: true};
+var TUNER_WAITS = {XF86Red: true, XF86Green: true, XF86Yellow: true, XF86Blue: true};
 
 function alive(pidFile, pipe) {
     return 'p=$(cat ' + pidFile + ' 2>/dev/null); [ -n "$p" ] && [ -d /proc/$p ] && [ -p ' + pipe + ' ]';
 }
 function write(pipe, word) { return '( exec 3<>' + pipe + ' && echo \'' + word + '\' >&3 )'; }
 
-// The shell line for a Remapper key action. inject: the line that sends the key by name (control.injectCommand), already checked.
-function keyCommand(nativeKey, inject) {
+// Volume keys sent by name and the launcher word that does the same (volume-keys.js): with the glass volume pill on, the launcher owns volume.
+var VOLUME_WORDS = {XF86AudioRaiseVolume: 'volup', XF86AudioLowerVolume: 'voldown', XF86AudioMute: 'volmute'};
+
+// The shell line for a key sent by name: the Remapper's Send key action and the /control endpoint (the app, Home Assistant, a script).
+// inject: the line that sends the key by name (control.injectCommand), already checked.
+// flags (optional, main.js keyFlags()): volume true = the launcher's volume pill is on, so Vol and Mute go to it as words, like the physical
+// keys do, and by name only when the launcher is not reading its FIFO. Named volume keys alone would change the volume without the pill.
+function keyCommand(nativeKey, inject, flags) {
     if (!inject) return null;
+    if (flags && flags.volume && Object.prototype.hasOwnProperty.call(VOLUME_WORDS, nativeKey)) return '( ' + dockWordCommand(VOLUME_WORDS[nativeKey]) + ' ) || { ' + inject + '; }';
     var word = Object.prototype.hasOwnProperty.call(TUNER_KEYS, nativeKey) ? TUNER_KEYS[nativeKey] : null;
     var shown = alive(TUNER_PID, TUNER_PIPE) + ' && [ -e ' + TUNER_SHOWN + ' ]';
     if (word) return 'if ' + shown + '; then ' + write(TUNER_PIPE, word) + '; else ' + inject + '; fi';
     if (nativeKey === 'XF86Home') inject = homeCommand(inject);
-    if (TUNER_STEPS_ASIDE[nativeKey]) return 'if ' + shown + '; then ' + write(TUNER_PIPE, 'hide') + '; fi; ' + inject;
+    // The colour keys wait a moment for the tuner to give up the focus, as the 123 pad does (NumberPadModel); Home and Menu go at once.
+    if (TUNER_STEPS_ASIDE[nativeKey]) return 'if ' + shown + '; then ' + write(TUNER_PIPE, 'hide') + (TUNER_WAITS[nativeKey] ? '; sleep 0.3' : '') + '; fi; ' + inject;
     return inject;
+}
+
+// A key that is Samsung's whatever is on screen: the tuner on screen steps aside (its window holds the focus and takes no named keys),
+// waits a moment for the focus to pass, as the colour keys do, and the key goes by name. The held Guide uses it for Samsung's channel
+// list (volume-keys.js `hold`): through keyCommand, XF86ChannelList would open the tuner's own list (the Remapper's and /control's key).
+function asideCommand(nativeKey, inject) {
+    if (!inject) return null;
+    return 'if ' + alive(TUNER_PID, TUNER_PIPE) + ' && [ -e ' + TUNER_SHOWN + ' ]; then ' + write(TUNER_PIPE, 'hide') + '; sleep 0.3; fi; ' + inject;
 }
 
 // Home by name: down the launcher's FIFO while the launcher that is running holds the key, by name otherwise.
@@ -62,8 +82,24 @@ function rescanCommand() {
 // The shell line that hands the launcher one of the volume-keys.js words (volup, voldown, volmute, pad) when the service may not open
 // its FIFO itself: exits non-zero when the launcher is not there to read it, so the key goes back to Samsung instead.
 function dockWordCommand(word) {
-    return /^(?:volup|voldown|volmute|pad)$/.test(word) ? alive(DOCK_PID, DOCK_FIFO) + ' && ' + write(DOCK_FIFO, word) : null;
+    return /^(?:volup|voldown|volmute|pad|receiver)$/.test(word) ? alive(DOCK_PID, DOCK_FIFO) + ' && ' + write(DOCK_FIFO, word) : null;
 }
 
-module.exports = {keyCommand: keyCommand, homeCommand: homeCommand, rescanCommand: rescanCommand, dockWordCommand: dockWordCommand, TUNER_KEYS: TUNER_KEYS, TUNER_PIPE: TUNER_PIPE,
+// "Go to channel N" (MQTT channel/set). Vetro's tuner when it is running with Samsung's live TV on screen (the same test as the 123 pad: its
+// `.tv` flag): one `tune` word, it shows itself and goes there at once. Otherwise the digits by name, which make Samsung's own TV app open
+// and tune (the 123 pad does the same when the tuner is not there). number: digits only, checked by channelNumber; inject: control.injectCommand.
+function channelNumber(payload) {
+    var t = String(payload == null ? '' : payload).trim();
+    if (/^\d{1,4}$/.test(t) && +t > 0) return String(+t);
+    var m = /^\{\s*"channel"\s*:\s*"?(\d{1,4})"?\s*\}$/.exec(t);   // {"channel": 31}, what a Home Assistant template can send
+    return m && +m[1] > 0 ? String(+m[1]) : null;
+}
+function channelCommand(number, inject) {
+    if (!/^[1-9]\d{0,3}$/.test(number)) return null;
+    var keys = number.split('').map(function (d) { return inject(d); });
+    if (keys.some(function (k) { return !k; })) return null;
+    return 'if ' + alive(TUNER_PID, TUNER_PIPE) + ' && [ -e ' + TUNER_PIPE + '.tv ]; then ' + write(TUNER_PIPE, 'tune ' + number) + '; else ' + keys.join('; ') + '; fi';
+}
+
+module.exports = {channelNumber: channelNumber, channelCommand: channelCommand, keyCommand: keyCommand, asideCommand: asideCommand, homeCommand: homeCommand, rescanCommand: rescanCommand, dockWordCommand: dockWordCommand, TUNER_KEYS: TUNER_KEYS, TUNER_PIPE: TUNER_PIPE,
     DOCK_FIFO: DOCK_FIFO, DOCK_CLAIM: DOCK_CLAIM};

@@ -15,8 +15,11 @@ namespace Tuner.Native
         public const int O_RDWR = 2;
         public const int F_SETFL = 4;
         public const int EAGAIN = 11;
+        public const int EINTR = 4;
 
         [DllImport(C, SetLastError = true)] public static extern int setenv(string name, string value, int overwrite);
+        // Runs a fixed command line through /bin/sh and waits for it (the teletext key passed on to Samsung, Program.TeletextResend).
+        [DllImport(C)] public static extern int system(string command);
         // PR_SET_NAME (15): names the calling thread in /proc (15 bytes at most). .NET on these TVs leaves its threads named after the
         // process, so a diagnostics list of the tuner's threads could not tell the TV-service worker from the others.
         [DllImport(C)] private static extern int prctl(int option, string name, IntPtr a3, IntPtr a4, IntPtr a5);

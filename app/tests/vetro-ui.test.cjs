@@ -81,7 +81,7 @@ new Function(ui.pageSource());
     d.refresh = async () => { refreshed++; return {}; };
     await d.setCards(['audio']);
     await assert.rejects(d.setCards(['audio', 'radio']), /Unknown card/);
-    await assert.rejects(d.setCards(['audio', 'audio']), /At most 3 cards, each once/);
+    await assert.rejects(d.setCards(['audio', 'audio']), /At most 4 cards, each once/);
     await assert.rejects(d.setCards('audio'), /Unknown card/);
     assert.deepEqual(d.readState().cards, ['audio'], 'a refused list changes nothing');
 })().catch(e => { console.error(e); process.exit(1); });
@@ -109,7 +109,8 @@ class Bridge {
     inventory() { return Promise.resolve(remotes); }
     status() { return {policy: this.current, events: []}; }
     stop() { this.current = {mode: 'off', connected: false}; }
-    async start(device, mode, tokens) { starts.push({device, mode, tokens}); this.current = {mode, connected: true, device: 'Smart Control', node: device}; return this.status(); }
+    retire() { this.stop(); }
+    async start(device, mode, tokens, list, hdmiVolume) { starts.push({device, mode, tokens, hdmiVolume}); this.current = {mode, connected: true, device: 'Smart Control', node: device}; return this.status(); }
 }
 function boot() {
     const timers = [];
@@ -144,11 +145,50 @@ function request(service, method, url, body) {
     const r1 = await service.context.vetroUiInput(); assert.equal(r1, true, String(service.context.vetroUiInputProblem) + " flags " + JSON.stringify(service.context.keyFlags()));
     assert.equal(starts.length, 1); assert.equal(starts[0].mode, 'filter'); assert.equal(starts[0].device, '/dev/input/event5');
     assert.deepEqual(Array.from(starts[0].tokens).sort(), ['66', '67', '68']);
-    assert.deepEqual(JSON.parse(disk).input, {enabled: true, device: 'Smart Control', node: '/dev/input/event5', auto: true});
+    assert.deepEqual(JSON.parse(disk).input, {enabled: true, all: true, device: 'Smart Control', node: '/dev/input/event5', auto: true});
     let remap = await request(service, 'GET', '/remap');
     assert.deepEqual(remap.reserved.map(k => k.code), ['68', '67', '66']); assert.equal(remap.reserved[0].live, true);
     assert.equal(remap.interception.auto, true); assert.deepEqual(remap.rules, [], 'the held keys are never written into the rules');
 
+    // S95C: a volume key already forwarded by the helper may only ask for feedback.
+    assert.equal(starts[0].hdmiVolume, false);
+    const ctx = service.context, observed = [];
+    const keyOpts = ctx.keyRouteOpts;
+    keyOpts.write = (file, word) => observed.push(word.trim());
+    keyOpts.reinject = async name => observed.push('injected '+name);
+    const press = (code, action, decision) => ctx.physical.onEvent({node:'/dev/input/event5', mode:'filter', code, action, decision});
+    press(68,'down','native');
+    assert.deepEqual(observed, [], 'receiver off, leave the original key alone');
+    dockState.receiverVolume = true;
+    dockState.opticalVolume = true;
+    ctx.remapStore.rules=[{enabled:true,trigger:{type:'physical',value:'68'},actions:[]}];
+    ctx.dock.onReceiverChange();
+    await service.tick();
+    assert.equal(starts[starts.length-1].hdmiVolume,true,'bar ownership overrides a dormant shortcut');
+    ctx.remapStore.rules=[];
+    for (const code of [68,67,66]) {
+        for (const action of ['down','repeat','up']) press(code,action,'native');
+        assert.equal(ctx.volumeRepeat.active(), false);
+    }
+    assert.deepEqual(observed, ['receiver','receiver','receiver'], 'one feedback request per physical press, including mute');
+    assert.equal(ctx.volumeRoute.route,'native');
+    ctx.receiverNoticeAt=0;
+    press(66,'repeat','native');
+    press(67,'repeat','native');
+    press(67,'repeat','native');
+    assert.deepEqual(observed.splice(3),['receiver'],'bounded feedback retries on Vol only');
+    await ctx.volumeRepeat.event({code:130,action:'down'});
+    press(68,'down','native');
+    assert.equal(ctx.volumeRepeat.holding(), true, 'Guide hold survives a volume key');
+    ctx.volumeRepeat.stop();
+    assert.equal(observed.pop(),'receiver');
+    keyOpts.write = () => { throw Object.assign(Error(), {code:'ENXIO'}); };
+    press(68,'down','native');
+    keyOpts.write = () => { throw Object.assign(Error(), {code:'EACCES'}); };
+    keyOpts.relay = async word => { observed.push('relay '+word); throw Error('launcher closed'); };
+    press(67,'down','native');
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(observed, ['receiver','receiver','receiver','relay receiver'], 'failed notifications never replay the key');
     // The part goes off and no shortcut of the user's needs the interception: it goes off again.
     dockState = {enabled: true, volumePill: false};
     await service.context.vetroUiInput();
@@ -170,11 +210,10 @@ function request(service, method, url, body) {
     service = boot(); await service.tick();
     assert.equal(starts.length, count, 'the user’s off stays off');
 
-    // Two remotes: nothing is guessed, the page gets the reason.
+    // Two remotes: both are held, as the Remapper's switch does.
     remotes = [{name: 'Smart Control', node: '/dev/input/event5', unique: true, selectable: true}, {name: 'RC Device', node: '/dev/input/event6', unique: true, selectable: true}];
-    assert.equal(await service.context.vetroUiInput(), false);
-    assert.equal(starts.length, count);
-    remap = await request(service, 'GET', '/remap');
-    assert.match(remap.interception.problem, /More than one remote/);
-    console.log('PASS Vetro UI: held keys, conflicts, needs; interception on only on a switch, off again when Vetro UI started it, user off kept');
+    assert.equal(await service.context.vetroUiInput(), true);
+    assert.deepEqual(starts.slice(count).map(s => s.device).sort(), ['/dev/input/event5', '/dev/input/event6']);
+    assert.deepEqual(JSON.parse(disk).input, {enabled: true, all: true, device: 'Smart Control', node: '/dev/input/event5', auto: true});
+    console.log('PASS Vetro UI: held keys, conflicts, needs; interception on only on a switch, off again when Vetro UI started it, user off kept, every remote held');
 })().catch(e => { console.error(e); process.exit(1); });
