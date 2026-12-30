@@ -10,30 +10,30 @@ adapter.
 
 The adapter uses the bridge's file queue directly:
 
-- Submit a uniquely named \`*.sh.tmp\` file in
-  \`/opt/usr/share/tvroot/cmd/in\`, then rename it to \`*.sh\`.
+- Submit a uniquely named `*.sh.tmp` file in
+  `/opt/usr/share/tvroot/cmd/in`, then rename it to `*.sh`.
 - The existing root agent moves and executes the job.
-- Wait for its \`cmd/out/<name>.done\` completion marker. The marker is empty;
+- Wait for its `cmd/out/<name>.done` completion marker. The marker is empty;
   completion is indicated by the file's existence.
-- Read and parse \`cmd/out/<name>.txt\`, then remove the completed result files.
-- Before declaring root connected, Vetro submits \`id\` and requires output
-  confirming \`uid=0\`.
+- Read and parse `cmd/out/<name>.txt`, then remove the completed result files.
+- Before declaring root connected, Vetro submits `id` and requires output
+  confirming `uid=0`.
 
-Vetro does **not** use the bridge's optional \`httpd.js\` or port 9090. That
+Vetro does **not** use the bridge's optional `httpd.js` or port 9090. That
 HTTP server has no authentication and exposes root command execution on the
 network. Vetro also does not carry the bridge's agent, root setup, boot hook,
-HTTP server, \`repatch.sh\`, or deployment scripts.
+HTTP server, `repatch.sh`, or deployment scripts.
 
 ## Requirements
 
 The bridge must already be running and its queue must be accessible to the
 Vetro service user.
 
-The bridge's \`cmd/out/*.txt\` results must be readable by the Vetro service.
-The bridge project documents output files initially created with mode \`0600\`
+The bridge's `cmd/out/*.txt` results must be readable by the Vetro service.
+The bridge project documents output files initially created with mode `0600`
 and a requirement to make completed output readable to the Vetro UID. If
-Vetro \`/status\` reports \`bridge-output-unreadable\`, check the permissions on
-completed files in \`/opt/usr/share/tvroot/cmd/out\`. The Vetro adapter does not
+Vetro `/status` reports `bridge-output-unreadable`, check the permissions on
+completed files in `/opt/usr/share/tvroot/cmd/out`. The Vetro adapter does not
 silently modify the bridge's agent or its permissions.
 
 The bridge's input queue is writable by any local process allowed by its
@@ -45,13 +45,13 @@ trusted network and do not enable the unauthenticated HTTP server.
 
 After installing this Vetro build and starting the app, check:
 
-- \`rooting.backend\` is \`tiz0wn\`;
-- \`rooting.phase\` becomes \`connected\`;
-- \`agent.connected\` is \`true\`;
-- \`agent.uid\` is \`0\`.
+- `rooting.backend` is `tiz0wn`;
+- `rooting.phase` becomes `connected`;
+- `agent.connected` is `true`;
+- `agent.uid` is `0`.
 
 A PID file or a reachable dashboard alone does not establish root. Vetro
-runs a real \`id\` job through the bridge queue before reporting the agent as
+runs a real `id` job through the bridge queue before reporting the agent as
 connected. If the queue is unavailable, Vetro reports a waiting state and
 retries periodically; opening the TV screen or selecting **Check again**
 also retries the check.

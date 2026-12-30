@@ -28,11 +28,14 @@ fields without raw command output; see the [report format](../app/docs/DIAGNOSTI
 node tests/run.cjs
 ```
 
-The TV runs this adapter inside the package's web service, and Tizen 4 and 5.5 run
-that service on Node.js 4.4. The adapter is therefore ES5, and the test suite
-parses every packaged service file for the syntax and built-ins that runtime lacks:
-one destructuring pattern is a SyntaxError while loading, and the service never
-listens. On Tizen 5.5, Node 4.4 cannot use `crypto.generateKeyPairSync`; the adapter generates an ephemeral RSA key with the TV's OpenSSL and signs it with `crypto.createSign`. The Tizen 5.5 root payloads must be built separately for .NET Core 3.0, and the signed Samsung host is invoked as `/usr/bin/dotnet-launcher --standalone`. This path is experimental and is not confirmed on every Tizen 5.5 model. If OpenSSL, the required file capabilities or the .NET 3.0 payloads are missing, the root agent does not connect; dashboard, app inventory and diagnostics remain available.
+The TV runs this adapter inside the package's web service. Tizen 4 and 5.5 run
+that service on Node.js 4.4, so the default queue client is written in ES5 and
+uses only Node's filesystem and crypto APIs. The Tiz0wn path does not launch or
+bundle another root agent. The optional legacy `sdb-archive` backend retains
+the older SDB-injection implementation: on Node 4.4 it uses the TV's OpenSSL
+for its signing key and separately built .NET Core 3.0 payloads, invoked with
+`/usr/bin/dotnet-launcher --standalone`. That legacy route is not used by the
+default Tiz0wn backend.
 
 Before building, install dependencies with `npm ci` in `on-boot-probe`, then set
 `AUTHOR_P12`, `DIST_P12`, `AUTHOR_PW`, `DIST_PW` and optionally `OUT` using your own
@@ -69,10 +72,10 @@ The old environment-only LAN opt-in is replaced by the persistent dashboard swit
 SDB does not use HTTP pairing and grants developer access to every admitted client;
 see [SECURITY.md](../SECURITY.md).
 
-## Runtime preflight (selective v0.0.12 integration)
+## Legacy SDB-archive runtime preflight (selective v0.0.12 integration)
 
-Before staging a root launch, the adapter establishes SDB and runs read-only
-checks as the SDK user through the existing injection route:
+Only when `VETRO_ROOT_BACKEND=sdb-archive` is selected, the adapter establishes
+SDB and runs read-only checks as the SDK user through the existing injection route:
 `/usr/bin/dotnet --list-runtimes`, effective file capabilities via `getcap`,
 and `/usr/bin/tar --help` for `--to-command`. A Samsung apphost rejecting
 `--list-runtimes` with exit 255 is handled by resolving

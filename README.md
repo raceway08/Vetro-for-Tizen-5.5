@@ -148,7 +148,7 @@ Vetro is developed on a **Samsung Q80A**. The table also draws on community repo
 | **7 and 8** (2023–2024) | Reported working | Reported working | S90C, S95C, Q65D, QN90D, DU7000, DU7179, DU8100 |
 | **6.5** (2022) | Reported working | Reported working on 1720.7. On firmware families with a companion variant, root can come from Vetro Root Companion; NikeL 1722.1/1740.1 is not demonstrated. Other firmwares keep their existing routes. | Q60B, Q67B, Q70B, QN85B, QN90B, QN95B, S95B, BU8002, BU8075, The Frame, Odyssey OLED G8 |
 | **6** (2021) | Reported working | Reported working; one TV needs the Host PC IP step to be confirmed ([#134](https://github.com/andrearicci93/vetro/issues/134)) | Q80A, Q70A, Q60A, QN85A, QN95A, AU7000, AU7170, AU7172 |
-| **5.5** (2020) | Reported working | **Experimental in this fork:** requires an already-installed, persistent Tiz0wn root environment; no general Tizen 5.5 root method is included, and this integration has not been cold-boot-tested on a TU8000 | TU7090, T4300 (dashboard reports) |
+| **5.5** (2020) | Reported working | **Experimental in this fork:** requires the Tiz0wn Vetro bridge already installed and running; no general Tizen 5.5 root method is included, and this integration has not been cold-boot-tested on a TU8000 | TU7090, T4300 (dashboard reports) |
 | **5.0** (2019) | Not with the stock package | One Q80R works with a personal port ([#35](https://github.com/andrearicci93/vetro/issues/35)) | Q80R |
 | **4** (2018) | Reported working | Not available | NU7090 |
 

@@ -6,6 +6,8 @@ assert.equal(platform.backendForPlatformVersion('10'), 'vddebugmenu');
 assert.equal(platform.backendForPlatformVersion('10.0.0'), 'vddebugmenu');
 assert.equal(platform.backendForPlatformVersion('9.0'), 'sdb-archive');
 assert.equal(platform.backendForPlatformVersion('6.5'), 'sdb-archive');
+assert.equal(platform.backendForPlatformVersion('5.5'), 'tiz0wn');
+assert.equal(platform.backendForPlatformVersion('5.5.0'), 'tiz0wn');
 assert.equal(platform.backendForPlatformVersion('Tizen10/TV'), null);
 assert.equal(platform.backendForPlatformVersion(''), null);
 

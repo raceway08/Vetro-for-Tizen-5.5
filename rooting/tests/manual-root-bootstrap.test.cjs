@@ -15,8 +15,11 @@ assert.match(platform, /ROOT_BACKEND === 'tiz0wn'/);
 assert.doesNotMatch(platform, /createManualRootBootstrap|manualRootRuntime|install-supervisor|boot-supervisor/);
 assert.doesNotMatch(platform, /VETRO_TIZ0WN_BRIDGE_BEGIN|boot\.vetro-backup/);
 
-const packaged = builder.collectIntegration().map(file => decodeURIComponent(file.uri));
+const packaged = builder.collectIntegration().map(function (file) { return decodeURIComponent(file.uri); });
 assert.ok(packaged.includes('service/tiz0wn-queue.js'));
+assert.ok(packaged.includes('service/root-agent.js'));
+assert.ok(!packaged.includes('service/root-agent-node.js'));
+assert.ok(!packaged.includes('service/root-agent-worker.js'));
 assert.ok(!packaged.includes('service/tiz0wn-boot-supervisor.sh'));
 assert.ok(!packaged.includes('service/tiz0wn-install-supervisor.sh'));
-console.log('PASS Vetro connects to the pre-existing Tiz0wn queue without installing another agent or boot supervisor');
+console.log('PASS Vetro uses the already-running Tiz0wn queue without bundling another agent or boot installer');
